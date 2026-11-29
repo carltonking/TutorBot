@@ -3,6 +3,7 @@ import type { BotAvatarSet } from "@rakazo/contracts";
 import { BOT_NAME_MAX_LENGTH, resolveBotAvatarSet } from "@rakazo/contracts";
 import {
   botLookState,
+  COURSE_TUTOR_INSTRUCTIONS,
   newBotLook,
   newBotLookInput,
   newBotPreviewIdentity,
@@ -128,7 +129,11 @@ export default function NewBot() {
     if (!trimmed) return;
     started.current = true;
     tappedIn.current = createdIn;
-    creation.run({ name: trimmed, ...newBotLookInput(avatarSet, look) });
+    creation.run({
+      name: trimmed,
+      ...newBotLookInput(avatarSet, look),
+      instructions: COURSE_TUTOR_INSTRUCTIONS,
+    });
   }
 
   return (

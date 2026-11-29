@@ -2,6 +2,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { BotAvatarSet } from "@rakazo/contracts";
 import { BOT_NAME_MAX_LENGTH } from "@rakazo/contracts";
 import {
+  COURSE_TUTOR_INSTRUCTIONS,
   newBotLook,
   newBotLookInput,
   newBotPreviewIdentity,
@@ -26,6 +27,7 @@ import { BotLookPicker } from "./avatar-studio-popover";
 export interface CreateBotDialogInput {
   name: string;
   color: string;
+  instructions: string;
   /** Reserve the logo preview's persistent seed through creation and retries. */
   id?: string;
   /** The organic family the preview drew; omitted when a studio shape is picked. */
@@ -56,7 +58,11 @@ export function CreateBotDialog({
 
   function create() {
     if (!trimmed || submitting) return;
-    save.run({ name: trimmed, ...newBotLookInput(avatarSet, look) });
+    save.run({
+      name: trimmed,
+      ...newBotLookInput(avatarSet, look),
+      instructions: COURSE_TUTOR_INSTRUCTIONS,
+    });
   }
 
   return (

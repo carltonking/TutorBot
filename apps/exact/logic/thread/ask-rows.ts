@@ -69,7 +69,7 @@ export function askRow(block: AskBlock, answerable: boolean, answerShown: boolea
         ? block.dismissed
           ? "Dismissed"
           : "Answered"
-        : "Answer in another Rakazo app",
+        : "Answer in another Learn-Bot app",
     };
   }
   if (isApprovalAskBlock(block) || block.instructionUpdate) {

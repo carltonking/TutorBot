@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import type { BotAvatarSet } from "@rakazo/contracts";
-import { ORGANIC_AVATAR_LOOKS } from "@rakazo/core";
+import { COURSE_TUTOR_INSTRUCTIONS, ORGANIC_AVATAR_LOOKS } from "@rakazo/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { act } from "react";
@@ -96,7 +96,7 @@ describe("CreateBotDialog", () => {
     expect(onCreate.mock.lastCall?.[0]).not.toHaveProperty("id");
   });
 
-  it("sends the Rakazo preview id without an organic family", async () => {
+  it("sends the Learn-Bot preview id without an organic family", async () => {
     const onCreate = vi.fn(async (_input: CreateBotDialogInput) => undefined);
     await render(onCreate, "rakazo");
     await typeName("Scout");
@@ -109,7 +109,7 @@ describe("CreateBotDialog", () => {
     expect(input.color?.toUpperCase()).toBe(preview.getAttribute("data-color")?.toUpperCase());
   });
 
-  it("preserves an explicitly chosen Rakazo colour through a failed create and retry", async () => {
+  it("preserves an explicitly chosen Learn-Bot colour through a failed create and retry", async () => {
     const onCreate = vi
       .fn(async (_input: CreateBotDialogInput) => undefined)
       .mockRejectedValueOnce(new Error("Try again"));
@@ -136,6 +136,7 @@ describe("CreateBotDialog", () => {
         name: "Scout",
         color: "#00C972",
         avatarFamily: family,
+        instructions: COURSE_TUTOR_INSTRUCTIONS,
       },
       expect.anything(),
     );
@@ -153,6 +154,7 @@ describe("CreateBotDialog", () => {
       {
         name: "Scout",
         color: "#FF781C::shape_1",
+        instructions: COURSE_TUTOR_INSTRUCTIONS,
       },
       expect.anything(),
     );

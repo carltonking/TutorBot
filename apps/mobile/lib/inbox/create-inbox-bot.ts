@@ -78,7 +78,8 @@ export async function createInboxBot({
   send,
   spaceId,
 }: {
-  input: Pick<CreateBotInput, "name" | "color" | "id" | "avatarFamily">;
+  input: Pick<CreateBotInput, "name" | "color" | "id" | "avatarFamily"> &
+    Partial<Pick<CreateBotInput, "instructions">>;
   openChat: (href: Href) => void;
   send: SaveSend;
   spaceId?: string;

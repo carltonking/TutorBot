@@ -91,9 +91,9 @@ describe("setup store", () => {
     await expect(readSetup(userData)).resolves.toBeNull();
   });
 
-  it("opens setup for a saved file it cannot read, and Cloud only on a first launch", async () => {
+  it("opens setup on first launch and when a saved file cannot be read", async () => {
     await expect(savedStartupTarget(userData, { saved: null })).resolves.toMatchObject({
-      source: "cloud",
+      kind: "setup",
     });
     await writeFile(setupFilePath(userData), "{ not json", "utf8");
     await expect(
