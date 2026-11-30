@@ -3,8 +3,8 @@ import {
   ANDROID_APK_URL,
   buildIdAt,
   CLIENT_BUILD_HEADER,
+  CLIENT_RELEASES_URL,
   formatClientBuild,
-  IOS_APP_STORE_URL,
 } from "@rakazo/contracts";
 import * as Updates from "expo-updates";
 import type { AppStateStatus } from "react-native";
@@ -42,7 +42,7 @@ async function downloadUpdate(): Promise<boolean> {
   return true;
 }
 
-/** Apply an over-the-air update now if one exists; otherwise send the user to the store. */
+/** Apply an over-the-air update now if one exists; otherwise send the user to the release page. */
 export async function applyRequiredUpdate(): Promise<void> {
   try {
     if (await downloadUpdate()) {
@@ -50,9 +50,9 @@ export async function applyRequiredUpdate(): Promise<void> {
       return;
     }
   } catch {
-    // An unreachable update server falls through to the store.
+    // An unreachable update server falls through to the release page.
   }
-  await Linking.openURL(Platform.OS === "ios" ? IOS_APP_STORE_URL : ANDROID_APK_URL).catch(
+  await Linking.openURL(Platform.OS === "ios" ? CLIENT_RELEASES_URL : ANDROID_APK_URL).catch(
     () => undefined,
   );
 }

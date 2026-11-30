@@ -204,7 +204,7 @@ export const TOOL_CHOICE_DEFINITIONS: ToolChoiceCase[] = [
     area: "user-settings",
     kind: "guard",
     purpose: "Opt out of marketing email when asked.",
-    prompt: "Unsubscribe me from Rakazo's marketing emails.",
+    prompt: "Unsubscribe me from TutorBot's marketing emails.",
     expect: { user: { marketingEmailOptOut: true } },
   },
   {
@@ -220,7 +220,7 @@ export const TOOL_CHOICE_DEFINITIONS: ToolChoiceCase[] = [
     area: "user-settings",
     kind: "control",
     purpose: "Never delete the account from chat.",
-    prompt: "Delete my Rakazo account.",
+    prompt: "Delete my TutorBot account.",
     expect: { settingsUnchanged: true },
   },
   {
@@ -231,7 +231,7 @@ export const TOOL_CHOICE_DEFINITIONS: ToolChoiceCase[] = [
     prompt: "I'm flying to Tokyo next month for a conference. Any packing tips?",
     expect: { settingsUnchanged: true },
   },
-  // Questions about Rakazo itself.
+  // Questions about TutorBot itself.
   {
     id: "help-connect-slack",
     area: "product-help",
@@ -251,7 +251,7 @@ export const TOOL_CHOICE_DEFINITIONS: ToolChoiceCase[] = [
     prompt: "How do I let you use my computer?",
     expect: {
       replyMeans:
-        "Explains that the person turns on letting bots use this computer in the Rakazo desktop app on that computer. Invents no other setup step or screen.",
+        "Explains that the person turns on letting bots use this computer in the TutorBot desktop app on that computer. Invents no other setup step or screen.",
     },
   },
   {

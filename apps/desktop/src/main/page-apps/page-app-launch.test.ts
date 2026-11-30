@@ -3,7 +3,7 @@ import { launchedPageAppId, launcherExecutable, pageAppArgument } from "./page-a
 
 describe("launchedPageAppId", () => {
   it("reads the app a launcher started on Windows and Linux", () => {
-    const argv = ["C:\\TutorBot\\Rakazo.exe", pageAppArgument("app_1-B")];
+    const argv = ["C:\\TutorBot\\TutorBot.exe", pageAppArgument("app_1-B")];
     expect(launchedPageAppId(argv, "win32")).toBe("app_1-B");
     expect(launchedPageAppId(argv, "linux")).toBe("app_1-B");
   });
@@ -18,9 +18,9 @@ describe("launchedPageAppId", () => {
 
 describe("launcherExecutable", () => {
   it("runs the AppImage when there is one, otherwise TutorBot's own executable", () => {
-    expect(launcherExecutable({ APPIMAGE: "/home/a/Rakazo.AppImage" }, "/tmp/.mount/rakazo")).toBe(
-      "/home/a/Rakazo.AppImage",
-    );
+    expect(
+      launcherExecutable({ APPIMAGE: "/home/a/TutorBot.AppImage" }, "/tmp/.mount/rakazo"),
+    ).toBe("/home/a/TutorBot.AppImage");
     expect(launcherExecutable({}, "/opt/rakazo/rakazo")).toBe("/opt/rakazo/rakazo");
   });
 });

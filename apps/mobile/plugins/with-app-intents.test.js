@@ -105,12 +105,12 @@ describe("withAppIntents prebuild", () => {
     expect(plist.modResults.UIBackgroundModes).toEqual(["audio"]);
     expect(copied).toContainEqual([
       join(mobile, "ios-intents/RakazoIntents.swift"),
-      "/project/ios/Rakazo/RakazoIntents.swift",
+      "/project/ios/TutorBot/RakazoIntents.swift",
     ]);
     expect(added.map((input) => input.filepath)).toEqual([
-      "Rakazo/RakazoIntents.swift",
-      "Rakazo/VoiceMessageRecorder.swift",
-      "Rakazo/VoiceMessageActivity.swift",
+      "TutorBot/RakazoIntents.swift",
+      "TutorBot/VoiceMessageRecorder.swift",
+      "TutorBot/VoiceMessageActivity.swift",
       "RakazoWidgets.swift",
       "WorkLiveActivity.swift",
       "VoiceMessageActivity.swift",

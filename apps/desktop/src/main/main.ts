@@ -950,7 +950,7 @@ app.whenReady().then(async () => {
     if (reachability.ok) {
       await openInitialServer(target.url);
     } else {
-      // An unreachable first-launch Cloud lands in setup, where the other servers are.
+      // An unreachable saved server lands in setup, where the person can pick another.
       showSetupWindow(
         target.source === "saved"
           ? t("Could not reconnect to the saved server. {detail}", {

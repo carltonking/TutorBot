@@ -168,7 +168,7 @@ export async function buildPageAppBundle(input: {
   await sign(target);
 }
 
-/** The icon and config an installed app was made with, to make it again from a newer Rakazo. */
+/** The icon and config an installed app was made with, to make it again from a newer TutorBot. */
 export async function readBuiltApp(bundle: string) {
   const resources = path.join(bundle, "Contents", "Resources");
   const [icon, config] = await Promise.all([

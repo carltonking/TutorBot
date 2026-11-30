@@ -6,6 +6,6 @@
     "NSLocalNetworkUsageDescription": "TutorBot מתחברת לשרת TutorBot באירוח עצמי ברשת המקומית שלכם.",
     "NSMicrophoneUsageDescription": "TutorBot משתמשת במיקרופון לשיחות קוליות עם הבוטים שלכם.",
     "NSSpeechRecognitionUsageDescription": "TutorBot הופכת את הדיבור שלכם להודעות במהלך שיחות קוליות.",
-    "NSFaceIDUsageDescription": "אפשרו ל-Rakazo להשתמש ב-Face ID."
+    "NSFaceIDUsageDescription": "אפשרו ל-TutorBot להשתמש ב-Face ID."
   }
 }

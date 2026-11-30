@@ -1,10 +1,9 @@
-import { IOS_APP_STORE_URL } from "@rakazo/contracts";
 import { useQuery } from "@tanstack/react-query";
 import * as Application from "expo-application";
 import { Linking, Platform } from "react-native";
 import { queryClient } from "../query/query";
 
-export const OFFICIAL_BUNDLE_ID = "com.rakazo.app";
+export const OFFICIAL_BUNDLE_ID = "com.carltonking.tutorbot";
 const STORE_LOOKUP_URL = "https://itunes.apple.com/lookup";
 
 /** True when dotted version `latest` is ahead of `current`; false when either is unreadable. */
@@ -44,8 +43,8 @@ function validStoreUrl(value: unknown): string | null {
   }
 }
 
-function listingUrl(bundleId: string | null, listing?: StoreListing | null): string | null {
-  return listing?.url ?? (bundleId === OFFICIAL_BUNDLE_ID ? IOS_APP_STORE_URL : null);
+function listingUrl(listing?: StoreListing | null): string | null {
+  return listing?.url ?? null;
 }
 
 /** The listing Apple currently offers for this bundle, or null when it cannot say. */
@@ -76,15 +75,13 @@ export function useStoreUpdateAvailable(): boolean {
     },
     queryClient,
   );
-  return Boolean(
-    data && installed && listingUrl(bundleId, data) && isNewerVersion(data.version, installed),
-  );
+  return Boolean(data && installed && listingUrl(data) && isNewerVersion(data.version, installed));
 }
 
 export function openStoreListing(): void {
   if (Platform.OS !== "ios") return;
   const bundleId = Application.applicationId;
   const listing = queryClient.getQueryData<StoreListing | null>(storeListingKey(bundleId));
-  const url = listingUrl(bundleId, listing);
+  const url = listingUrl(listing);
   if (url) void Linking.openURL(url).catch(() => undefined);
 }

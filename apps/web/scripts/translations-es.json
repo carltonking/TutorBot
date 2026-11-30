@@ -646,7 +646,7 @@
   "This server cannot be assigned without a bot.": "Este servidor no se puede asignar sin un bot.",
   "This server did not request browser authorization.": "Este servidor no solicitó autorización del navegador.",
   "This server is already connected. Disconnect it first to authorize again.": "Este servidor ya está conectado. Desconéctalo primero para autorizarlo de nuevo.",
-  "This subscription sign-in is not available in TutorBot yet. Use a deployment credential or choose another provider.": "Este inicio de sesión por suscripción aún no está disponible en Rakazo. Usa una credencial de despliegue o elige otro proveedor.",
+  "This subscription sign-in is not available in TutorBot yet. Use a deployment credential or choose another provider.": "Este inicio de sesión por suscripción aún no está disponible en TutorBot. Usa una credencial de despliegue o elige otro proveedor.",
   "Time of day": "Hora del día",
   "Title": "Título",
   "Tool sources": "Fuentes de herramientas",

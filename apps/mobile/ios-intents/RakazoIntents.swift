@@ -61,7 +61,7 @@ struct AskBotIntent: AppIntent {
     }
     let sent = try await send(message, file: file, to: bot)
     guard let reply = try await reply(to: sent), !reply.isEmpty else {
-      return .result(value: "", dialog: "Sent. The reply will be in Rakazo.")
+      return .result(value: "", dialog: "Sent. The reply will be in TutorBot.")
     }
     return .result(value: reply, dialog: "\(reply)")
   }
@@ -89,7 +89,7 @@ struct RunRoutineIntent: AppIntent {
 /// Opens a bot's chat through the app's own link, the same route a notification opens.
 struct OpenBotIntent: AppIntent {
   static let title: LocalizedStringResource = "Open Bot"
-  static let description = IntentDescription("Open a bot's chat in Rakazo.")
+  static let description = IntentDescription("Open a bot's chat in TutorBot.")
   static let openAppWhenRun = true
 
   @Parameter(title: "Bot")
@@ -600,7 +600,7 @@ enum MessageBotError: Error, CustomLocalizedStringResourceConvertible {
     switch self {
     case .signedOut: "Sign in to TutorBot first."
     case .noBot: "Open a chat in TutorBot first."
-    case .needsYou: "It needs you in Rakazo."
+    case .needsYou: "It needs you in TutorBot."
     case .consentRequired: "Review AI data sharing in Account settings before continuing."
     case .server(let message?), .rejected(_, let message?): "\(message)"
     case .server(nil), .rejected(_, nil): "Something went wrong. Try again."

@@ -1,6 +1,6 @@
-# Rakazo on Exact (alpha)
+# TutorBot on Exact (alpha)
 
-An alpha Rakazo client built with [Exact](https://github.com/expo/exact), a Rust-based framework.
+An alpha TutorBot client built with [Exact](https://github.com/expo/exact), a Rust-based framework.
 One source builds a native iOS app, a native macOS app and a web app. It talks to the same API as
 the other clients.
 
@@ -61,7 +61,7 @@ To share more of core, export it from one of those entries, or add an entry to
 
 ## Where Exact stands
 
-`scripts/feature-map/feature-map.mjs` lists what a person can do in Rakazo, where web, mobile and Exact each have
+`scripts/feature-map/feature-map.mjs` lists what a person can do in TutorBot, where web, mobile and Exact each have
 it, and Exact's status. To print Exact's gaps, missing first, from the repository root:
 
 ```sh
@@ -75,10 +75,10 @@ route or settings pane is not in the map, or when the map names one that is gone
 ## Build a macOS alpha download
 
 The `release-exact` workflow on `main` takes a version such as `0.1.0-alpha.1`. It builds
-`Rakazo Rust.app` for Apple silicon, signs it with Developer ID, notarizes the app and disk
+`TutorBot Rust.app` for Apple silicon, signs it with Developer ID, notarizes the app and disk
 image, and drafts a separate GitHub prerelease. Publish the draft after testing the disk image
-on a Mac. The installer keeps Rakazo Rust beside the standard Rakazo app and defaults to
-Rakazo Cloud. The sign-in screen can also use a self-hosted Rakazo server.
+on a Mac. The installer keeps TutorBot Rust beside the standard TutorBot app. The sign-in screen connects to
+your own TutorBot server.
 
 The workflow uses the desktop release environment's Developer ID certificate and Apple
 notarization credentials. The iOS and web alpha still use their own build and distribution paths.
@@ -87,7 +87,7 @@ notarization credentials. The iOS and web alpha still use their own build and di
 
 Use an Apple silicon Mac with Xcode, Rust and Bun 1.4.2. See the
 [Exact prerequisites](https://github.com/expo/exact/blob/1d0eb53700fa3e540574761bd2b278408d02f3e6/README.md#quick-start)
-for the SDKs and toolchain. The local demo API also needs Docker and Rakazo's Node and pnpm
+for the SDKs and toolchain. The local demo API also needs Docker and TutorBot's Node and pnpm
 toolchain.
 
 Set up Exact once. Use the tested revision below, since Exact is still changing quickly.
@@ -99,7 +99,7 @@ git checkout 1d0eb53700fa3e540574761bd2b278408d02f3e6
 bun scripts/exact.mjs setup
 ```
 
-From the Rakazo repository root, start the demo API and leave it running:
+From the TutorBot repository root, start the demo API and leave it running:
 
 ```sh
 pnpm install
@@ -107,7 +107,7 @@ pnpm db:generate
 apps/exact/tools/dev-backend.sh --connectors
 ```
 
-In a second terminal, from the Rakazo repository root:
+In a second terminal, from the TutorBot repository root:
 
 ```sh
 cd apps/exact
@@ -131,7 +131,7 @@ bun exact.mjs test web          # or test macos, test ios
 bun run build:web && bun run start  # build locally, then serve the static output
 ```
 
-The Exact alpha builds with its own toolchain and is outside Rakazo's production build.
+The Exact alpha builds with its own toolchain and is outside TutorBot's production build.
 
 ## Not here yet
 

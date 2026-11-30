@@ -36,7 +36,7 @@ services:
       secrets:
         condition: service_completed_successfully
   computer:
-    image: ${RAKAZO_COMPUTER_IMAGE:-ghcr.io/elie222/rakazo/computer}:${RAKAZO_COMPUTER_IMAGE_TAG:-latest}
+    image: ${RAKAZO_COMPUTER_IMAGE:-ghcr.io/carltonking/tutorbot/computer}:${RAKAZO_COMPUTER_IMAGE_TAG:-latest}
     pull_policy: missing
     command:
       - "true"
@@ -65,7 +65,7 @@ services:
     volumes:
       - appdata:/data
   supervisor:
-    image: ${RAKAZO_IMAGE:-ghcr.io/elie222/rakazo/app}:${RAKAZO_IMAGE_TAG:-latest}
+    image: ${RAKAZO_IMAGE:-ghcr.io/carltonking/tutorbot/app}:${RAKAZO_IMAGE_TAG:-latest}
     restart: unless-stopped
     command:
       - pnpm
@@ -80,12 +80,13 @@ services:
     mem_limit: 512m
     environment:
       MAX_UPLOAD_SIZE_MB: ${MAX_UPLOAD_SIZE_MB:-10}
+      MAX_SOURCE_UPLOAD_MB: ${MAX_SOURCE_UPLOAD_MB:-100}
       NODE_ENV: production
       DATA_DIR: /data
       SUPERVISOR_HOST: 0.0.0.0
       SUPERVISOR_PORT: "7091"
       DOCKER_SOCKET: /var/run/docker.sock
-      RAKAZO_COMPUTER_IMAGE: ${RAKAZO_COMPUTER_IMAGE:-ghcr.io/elie222/rakazo/computer}:${RAKAZO_COMPUTER_IMAGE_TAG:-latest}
+      RAKAZO_COMPUTER_IMAGE: ${RAKAZO_COMPUTER_IMAGE:-ghcr.io/carltonking/tutorbot/computer}:${RAKAZO_COMPUTER_IMAGE_TAG:-latest}
       RAKAZO_COMPUTER_MEMORY: ${RAKAZO_COMPUTER_MEMORY:-2g}
       RAKAZO_COMPUTER_CPUS: ${RAKAZO_COMPUTER_CPUS:-2}
       RAKAZO_COMPUTER_PIDS_LIMIT: ${RAKAZO_COMPUTER_PIDS_LIMIT:-2048}
@@ -136,7 +137,7 @@ services:
       - /run/rakazo-secrets/start
       - docker-entrypoint.sh
   migrate:
-    image: ${RAKAZO_IMAGE:-ghcr.io/elie222/rakazo/app}:${RAKAZO_IMAGE_TAG:-latest}
+    image: ${RAKAZO_IMAGE:-ghcr.io/carltonking/tutorbot/app}:${RAKAZO_IMAGE_TAG:-latest}
     working_dir: /app/apps/api
     command:
       - pnpm
@@ -165,7 +166,7 @@ services:
     volumes:
       - secrets-migrate:/run/rakazo-secrets:ro
   api:
-    image: ${RAKAZO_IMAGE:-ghcr.io/elie222/rakazo/app}:${RAKAZO_IMAGE_TAG:-latest}
+    image: ${RAKAZO_IMAGE:-ghcr.io/carltonking/tutorbot/app}:${RAKAZO_IMAGE_TAG:-latest}
     restart: unless-stopped
     working_dir: /app/apps/api
     command:
@@ -211,6 +212,7 @@ services:
       AGENT_RUNTIME: pi
       API_URL: ${API_URL:-${RAKAZO_PUBLIC_URL:-http://127.0.0.1:5173}}
       MAX_UPLOAD_SIZE_MB:
+      MAX_SOURCE_UPLOAD_MB:
       MAX_ATTACHMENTS_PER_MESSAGE:
       WORKSPACE_SAVE_MAX_GB:
       RAKAZO_UPDATE_RESTART_SUPERVISOR:
@@ -597,7 +599,7 @@ services:
       - /run/rakazo-secrets/start
       - docker-entrypoint.sh
   worker:
-    image: ${RAKAZO_IMAGE:-ghcr.io/elie222/rakazo/app}:${RAKAZO_IMAGE_TAG:-latest}
+    image: ${RAKAZO_IMAGE:-ghcr.io/carltonking/tutorbot/app}:${RAKAZO_IMAGE_TAG:-latest}
     restart: unless-stopped
     working_dir: /app/apps/worker
     command:
@@ -654,6 +656,7 @@ services:
       AGENT_RUNTIME: pi
       API_URL: ${API_URL:-${RAKAZO_PUBLIC_URL:-http://127.0.0.1:5173}}
       MAX_UPLOAD_SIZE_MB:
+      MAX_SOURCE_UPLOAD_MB:
       MAX_ATTACHMENTS_PER_MESSAGE:
       WORKSPACE_SAVE_MAX_GB:
       RAKAZO_UPDATE_RESTART_SUPERVISOR:
@@ -977,7 +980,7 @@ services:
       - /run/rakazo-secrets/start
       - docker-entrypoint.sh
   web:
-    image: ${RAKAZO_IMAGE:-ghcr.io/elie222/rakazo/app}:${RAKAZO_IMAGE_TAG:-latest}
+    image: ${RAKAZO_IMAGE:-ghcr.io/carltonking/tutorbot/app}:${RAKAZO_IMAGE_TAG:-latest}
     restart: unless-stopped
     working_dir: /app/apps/web
     command:

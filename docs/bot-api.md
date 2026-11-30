@@ -3,13 +3,13 @@
 Hand work to your bots from scripts and other agents. An API key acts as you: it can use the bots
 you can use, in every Space you belong to, and nothing else in your account.
 
-The examples use `https://rakazo.example.com` for the address you open Rakazo at. Replace it with
+The examples use `https://rakazo.example.com` for the address you open TutorBot at. Replace it with
 yours.
 
 ## API keys
 
-In **Settings**, under **API keys**, choose **Create key** and give it a name. Rakazo asks you to
-confirm it's you, then shows the key once. Copy it then: Rakazo keeps only a hash.
+In **Settings**, under **API keys**, choose **Create key** and give it a name. TutorBot asks you to
+confirm it's you, then shows the key once. Copy it then: TutorBot keeps only a hash.
 
 Send the key as `Authorization: Bearer <key>`. Delete a key in the same place to stop everything
 using it at once. Each key may make 60 requests a minute; past that, the answer is `429` with a
@@ -90,7 +90,7 @@ bot asked while it needs input.
 
 ### Callbacks
 
-With an HTTPS `callback_url`, Rakazo posts `{ "type": "task.settled", "id": "…", "task": { … } }`
+With an HTTPS `callback_url`, TutorBot posts `{ "type": "task.settled", "id": "…", "task": { … } }`
 there each time the task completes, fails, is cancelled or needs input. `id`, also sent as the
 `x-rakazo-delivery` header, names that state and stays the same if a delivery is retried, so drop
 one you have already handled. A callback carries at most the newest 65,536 characters of output, with
@@ -105,7 +105,7 @@ and local addresses are refused.
 ## MCP server
 
 `https://rakazo.example.com/api/mcp` is a Streamable HTTP MCP server. Add that URL to an MCP client
-that supports OAuth, then sign in to Rakazo and approve access to your bots. OAuth is available on
+that supports OAuth, then sign in to TutorBot and approve access to your bots. OAuth is available on
 HTTPS and on HTTP loopback addresses for local development.
 
 Disconnect a signed-in client under **Settings → General → MCP clients**.
@@ -129,7 +129,7 @@ to `wait_seconds` (60 by default) for the task to settle before they return.
 
 ## CLI
 
-The Rakazo CLI lets you chat with bots and delegate tasks from your terminal. Install
+The TutorBot CLI lets you chat with bots and delegate tasks from your terminal. Install
 [`@rakazo/cli` from npm](https://www.npmjs.com/package/@rakazo/cli) with Node.js 24 or later.
 
 ```sh
@@ -137,12 +137,12 @@ npm install --global @rakazo/cli
 ```
 
 ```sh
-rakazo login --url https://rakazo.example.com   # asks for the key, saves both
-rakazo bots
-rakazo chat Research "What changed on our pricing page this week?"
-rakazo task create Research "Watch for new model releases and report daily" --wait
-rakazo task wait <task id>
-rakazo task send <task id> "Yes, post it"
+tutorbot login --url https://rakazo.example.com   # asks for the key, saves both
+tutorbot bots
+tutorbot chat Research "What changed on our pricing page this week?"
+tutorbot task create Research "Watch for new model releases and report daily" --wait
+tutorbot task wait <task id>
+tutorbot task send <task id> "Yes, post it"
 ```
 
 `RAKAZO_URL` and `RAKAZO_API_KEY` override the saved login. Add `--json` for machine-readable
@@ -155,5 +155,5 @@ From a checkout of the repository, run:
 ```sh
 pnpm install
 pnpm --filter @rakazo/cli build
-alias rakazo="node $PWD/apps/cli/dist/rakazo.js"
+alias tutorbot="node $PWD/apps/cli/dist/tutorbot.js"
 ```

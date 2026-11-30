@@ -4,7 +4,6 @@ import type {
   PluginSubmissionReview,
   PluginSubmissionStatus,
 } from "@rakazo/contracts";
-import { integrationPageUrl } from "@rakazo/contracts";
 import {
   Button,
   Dialog,
@@ -124,7 +123,7 @@ export function PluginSubmissionsPanel() {
                   </h3>
                   {submission.source ? <ExternalLink href={submission.source} /> : null}
                   {submission.claim ? (
-                    <ExternalLink href={integrationPageUrl(submission.claim)} />
+                    <div className="truncate text-muted-foreground">{submission.claim}</div>
                   ) : null}
                   {submission.website ? (
                     <div>

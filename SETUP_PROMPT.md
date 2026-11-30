@@ -1,16 +1,13 @@
-# Set up Rakazo with a coding agent
+# Set up TutorBot with a coding agent
 
-Prefer no self-hosting? Use [Rakazo Cloud](https://app.rakazo.com).
-Otherwise, copy the relevant prompt below into a coding agent.
+Copy the relevant prompt below into a coding agent.
 
 ## Published images (no checkout)
 
 Prefer this when the user wants a running web UI with Docker only (no Node/pnpm clone).
 
 ```text
-Set up Rakazo from published GHCR images and leave the web UI running.
-
-Unless I explicitly chose self-hosting, offer https://app.rakazo.com first. If I choose Cloud, stop without installing anything.
+Set up TutorBot from published GHCR images and leave the web UI running.
 
 Work like a careful onboarding engineer: perform the setup yourself, explain only decisions or blockers, and verify the product through the UI.
 
@@ -23,10 +20,10 @@ Safety rules:
 
 Before making changes, ask me these concise questions:
 
-1. Which directory should contain the Rakazo folder (or use the current directory)?
+1. Which directory should contain the TutorBot folder (or use the current directory)?
 2. How should models be connected?
    - Add a deployment-wide `OPENROUTER_API_KEY` to `.env`.
-   - Connect during Rakazo onboarding with a provider API key or with ChatGPT Plus/Pro, GitHub Copilot, or SuperGrok / X Premium.
+   - Connect during TutorBot onboarding with a provider API key or with ChatGPT Plus/Pro, GitHub Copilot, or SuperGrok / X Premium.
    - Defer model setup and verify infrastructure only. Make clear that bots cannot answer until a model is connected.
 3. Do I want remote computers instead of local Docker? If yes, choose E2B (`E2B_API_KEY`), Daytona (`DAYTONA_API_KEY`), or Boat (`BOAT_API_KEY`) and set `SANDBOX_PROVIDER` accordingly. If no, keep the default `SANDBOX_PROVIDER=docker` (local computers via the in-stack supervisor).
 
@@ -45,7 +42,7 @@ Setup:
 
 1. Create the directory if needed and enter it.
 2. Download and inspect this installer (do not clone the repository):
-   https://raw.githubusercontent.com/elie222/rakazo/main/infra/compose/install-images.sh
+   https://raw.githubusercontent.com/carltonking/TutorBot/main/infra/compose/install-images.sh
    If that host is unreachable, use a mirror URL (e.g. set `RAKAZO_INSTALLER_URL` to
    `https://example.com/mirror/rakazo/infra/compose/install-images.sh` and curl that instead).
 3. Run `bash install-images.sh --prepare-only`. It downloads the Compose and environment example
@@ -78,11 +75,9 @@ When finished, report the directory path, effective Docker/Compose versions, con
 Use this for development, Docker sandboxes on the host, or Electron.
 
 ```text
-Set up Rakazo locally and leave it running in a usable state.
+Set up TutorBot locally and leave it running in a usable state.
 
-Repository: https://github.com/elie222/rakazo.git
-
-Unless I explicitly chose self-hosting, offer https://app.rakazo.com first. If I choose Cloud, stop without installing anything.
+Repository: https://github.com/carltonking/TutorBot.git
 
 Work like a careful onboarding engineer: perform the setup yourself, explain only decisions or blockers, and verify the product through the UI rather than stopping after dependency installation.
 
@@ -96,10 +91,10 @@ Safety rules:
 
 Before making changes, ask me these concise questions:
 
-1. Should you clone into the current directory, or what parent directory should contain `rakazo`? If you are already inside a Rakazo checkout, offer to use it without recloning.
+1. Should you clone into the current directory, or what parent directory should contain `rakazo`? If you are already inside a TutorBot checkout, offer to use it without recloning.
 2. How should models be connected?
    - Add a deployment-wide `OPENROUTER_API_KEY` to `.env`.
-   - Connect during Rakazo onboarding with a provider API key or with ChatGPT Plus/Pro, GitHub Copilot, or SuperGrok / X Premium.
+   - Connect during TutorBot onboarding with a provider API key or with ChatGPT Plus/Pro, GitHub Copilot, or SuperGrok / X Premium.
    - Defer model setup and verify infrastructure only. Make clear that bots cannot answer until a model is connected.
 3. Do I want a managed app catalog? If yes, choose Composio (`COMPOSIO_API_KEY`) or Pipedream Connect (`PIPEDREAM_CLIENT_ID`, `PIPEDREAM_CLIENT_SECRET`, and `PIPEDREAM_PROJECT_ID`); otherwise leave them empty. Explain that this is optional and that users can still add HTTPS MCP or OpenAPI sources in the app.
 4. Set up the web app only (recommended), or also launch the Electron desktop shell after the web stack works?

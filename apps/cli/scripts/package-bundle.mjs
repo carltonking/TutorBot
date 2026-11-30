@@ -13,8 +13,8 @@ const manifest = {
   repository,
   engines,
   publishConfig,
-  bin: { rakazo: bin.rakazo.replace("./dist/", "./") },
-  files: ["rakazo.js"],
+  bin: { tutorbot: bin.tutorbot.replace("./dist/", "./") },
+  files: ["tutorbot.js"],
 };
 writeFileSync(
   new URL("../dist/package.json", import.meta.url),

@@ -19,16 +19,20 @@ export function webManifest() {
     id: "/",
     name: "TutorBot",
     short_name: "TutorBot",
-    description: "Your team of always-on agents.",
+    description: "AI tutors that teach from your course materials.",
     start_url: "/",
     scope: "/",
     display: "standalone",
     background_color: webDarkTokens.background,
     theme_color: webDarkTokens.background,
-    // The icons are full-bleed, so the same art also works under a launcher mask.
+    // The maskable icons keep the character inside the launcher's safe zone.
     icons: [
       ...icons.map((icon) => ({ ...icon, purpose: "any" })),
-      ...icons.map((icon) => ({ ...icon, purpose: "maskable" })),
+      ...icons.map((icon) => ({
+        ...icon,
+        src: icon.src.replace("/icon-", "/icon-maskable-"),
+        purpose: "maskable",
+      })),
     ],
   };
 }

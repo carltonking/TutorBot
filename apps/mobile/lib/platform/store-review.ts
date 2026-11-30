@@ -1,10 +1,8 @@
-import { ANDROID_APP_STORE_URL, IOS_APP_STORE_URL } from "@rakazo/contracts";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import * as Application from "expo-application";
 import { requireOptionalNativeModule } from "expo-modules-core";
 import * as SecureStore from "expo-secure-store";
 import { AppState, Platform } from "react-native";
-import { openExternalUrl } from "./open-url";
 import { OFFICIAL_BUNDLE_ID } from "./store-update";
 
 const STORAGE_KEY = "rakazo.store-review";
@@ -120,17 +118,6 @@ export async function askForReviewIfDue(isActive: () => boolean): Promise<void> 
   } finally {
     asking = false;
   }
-}
-
-/** The store page to write a review on, for official store builds. */
-export function writeReviewUrl(): string | null {
-  if (!officialStoreBuild()) return null;
-  return Platform.OS === "ios" ? `${IOS_APP_STORE_URL}?action=write-review` : ANDROID_APP_STORE_URL;
-}
-
-export function openWriteReview(): void {
-  const url = writeReviewUrl();
-  if (url) void openExternalUrl(url);
 }
 
 /** Test-only: forget the loaded state. */

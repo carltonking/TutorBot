@@ -4,11 +4,10 @@ const store = new Map<string, string>();
 const native = vi.hoisted(() => ({
   os: "ios",
   appState: "active",
-  appId: "com.rakazo.app" as string | null,
+  appId: "com.carltonking.tutorbot" as string | null,
   module: {} as object | null,
   available: true,
   requestReview: vi.fn(async () => undefined),
-  openUrl: vi.fn(async (_url: string) => undefined),
 }));
 
 const failRead = vi.hoisted(() => ({ on: false }));
@@ -43,8 +42,7 @@ vi.mock("expo-store-review", () => ({
   isAvailableAsync: async () => native.available,
   requestReview: native.requestReview,
 }));
-vi.mock("./open-url", () => ({ openExternalUrl: native.openUrl }));
-vi.mock("./store-update", () => ({ OFFICIAL_BUNDLE_ID: "com.rakazo.app" }));
+vi.mock("./store-update", () => ({ OFFICIAL_BUNDLE_ID: "com.carltonking.tutorbot" }));
 
 const DAY = 24 * 60 * 60_000;
 const start = new Date(2026, 10, 2, 12).getTime();
@@ -76,7 +74,7 @@ describe("store review prompt", () => {
     Object.assign(native, {
       os: "ios",
       appState: "active",
-      appId: "com.rakazo.app",
+      appId: "com.carltonking.tutorbot",
       module: {},
       available: true,
     });
@@ -187,20 +185,5 @@ describe("store review prompt", () => {
       completedRuns: 0,
       askedAt: 5,
     });
-  });
-
-  it("opens each store's write-a-review page, and none for a fork", async () => {
-    const review = await load();
-    review.openWriteReview();
-    expect(native.openUrl).toHaveBeenLastCalledWith(
-      "https://apps.apple.com/app/rakazo/id6801531099?action=write-review",
-    );
-    native.os = "android";
-    review.openWriteReview();
-    expect(native.openUrl).toHaveBeenLastCalledWith(
-      "https://play.google.com/store/apps/details?id=com.rakazo.app",
-    );
-    native.appId = "com.example.fork";
-    expect(review.writeReviewUrl()).toBeNull();
   });
 });

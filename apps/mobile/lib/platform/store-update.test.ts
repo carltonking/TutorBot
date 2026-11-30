@@ -12,9 +12,6 @@ vi.mock("expo-application", () => ({
   },
 }));
 vi.mock("react-native", () => ({ Linking: { openURL: state.openURL }, Platform: { OS: "ios" } }));
-vi.mock("@rakazo/contracts", () => ({
-  IOS_APP_STORE_URL: "https://apps.apple.com/app/rakazo/id6801531099",
-}));
 vi.mock("@tanstack/react-query", () => ({ useQuery: vi.fn() }));
 vi.mock("../query/query", () => ({ queryClient: { getQueryData: state.getQueryData } }));
 
@@ -68,20 +65,11 @@ it("opens the cached listing for the current branded bundle without refetching",
   );
 });
 
-it("does not fall back to TutorBot for an unlisted custom bundle", () => {
+it("opens nothing for a bundle with no cached listing", () => {
   state.bundleId = "com.example.app";
   state.openURL.mockClear();
   openStoreListing();
   expect(state.openURL).not.toHaveBeenCalled();
-});
-
-it("keeps the official listing as a fallback for the original bundle", () => {
-  state.bundleId = "com.rakazo.app";
-  state.openURL.mockClear();
-  openStoreListing();
-  expect(state.openURL).toHaveBeenCalledExactlyOnceWith(
-    "https://apps.apple.com/app/rakazo/id6801531099",
-  );
 });
 
 it.each([

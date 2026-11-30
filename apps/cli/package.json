@@ -4,10 +4,10 @@
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
-  "description": "Hand work to your Rakazo bots from a terminal or script.",
+  "description": "Hand work to your TutorBot bots from a terminal or script.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/elie222/rakazo.git",
+    "url": "git+https://github.com/carltonking/TutorBot.git",
     "directory": "apps/cli"
   },
   "engines": {
@@ -17,10 +17,10 @@
     "access": "public"
   },
   "bin": {
-    "rakazo": "./dist/rakazo.js"
+    "tutorbot": "./dist/tutorbot.js"
   },
   "scripts": {
-    "build": "esbuild src/main.ts --bundle --platform=node --format=esm --target=node24 --banner:js='#!/usr/bin/env node' --outfile=dist/rakazo.js && node scripts/package-bundle.mjs",
+    "build": "esbuild src/main.ts --bundle --platform=node --format=esm --target=node24 --banner:js='#!/usr/bin/env node' --outfile=dist/tutorbot.js && node scripts/package-bundle.mjs",
     "check": "tsrs --noEmit -p tsconfig.json",
     "test": "vitest run --root ../.. apps/cli/src"
   },
