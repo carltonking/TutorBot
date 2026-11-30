@@ -71,7 +71,7 @@ afterEach(() => {
   Reflect.deleteProperty(document, "execCommand");
 });
 
-it("reports a copied message separately and keeps the same More button usable", async () => {
+it("copies from its own button and confirms it there", async () => {
   let copiedText = "";
   stubExecCommand((active) => {
     copiedText = active instanceof HTMLTextAreaElement ? active.value : "";
@@ -79,28 +79,20 @@ it("reports a copied message separately and keeps the same More button usable", 
   });
   expect(navigator.clipboard).toBeUndefined();
 
-  const trigger = document.querySelector<HTMLButtonElement>('button[aria-label="More"]');
+  const copyButton = document.querySelector<HTMLButtonElement>('button[aria-label="Copy"]');
   const status = container.querySelector('[role="status"]');
-  await click(trigger);
-  await click(menuItem("Copy"));
+  await click(copyButton);
 
   expect(copiedText).toBe("Answer text");
-  expect(trigger?.getAttribute("aria-expanded")).toBe("false");
-  expect(trigger?.getAttribute("aria-label")).toBe("More");
-  expect(trigger?.querySelector(".lucide-check")).not.toBeNull();
+  expect(copyButton?.querySelector(".lucide-check")).not.toBeNull();
   expect(container.querySelector('[role="status"]')).toBe(status);
   expect(status?.textContent).toBe("Copied");
-  expect(trigger?.contains(status)).toBe(false);
-
-  await click(trigger);
-  expect(trigger?.getAttribute("aria-expanded")).toBe("true");
-  expect(menuItem("Copy")).toBeDefined();
+  expect(copyButton?.contains(status)).toBe(false);
 });
 
 it("offers the message for manual copying when copying fails", async () => {
   stubExecCommand(() => false);
-  await click(document.querySelector<HTMLButtonElement>('button[aria-label="More"]'));
-  await click(menuItem("Copy"));
+  await click(document.querySelector<HTMLButtonElement>('button[aria-label="Copy"]'));
   const field = document.querySelector<HTMLTextAreaElement>('[role="dialog"] textarea');
   expect(field?.value).toBe("Answer text");
   expect(container.querySelector('[role="status"]')?.textContent).toBe("");
@@ -119,8 +111,7 @@ it("offers the text from the click when the message changes before the failure",
     configurable: true,
   });
   stubExecCommand(() => false);
-  await click(document.querySelector<HTMLButtonElement>('button[aria-label="More"]'));
-  await click(menuItem("Copy"));
+  await click(document.querySelector<HTMLButtonElement>('button[aria-label="Copy"]'));
 
   const changed: ThreadMessage = { ...message, blocks: [{ kind: "text", text: "Changed text" }] };
   act(() =>
@@ -143,10 +134,9 @@ it("offers the text from the click when the message changes before the failure",
 
 it("drops the copied confirmation when the message changes before it ends", async () => {
   stubExecCommand(() => true);
-  const trigger = document.querySelector<HTMLButtonElement>('button[aria-label="More"]');
+  const trigger = document.querySelector<HTMLButtonElement>('button[aria-label="Copy"]');
   const status = container.querySelector('[role="status"]');
   await click(trigger);
-  await click(menuItem("Copy"));
   expect(status?.textContent).toBe("Copied");
 
   const changed: ThreadMessage = { ...message, blocks: [{ kind: "text", text: "Changed text" }] };
@@ -162,7 +152,6 @@ it("drops the copied confirmation when the message changes before it ends", asyn
     ),
   );
 
-  expect(trigger?.getAttribute("aria-label")).toBe("More");
   expect(trigger?.querySelector(".lucide-check")).toBeNull();
   expect(container.querySelector('[role="status"]')).toBe(status);
   expect(status?.textContent).toBe("");
@@ -211,4 +200,17 @@ it.each([undefined, "Ada"])("omits a missing time from the action label for %s",
   expect(container.querySelector('[role="group"]')?.getAttribute("aria-label")).toBe(
     speakerName ? "Message actions, Ada" : "Message actions",
   );
+});
+
+it("shows Reply, Copy and More, with the reactions inside More", async () => {
+  const rail = [...container.querySelectorAll('[data-testid="message-hover-actions"] > button')];
+  expect(rail.map((button) => button.getAttribute("aria-label"))).toEqual([
+    "Reply",
+    "Copy",
+    "More",
+  ]);
+  await click(document.querySelector<HTMLButtonElement>('button[aria-label="More"]'));
+  expect(document.querySelector('[role="group"][aria-label="Reactions"]')).not.toBeNull();
+  expect(menuItem("Copy")).toBeUndefined();
+  expect(menuItem("Reply")).toBeUndefined();
 });
