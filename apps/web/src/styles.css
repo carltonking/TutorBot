@@ -39,6 +39,18 @@ body,
     env(safe-area-inset-left);
 }
 
+/* The app scrolls inside its own panes. While it is on screen the document itself stays put, so
+   a drag on a phone or tablet never scrolls or bounces the whole page. */
+html:has([data-testid="shell-root"]),
+html:has([data-testid="shell-root"]) body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+html:has([data-testid="shell-root"]) body {
+  position: fixed;
+  inset: 0;
+}
+
 /* Switching spaces in place (pages/shell/space-switch.ts): the sidebar holds still while the
    conversation crossfades, instead of the whole screen redrawing. */
 .rk-space-switching [data-space-switch="sidebar"] {
