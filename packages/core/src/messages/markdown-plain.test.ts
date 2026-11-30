@@ -534,3 +534,18 @@ describe("plainTextFromMarkdown task markers and entities", () => {
     expect(plainTextFromMarkdown(source)).toBe(preview);
   });
 });
+
+describe("math in previews", () => {
+  it("drops math delimiters but keeps dollar amounts and code", () => {
+    expect(plainTextFromMarkdown("Correct. Choosing $u=x$ makes $du = dx$.")).toBe(
+      "Correct. Choosing u=x makes du = dx.",
+    );
+    expect(plainTextFromMarkdown("Area:\n\n$$\n\\int_0^1 x^2 dx\n$$")).toBe(
+      "Area: \\int_0^1 x^2 dx",
+    );
+    expect(plainTextFromMarkdown("Tuition is $5 and $10 more.")).toBe(
+      "Tuition is $5 and $10 more.",
+    );
+    expect(plainTextFromMarkdown("Run `echo $x$`")).toBe("Run echo $x$");
+  });
+});
