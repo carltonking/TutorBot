@@ -50,3 +50,17 @@ export function lessonGap(messages: readonly string[]): string | undefined {
     ? undefined
     : LESSON_MISSING_EXPLANATION;
 }
+
+/** Shortest reply that can say whether an answer was right and why. */
+export const MIN_FEEDBACK_LENGTH = 20;
+
+/**
+ * Whether a new question would skip feedback: the learner just answered the tutor's last
+ * question and the tutor has not yet written anything about that answer in this reply.
+ */
+export function feedbackMissing(input: {
+  lastQuestionAnswered: boolean;
+  replySoFar: string;
+}): boolean {
+  return input.lastQuestionAnswered && input.replySoFar.trim().length < MIN_FEEDBACK_LENGTH;
+}

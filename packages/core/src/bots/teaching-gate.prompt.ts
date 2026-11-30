@@ -12,3 +12,6 @@ export function lessonMissingRefusal(concept: string, missing: string): string {
 
 export const LESSON_MISSING_EXPLANATION = "an explanation before the examples";
 export const LESSON_MISSING_EXAMPLES = "Example 1 and Example 2";
+
+export const FEEDBACK_MISSING_REFUSAL =
+  "First tell the learner whether their last answer was right or wrong: say Correct or Not quite, give the right answer and one line on why, then ask the next question.";

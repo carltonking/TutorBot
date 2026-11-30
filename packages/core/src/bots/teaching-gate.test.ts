@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { conceptKey, lessonGap, MAX_DIAGNOSTIC_PROBES, quizRefusal } from "./teaching-gate.js";
+import {
+  conceptKey,
+  feedbackMissing,
+  lessonGap,
+  MAX_DIAGNOSTIC_PROBES,
+  quizRefusal,
+} from "./teaching-gate.js";
 
 describe("conceptKey", () => {
   it("makes spelling, case and punctuation variants one concept", () => {
@@ -52,5 +58,22 @@ describe("lessonGap", () => {
     expect(lessonGap([explanation])).toBeDefined();
     expect(lessonGap(["Example 1: a case.\nExample 2: another case."])).toBeDefined();
     expect(lessonGap([])).toBeDefined();
+  });
+});
+
+describe("feedback before the next question", () => {
+  it("refuses a new question right after an answer with nothing said about it", () => {
+    expect(feedbackMissing({ lastQuestionAnswered: true, replySoFar: "" })).toBe(true);
+    expect(feedbackMissing({ lastQuestionAnswered: true, replySoFar: "Ok." })).toBe(true);
+  });
+
+  it("allows it once the reply gives a verdict, or when nothing was answered", () => {
+    expect(
+      feedbackMissing({
+        lastQuestionAnswered: true,
+        replySoFar: "Correct: L_2 = 6, since 2(1+3).",
+      }),
+    ).toBe(false);
+    expect(feedbackMissing({ lastQuestionAnswered: false, replySoFar: "" })).toBe(false);
   });
 });

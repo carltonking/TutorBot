@@ -1,6 +1,8 @@
 import {
   conceptKey,
   diagnosticLimitRefusal,
+  FEEDBACK_MISSING_REFUSAL,
+  feedbackMissing,
   lessonGap,
   lessonMissingRefusal,
   MAX_DIAGNOSTIC_PROBES,
@@ -36,6 +38,37 @@ function unavailable(ctx: RunContext, name: string) {
     : refusal("teaching_unavailable", `${name} is only for a course tutor.`);
 }
 
+/** Waits until the reply has read the text this call follows, which can trail the call. */
+async function replyCaughtUp(ctx: RunContext, call: ToolCall) {
+  const { reply } = ctx.state;
+  await pollUntil(() => reply.toolCalls.some((step) => step.executionId === call.executionId), {
+    intervalMs: 25,
+    timeoutMs: STREAM_CATCH_UP_MS,
+    signal: ctx.context.signal,
+    onTimeout: () => undefined,
+  });
+}
+
+/** Whether the tutor's most recent question before this run has been answered. */
+async function lastQuestionAnswered(ctx: RunContext): Promise<boolean> {
+  const rows = await ctx.deps.prisma.message.findMany({
+    where: {
+      threadId: ctx.source.conversationThreadId ?? ctx.run.threadId,
+      role: "bot",
+      botId: ctx.bot.id,
+      NOT: { runId: ctx.runId },
+    },
+    orderBy: { seq: "desc" },
+    take: 5,
+    select: { id: true, blocks: true },
+  });
+  for (const row of rows) {
+    const ask = storedMessageBlocks(row).findLast((block) => block.kind === "ask");
+    if (ask?.kind === "ask") return ask.status === "answered";
+  }
+  return false;
+}
+
 /** What the tutor wrote in the chat since the last lesson was recorded, oldest first. */
 async function messagesSinceLastLesson(
   ctx: RunContext,
@@ -47,13 +80,7 @@ async function messagesSinceLastLesson(
   } | null,
 ): Promise<string[]> {
   const { reply } = ctx.state;
-  // The text before this call reaches the reply as the stream is read, which can trail the call.
-  await pollUntil(() => reply.toolCalls.some((step) => step.executionId === call.executionId), {
-    intervalMs: 25,
-    timeoutMs: STREAM_CATCH_UP_MS,
-    signal: ctx.context.signal,
-    onTimeout: () => undefined,
-  });
+  await replyCaughtUp(ctx, call);
   const rows = await ctx.deps.prisma.message.findMany({
     where: {
       threadId: ctx.source.conversationThreadId ?? ctx.run.threadId,
@@ -129,6 +156,16 @@ export const teachingTools: ToolHandlers = {
       probeCount: concept?.probeCount ?? 0,
     });
     if (refused) return call.finish({ error: refused });
+    // Every answer gets a verdict before the next question, so the learner knows where they stand.
+    await replyCaughtUp(ctx, call);
+    if (
+      feedbackMissing({
+        lastQuestionAnswered: await lastQuestionAnswered(ctx),
+        replySoFar: ctx.state.reply.assembled,
+      })
+    ) {
+      return call.finish({ error: FEEDBACK_MISSING_REFUSAL });
+    }
     if (
       purpose === "diagnostic" &&
       !(await claimBotConceptProbe(prisma, scope, { key, label }, MAX_DIAGNOSTIC_PROBES))
