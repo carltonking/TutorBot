@@ -957,6 +957,7 @@ model Space {
   botEmailMessages            BotEmailMessage[]
   botSources                  BotSource[]
   botSourceChunks             BotSourceChunk[]
+  botConcepts                 BotConcept[]
   taughtSkills                TaughtSkill[]
   agentSkills                 AgentSkill[]
   agentImports                AgentImport[]
@@ -1335,6 +1336,7 @@ model Bot {
   emailMessages     BotEmailMessage[]
   sources           BotSource[]
   sourceChunks      BotSourceChunk[]
+  concepts          BotConcept[]
 
   @@unique([spaceId, spawnKey])
   @@index([spaceId, userId, archivedAt, pinned, updatedAt])
@@ -2000,6 +2002,31 @@ model BotSourceChunk {
   @@unique([sourceId, ordinal])
   @@index([botId])
   @@map("bot_source_chunks")
+}
+
+/// What a course tutor has probed and taught, per concept, so a graded question can wait for its
+/// lesson. The key is the normalized concept name.
+model BotConcept {
+  id              String    @id @default(cuid())
+  spaceId         String
+  space           Space     @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  botId           String
+  bot             Bot       @relation(fields: [botId], references: [id], onDelete: Cascade)
+  key             String
+  label           String
+  /// Diagnostic questions asked so far.
+  probeCount      Int       @default(0)
+  taughtAt        DateTime?
+  /// The run that recorded it, and how much of that run's text came before the record, so the
+  /// next lesson is judged on what the tutor wrote after it.
+  taughtRunId     String?
+  taughtTextStart Int?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([botId, key])
+  @@index([spaceId])
+  @@map("bot_concepts")
 }
 
 /// One email a bot sent, for the daily send limits. Kept apart from the bot and its Space, so

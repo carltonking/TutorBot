@@ -170,3 +170,24 @@ describe("course document tools", () => {
     expect(isDeferredTool("sources_search")).toBe(true);
   });
 });
+
+describe("teaching tools", () => {
+  const offered = (teaching: boolean) =>
+    selectBuiltinToolsForRun({
+      graphicalToolsAllowed: false,
+      groupId: null,
+      trigger: "user",
+      semanticMemoryEnabled: false,
+      messagingChannelRun: false,
+      teaching,
+    })
+      .map((tool) => tool.name)
+      .filter((name) => name === "quiz" || name === "mark_taught");
+
+  it("offers them only to a course tutor, listed with their schemas", () => {
+    expect(offered(false)).toEqual([]);
+    expect(offered(true)).toEqual(["quiz", "mark_taught"]);
+    expect(isDeferredTool("quiz")).toBe(false);
+    expect(isDeferredTool("mark_taught")).toBe(false);
+  });
+});

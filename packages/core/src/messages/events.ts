@@ -190,7 +190,7 @@ export function projectMessages(
  * paused for the answer, so it never adds to the live "working" line.
  */
 export function showsAsLiveStep(toolName: unknown): boolean {
-  return toolName !== "ask_user";
+  return toolName !== "ask_user" && toolName !== "quiz";
 }
 
 export function stopsRunHelpers(event: { type: string }): boolean {

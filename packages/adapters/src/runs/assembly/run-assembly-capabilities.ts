@@ -9,6 +9,7 @@ import {
   BACKGROUND_HELPER_TRIGGER,
   chatAppConnectNote,
   HELPER_RESULT_TRIGGER,
+  hasCourseTutorInstructions,
   isAppConnectionFollowUp,
   isCallClientNonce,
   isOwnerStartedRun,
@@ -780,6 +781,7 @@ export async function selectRunTools(
       userComputerScreen,
       emailInbox,
       sources,
+      teaching: !nonOwnerChatRun && hasCourseTutorInstructions(bot.instructions),
       emailClaimable: Boolean(deps.inboundEmailDomain) && !emailName && run.userId === bot.userId,
       emailSend: Boolean(deps.email),
     }).filter(

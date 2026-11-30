@@ -15,6 +15,7 @@ import {
   normalizeOpenAiToolParameters,
   openAiToolParametersNeedNormalization,
 } from "../../../models/endpoints/openai-tool-parameters.js";
+import { MARK_TAUGHT_TOOL, QUIZ_TOOL } from "../../../tools/builtin-teaching.tool-definition.js";
 import { SELECTED_SCHEMA_MAX_BYTES } from "../../../tools/lazy-tool-catalog.js";
 
 export function parametersFor(tool: ConnectorTool) {
@@ -73,8 +74,14 @@ function builtinParameters(tool: ConnectorTool) {
   if (tool.name === "request_takeover") {
     return Type.Object({ reason: Type.String() });
   }
-  if (tool.name === "ask_user") {
+  if (tool.name === "ask_user" || tool.name === QUIZ_TOOL) {
     return Type.Object({
+      ...(tool.name === QUIZ_TOOL
+        ? {
+            concept: Type.String({ minLength: 1, maxLength: 80 }),
+            purpose: stringEnum(["diagnostic", "practice"], {}),
+          }
+        : {}),
       question: Type.String({ maxLength: 800 }),
       detail: Type.Optional(Type.String({ maxLength: MAX_APPROVAL_DETAIL_LENGTH })),
       options: Type.Optional(
@@ -85,6 +92,9 @@ function builtinParameters(tool: ConnectorTool) {
         }),
       ),
     });
+  }
+  if (tool.name === MARK_TAUGHT_TOOL) {
+    return Type.Object({ concept: Type.String({ minLength: 1, maxLength: 80 }) });
   }
   if (tool.name === "shell" || tool.name === "user_computer_shell") {
     return Type.Object({

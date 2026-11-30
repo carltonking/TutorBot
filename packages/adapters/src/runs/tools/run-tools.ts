@@ -43,6 +43,7 @@ import { purchaseTools } from "./run-tools-purchases.js";
 import { secretTools } from "./run-tools-secrets.js";
 import { sourcesTools } from "./run-tools-sources.js";
 import { taskTools } from "./run-tools-tasks.js";
+import { teachingTools } from "./run-tools-teaching.js";
 import {
   USER_COMPUTER_ACT_TOOL,
   USER_COMPUTER_OBSERVE_TOOL,
@@ -82,6 +83,7 @@ const TOOL_HANDLERS = new Map<string, ToolHandler>([
   ...Object.entries(messagingTools),
   ...Object.entries(secretTools),
   ...Object.entries(sourcesTools),
+  ...Object.entries(teachingTools),
   ...Object.entries(fleetTools),
   ["user_computer_list", userComputerList],
   [USER_COMPUTER_SHELL_TOOL, userComputerShell],

@@ -6,9 +6,10 @@ import {
   serializeTurnCheckpoint,
   unresolvedTurnCheckpointCalls,
 } from "../../runs/turn/turn-checkpoint.js";
+import { QUIZ_TOOL } from "../../tools/builtin-teaching.tool-definition.js";
 import { computerSelection } from "./tools/pi-runtime-computer-mode.js";
 
-export const ANSWERED_ON_RESUME = new Set(["ask_user", "request_takeover"]);
+export const ANSWERED_ON_RESUME = new Set(["ask_user", QUIZ_TOOL, "request_takeover"]);
 
 export interface TurnStopState {
   pausePending: boolean;

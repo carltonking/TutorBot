@@ -19,6 +19,9 @@ export const FLEET_WRITE_TOOL_NAMES = FLEET_TOOL_NAMES.filter(
 export const FEEDBACK_KINDS = ["bug", "feedback"] as const;
 export const FEEDBACK_DESCRIPTION_MAX_LENGTH = 2_000;
 
+/** Offered only to a course tutor. */
+export const TEACHING_TOOL_NAMES = ["quiz", "mark_taught"] as const;
+
 /** Built-in tool names a bot may disable. Kept aligned with the adapter tool list. */
 export const BUILTIN_TOOL_NAMES = [
   "computer_observe",
@@ -39,6 +42,7 @@ export const BUILTIN_TOOL_NAMES = [
   "launch_app",
   "request_takeover",
   "ask_user",
+  ...TEACHING_TOOL_NAMES,
   "connect_app",
   "message_user",
   "request_secret",

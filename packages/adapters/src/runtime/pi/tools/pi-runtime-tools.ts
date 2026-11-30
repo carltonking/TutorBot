@@ -31,6 +31,10 @@ import {
   oneTimeCodeArgument,
 } from "../../../secrets/bot-secrets.js";
 import { FIND_TOOL, USE_TOOL } from "../../../tools/builtin.tool-definition.js";
+import {
+  QUIZ_TOOL,
+  TEACHING_TOOL_NAME_SET,
+} from "../../../tools/builtin-teaching.tool-definition.js";
 import { findTools, partitionTools } from "../../../tools/builtin-tool-bridge.js";
 import { CATALOG_EXECUTE } from "../../../tools/lazy-tool-catalog.js";
 import { SCHEDULE_TOOL_NAMES } from "../../../tools/schedule-tools.js";
@@ -371,6 +375,7 @@ function toAgentTool(
     // a sibling is about to change.
     ...(SCHEDULE_TOOL_NAMES.has(tool.name) ||
     tool.name === "remember" ||
+    TEACHING_TOOL_NAME_SET.has(tool.name) ||
     tool.name === "request_secret" ||
     PAGE_CHANGING_TOOL_NAMES.has(tool.name)
       ? { executionMode: "sequential" as const }
@@ -388,7 +393,7 @@ function toAgentTool(
       if (tool.name === "request_takeover") {
         return { reason: String(raw.reason ?? "I need you on the screen.") };
       }
-      if (tool.name === "ask_user") {
+      if (tool.name === "ask_user" || tool.name === QUIZ_TOOL) {
         const options = Array.isArray(raw.options) ? raw.options.map(String) : raw.options;
         // No options means a written answer.
         // The content the user is deciding about, shown on the card under the question;
@@ -397,6 +402,9 @@ function toAgentTool(
         // booleans to strings only after this point, past redaction, and a rejected
         // object would echo its raw value in the validation error the model sees.
         return {
+          ...(tool.name === QUIZ_TOOL
+            ? { concept: String(raw.concept ?? ""), purpose: raw.purpose }
+            : {}),
           question: String(raw.question ?? "What should I use?"),
           ...(typeof raw.detail === "string" && raw.detail
             ? { detail: redactedAskUserDetail(raw.detail, host.request.secrets) }
@@ -548,7 +556,7 @@ function toAgentTool(
                   terminate: true,
                 };
               }
-              if (tool.name === "ask_user") {
+              if (tool.name === "ask_user" || tool.name === QUIZ_TOOL) {
                 const options = Array.isArray(args.options)
                   ? args.options.map((option) => String(option).trim())
                   : [];
@@ -560,14 +568,35 @@ function toAgentTool(
                     new Set(options).size !== options.length)
                 ) {
                   throw new Error(
-                    "ask_user requires two to four unique, non-empty options, or none for a written answer",
+                    `${tool.name} requires two to four unique, non-empty options, or none for a written answer`,
                   );
                 }
                 if (typeof args.question !== "string" || args.question.trim().length === 0) {
                   // A blank question is a card nobody can answer, not a way to end quietly.
                   throw new Error(
-                    `ask_user requires a question for the person. To finish without a message where staying silent is allowed, reply exactly ${NO_RESPONSE} instead.`,
+                    `${tool.name} requires a question for the person. To finish without a message where staying silent is allowed, reply exactly ${NO_RESPONSE} instead.`,
                   );
+                }
+                if (tool.name === QUIZ_TOOL && host.request.executeTool) {
+                  // The gate runs first: a refused question is a result the model reads, not a pause.
+                  const gate = await host.request.executeTool(tool.name, args, executionId);
+                  if (isAgentToolExecutionResult(gate)) return gate;
+                  if (gate && typeof gate === "object" && "error" in gate) {
+                    return {
+                      content: [
+                        {
+                          type: "text",
+                          text: serializeToolResult(
+                            gate,
+                            host.request.contextStrategy,
+                            tool.name,
+                            args,
+                          ),
+                        },
+                      ],
+                      details: gate,
+                    };
+                  }
                 }
                 host.pausePending = true;
                 host.queue.push({
@@ -874,8 +903,9 @@ function askUserScrubTarget(call: {
   // A provider can stream malformed arguments (a bare string or number); argument
   // preparation rejects those later, so there is nothing to scrub here.
   const args = asObject(call.arguments);
-  if (call.name === "ask_user") return args;
-  if (call.name !== USE_TOOL || args?.name !== "ask_user") return undefined;
+  if (call.name === "ask_user" || call.name === QUIZ_TOOL) return args;
+  if (call.name !== USE_TOOL || (args?.name !== "ask_user" && args?.name !== QUIZ_TOOL))
+    return undefined;
   return asObject(args.arguments);
 }
 
@@ -897,7 +927,10 @@ export function redactAskUserDetailInMessage(
     // preparation rejects but the message keeps; redact it whole so no kept copy holds a raw
     // secret. (Unparseable direct arguments reach here as {} plus the parser's argumentsError.)
     const wrapper = call.name === USE_TOOL ? asObject(call.arguments) : undefined;
-    if (wrapper?.name === "ask_user" && typeof wrapper.arguments === "string") {
+    if (
+      (wrapper?.name === "ask_user" || wrapper?.name === QUIZ_TOOL) &&
+      typeof wrapper.arguments === "string"
+    ) {
       wrapper.arguments = redactSecrets(wrapper.arguments, secrets ?? []);
     }
     const args = askUserScrubTarget(call);

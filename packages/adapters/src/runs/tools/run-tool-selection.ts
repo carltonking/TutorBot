@@ -16,6 +16,7 @@ import { filterImageReturningComputerTools } from "../../models/model-vision.js"
 import { agentConnectionTools, builtinAgentTools } from "../../tools/builtin.tool-definition.js";
 import { shellDescription } from "../../tools/builtin-computer.tool-definition.js";
 import { searchHistoryThisChat } from "../../tools/builtin-memory.tool-definition.js";
+import { TEACHING_TOOL_NAME_SET } from "../../tools/builtin-teaching.tool-definition.js";
 import {
   filterBuiltinToolsForRun,
   filterBuiltinToolsForThread,
@@ -188,6 +189,8 @@ export function selectBuiltinToolsForRun(options: {
   userComputerScreen?: boolean;
   /** The bot has course documents (sources) and this run's reader may use them. */
   sources?: boolean;
+  /** The bot is a course tutor and this run's reader may be taught. */
+  teaching?: boolean;
   /** The bot has an email address and this run is its owner's own, outside any group or channel. */
   emailInbox?: boolean;
   /** This server receives email and the bot has no address yet. */
@@ -255,6 +258,7 @@ export function selectBuiltinToolsForRun(options: {
       (!isBackgroundRunTrigger(options.trigger) || !BACKGROUND_DROPPED_TOOL_NAMES.has(tool.name)) &&
       (options.voiceCall || tool.name !== "end_call") &&
       (options.sources || !(SOURCES_TOOL_NAMES as readonly string[]).includes(tool.name)) &&
+      (options.teaching || !TEACHING_TOOL_NAME_SET.has(tool.name)) &&
       (emailMailbox || !EMAIL_INBOX_TOOL_NAMES.has(tool.name)) &&
       ((emailMailbox && options.emailSend) || tool.name !== "send_email") &&
       (emailClaimOffered || tool.name !== "claim_email_address") &&
