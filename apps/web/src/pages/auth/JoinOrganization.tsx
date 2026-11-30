@@ -90,7 +90,7 @@ export function JoinOrganizationPage() {
         }}
       >
         <Button type="submit" size="xl" className={submitClass}>
-          {state.kind === "error" ? <Trans>Retry</Trans> : <Trans>Open Learn-Bot</Trans>}
+          {state.kind === "error" ? <Trans>Retry</Trans> : <Trans>Open TutorBot</Trans>}
         </Button>
       </AuthFrame>
     );

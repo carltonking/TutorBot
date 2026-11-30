@@ -568,6 +568,9 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["artifacts/get"],
       ["artifacts/getById"],
       ["artifacts/remove"],
+      ["sources/list", { botId: "missing-bot" }],
+      ["sources/upload"],
+      ["sources/remove"],
       ["pageReviews/list"],
       ["pageReviews/get"],
       ["pageReviews/grants"],
@@ -915,6 +918,16 @@ describeWithDatabase("API authorization and resource isolation", () => {
         },
       ],
       ["artifacts/get", { botId: ownerBot.id, artifactId: ownerArtifact.id }],
+      ["sources/list", { botId: ownerBot.id }],
+      [
+        "sources/upload",
+        {
+          botId: ownerBot.id,
+          name: "intruder.txt",
+          mimeType: "text/plain",
+          contentBase64: Buffer.from("nope").toString("base64"),
+        },
+      ],
       ["export/bot", { botId: ownerBot.id }],
       ["voice/prepare", { text: "stolen speech", botId: ownerBot.id }],
     ];

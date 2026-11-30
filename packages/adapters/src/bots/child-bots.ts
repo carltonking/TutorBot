@@ -12,9 +12,17 @@ import type { Actor, Bot, ComputerMode } from "@rakazo/contracts";
 import {
   BOT_DESCRIPTION_MAX_LENGTH,
   BOT_INSTRUCTIONS_MAX_LENGTH,
+  COLLEGE_COUNSELOR_SPAWN_KEY,
   GROUP_MEMBER_MIN,
 } from "@rakazo/contracts";
-import { ACTIVE_RUN_STATUSES, retry } from "@rakazo/core";
+import {
+  ACTIVE_RUN_STATUSES,
+  COURSE_TUTOR_BRIEF_HEADING,
+  COURSE_TUTOR_BRIEFED_START,
+  COURSE_TUTOR_GREETING,
+  COURSE_TUTOR_INSTRUCTIONS,
+  retry,
+} from "@rakazo/core";
 import type { Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
 import {
   cancelRunsInTransaction,
@@ -76,6 +84,7 @@ export async function spawnBot(
     };
     runId: string;
     spawnKey: string;
+    courseTutor?: boolean;
     name: string;
     description?: string;
     instructions?: string;
@@ -92,23 +101,37 @@ export async function spawnBot(
     email: "",
     isDeploymentOwner: false,
   };
+  // A tutor the counselor creates comes in briefed on its course instead of asking what it is for.
+  const brief = (input.courseTutor ? (input.instructions ?? "").trim() : "").slice(
+    0,
+    BOT_INSTRUCTIONS_MAX_LENGTH -
+      COURSE_TUTOR_INSTRUCTIONS.length -
+      COURSE_TUTOR_BRIEF_HEADING.length,
+  );
   let duplicate = false;
   let created: Pick<Bot, "id" | "name" | "threadId">;
   try {
     created = await createRepos(deps.prisma).createBot(actor, {
       name,
       description: (input.description ?? "").trim().slice(0, BOT_DESCRIPTION_MAX_LENGTH),
-      instructions: (input.instructions ?? "").trim().slice(0, BOT_INSTRUCTIONS_MAX_LENGTH),
+      instructions: input.courseTutor
+        ? brief
+          ? `${COURSE_TUTOR_INSTRUCTIONS}\n${COURSE_TUTOR_BRIEF_HEADING}\n${brief}`
+          : COURSE_TUTOR_INSTRUCTIONS
+        : (input.instructions ?? "").trim().slice(0, BOT_INSTRUCTIONS_MAX_LENGTH),
       notifyOnFinish: true,
       // Creation provenance only; bots remain peers in the roster.
       parentBotId: input.spawnedBy.id,
       spawnKey: input.spawnKey,
       computerMode: input.computerMode,
-      initialMessage: {
-        role: "system",
-        blocks: [{ kind: "meta", text: `Created by ${input.spawnedBy.name}` }],
-        runId: input.runId,
-      },
+      initialMessage:
+        input.courseTutor && !brief
+          ? { role: "bot", blocks: [{ kind: "text", text: COURSE_TUTOR_GREETING }] }
+          : {
+              role: "system",
+              blocks: [{ kind: "meta", text: `Created by ${input.spawnedBy.name}` }],
+              runId: input.runId,
+            },
     });
   } catch (error) {
     const existing = await deps.prisma.bot.findUnique({
@@ -130,7 +153,7 @@ export async function spawnBot(
     };
   }
 
-  const prompt = (input.prompt ?? "").trim();
+  const prompt = (input.prompt ?? "").trim() || (brief ? COURSE_TUTOR_BRIEFED_START : "");
   if (prompt) {
     const run = await ensureSpawnRun(deps.prisma, {
       spaceId: input.spawnedBy.spaceId,
@@ -293,6 +316,8 @@ export async function archiveSpawnedBot(
   }
 
   const target = matches[0]!;
+  if (target.spawnKey === COLLEGE_COUNSELOR_SPAWN_KEY)
+    return { error: "Your counselor stays available in your Space." };
   const confirmed = confirmSpawnedBotName(confirmName, target.name);
   if (!confirmed.ok) return confirmed;
   const self = target.id === input.spawnedByBotId;

@@ -73,7 +73,7 @@ describe("desktop deep-link events", () => {
       ...handlers,
       isOpening,
       reopen,
-      launch: (...argv: string[]) => app.emit("second-instance", {}, ["Learn-Bot", ...argv]),
+      launch: (...argv: string[]) => app.emit("second-instance", {}, ["TutorBot", ...argv]),
       openUrl: (url: string) => {
         const preventDefault = vi.fn();
         app.emit("open-url", { preventDefault }, url);
@@ -105,7 +105,7 @@ describe("desktop deep-link events", () => {
   });
 
   it("opens a cold-start argument once startup finishes", () => {
-    const events = listen(["Learn-Bot", "rakazo://app/cold"]);
+    const events = listen(["TutorBot", "rakazo://app/cold"]);
     const win = fakeWindow();
     desktop.mainWindow = win;
     desktop.currentTargetUrl = "https://rakazo.example";

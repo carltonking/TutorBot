@@ -22,6 +22,7 @@ import {
   PRIVATE_WORKSPACE_INSTRUCTION,
   persistentComputerInstruction,
   runIdentityInstruction,
+  SOURCES_INSTRUCTION,
   userTurnInstructions,
   voiceCallInstruction,
 } from "./run-instructions.prompt.js";
@@ -80,6 +81,7 @@ export function promptVersionParts() {
     voiceCall: toolSets.map((disabled) => voiceCallInstruction(disabled)),
     identity: ["user", "created"].map((trigger) => runIdentityInstruction(bot, trigger)),
     email: botEmailInstruction("bot@example.com", { read: true, send: true, delete: true }),
+    courseSources: SOURCES_INSTRUCTION,
     groupReply: GROUP_UNADDRESSED_REPLY_GUIDANCE,
     replies: [
       ...RUN_TRIGGERS.map((trigger) => runReplyGuidance(trigger)),

@@ -3,7 +3,7 @@ export const JA_MESSAGES: Record<string, string> = {
   "Check for Updates…": "アップデートを確認…",
   "Computer Access…": "コンピュータへのアクセス…",
   "Revoke Local Computer Access": "ローカルコンピュータへのアクセスを取り消す",
-  "Change Learn-Bot Server…": "Rakazoサーバを変更…",
+  "Change TutorBot Server…": "TutorBotサーバを変更…",
   "Hide {name}": "{name}を非表示",
   "Hide Others": "ほかを非表示",
   "Show All": "すべてを表示",
@@ -39,13 +39,13 @@ export const JA_MESSAGES: Record<string, string> = {
   "Checking for Updates…": "アップデートを確認中…",
   "Downloading Update…": "アップデートをダウンロード中…",
   "Restart to Update…": "再起動してアップデート…",
-  "Downloading Learn-Bot {version}…": "Learn-Bot {version}をダウンロード中…",
-  "Learn-Bot {version} is ready to install.": "Learn-Bot {version}をインストールする準備ができました。",
+  "Downloading TutorBot {version}…": "TutorBot {version}をダウンロード中…",
+  "TutorBot {version} is ready to install.": "TutorBot {version}をインストールする準備ができました。",
   Restart: "再起動",
   Later: "あとで",
   "Could not install the update.": "アップデートをインストールできませんでした。",
   "Could not check for updates.": "アップデートを確認できませんでした。",
-  "Learn-Bot is up to date.": "Rakazoは最新です。",
+  "TutorBot is up to date.": "TutorBotは最新です。",
   "Version {version}": "バージョン{version}",
   "Automatic updates are turned off for this install.":
     "このインストールでは自動アップデートがオフになっています。",
@@ -53,12 +53,12 @@ export const JA_MESSAGES: Record<string, string> = {
     "自動アップデートはインストール済みのビルドでのみ動作します。",
   "No desktop releases are published for this build yet.":
     "このビルド向けのデスクトップ版はまだ公開されていません。",
-  "Move Learn-Bot to Applications to install updates.":
-    "アップデートをインストールするには、Rakazoを「アプリケーション」に移動してください。",
+  "Move TutorBot to Applications to install updates.":
+    "アップデートをインストールするには、TutorBotを「アプリケーション」に移動してください。",
   "Free up disk space to install updates.":
     "アップデートをインストールするには、ディスクの空き容量を増やしてください。",
-  "This update could not be verified. Reinstall Learn-Bot from a trusted download.":
-    "このアップデートを検証できませんでした。信頼できるダウンロード元からRakazoを再インストールしてください。",
+  "This update could not be verified. Reinstall TutorBot from a trusted download.":
+    "このアップデートを検証できませんでした。信頼できるダウンロード元からTutorBotを再インストールしてください。",
   "The update could not be completed. Try again later.":
     "アップデートを完了できませんでした。しばらくしてからもう一度お試しください。",
   "Could not reach the update server.": "アップデートサーバに接続できませんでした。",
@@ -77,13 +77,13 @@ export const JA_MESSAGES: Record<string, string> = {
     "サインインはすでに進行中です。キャンセルしてからもう一度お試しください。",
   "Could not open browser sign-in. Close other sign-in attempts and retry.":
     "ブラウザでのサインインを開けませんでした。ほかのサインインを閉じてからもう一度お試しください。",
-  "Sign-in callback rejected. Return to Learn-Bot to retry.":
-    "サインインの応答が拒否されました。Rakazoに戻ってもう一度お試しください。",
-  "You can close this tab and return to Rakazo.": "このタブを閉じてRakazoに戻ってください。",
-  "Set up Learn-Bot": "Rakazoを設定",
-  "Quit Learn-Bot": "Rakazoを終了",
-  "Welcome to Learn-Bot": "Rakazoへようこそ",
-  "Choose where Learn-Bot runs.": "Rakazoを動かす場所を選んでください。",
+  "Sign-in callback rejected. Return to TutorBot to retry.":
+    "サインインの応答が拒否されました。TutorBotに戻ってもう一度お試しください。",
+  "You can close this tab and return to TutorBot.": "このタブを閉じてTutorBotに戻ってください。",
+  "Set up TutorBot": "TutorBotを設定",
+  "Quit TutorBot": "TutorBotを終了",
+  "Welcome to TutorBot": "TutorBotへようこそ",
+  "Choose where TutorBot runs.": "TutorBotを動かす場所を選んでください。",
   Instance: "インスタンス",
   "This computer": "このコンピュータ",
   "Existing instance": "既存のインスタンス",
@@ -96,15 +96,15 @@ export const JA_MESSAGES: Record<string, string> = {
   Continue: "続ける",
   Retry: "再試行",
   "Getting ready…": "準備しています…",
-  "Downloading Learn-Bot…": "Rakazoをダウンロードしています…",
-  "Starting Learn-Bot…": "Rakazoを起動しています…",
+  "Downloading TutorBot…": "TutorBotをダウンロードしています…",
+  "Starting TutorBot…": "TutorBotを起動しています…",
   "Almost ready…": "まもなく完了…",
-  "Learn-Bot is ready.": "Rakazoの準備ができました。",
+  "TutorBot is ready.": "TutorBotの準備ができました。",
   "{size} downloaded": "{size}ダウンロード済み",
   "{done} of {total}": "{done} / {total}",
   "Connecting…": "接続しています…",
   "Checking…": "確認しています…",
-  "Learn-Bot answered at {url}.": "Rakazoが{url}で応答しました。",
+  "TutorBot answered at {url}.": "TutorBotが{url}で応答しました。",
   "Enter a server address first.": "先にサーバのアドレスを入力してください。",
   "Could not save that address.": "そのアドレスを保存できませんでした。",
   "Could not save that address. Try again.":
@@ -116,18 +116,18 @@ export const JA_MESSAGES: Record<string, string> = {
   "Could not run the connection check. Try again.":
     "接続を確認できませんでした。もう一度お試しください。",
   "Setup bridge unavailable.": "設定用のブリッジを利用できません。",
-  "Setup could not start. Quit Learn-Bot and try again.":
-    "設定を開始できませんでした。Rakazoを終了してからもう一度お試しください。",
+  "Setup could not start. Quit TutorBot and try again.":
+    "設定を開始できませんでした。TutorBotを終了してからもう一度お試しください。",
   "Enter a server address.": "サーバのアドレスを入力してください。",
   "Enter a valid http:// or https:// address.":
     "有効なhttp://またはhttps://のアドレスを入力してください。",
   "Enter a valid server address. Public servers require HTTPS; a new local instance must use localhost.":
     "有効なサーバのアドレスを入力してください。公開サーバにはHTTPSが必要です。新しいローカルインスタンスにはlocalhostを使ってください。",
   "Invalid custom headers": "カスタムヘッダーが無効です",
-  "That address redirects elsewhere. Enter the final Learn-Bot server address.":
-    "そのアドレスは別の場所にリダイレクトされます。最終的なRakazoサーバのアドレスを入力してください。",
-  "That address did not respond like a Learn-Bot server.":
-    "そのアドレスはRakazoサーバとして応答しませんでした。",
+  "That address redirects elsewhere. Enter the final TutorBot server address.":
+    "そのアドレスは別の場所にリダイレクトされます。最終的なTutorBotサーバのアドレスを入力してください。",
+  "That address did not respond like a TutorBot server.":
+    "そのアドレスはTutorBotサーバとして応答しませんでした。",
   "The server answered with HTTP {status}.": "サーバがHTTP {status}で応答しました。",
   "Timed out reaching that address.": "そのアドレスへの接続がタイムアウトしました。",
   "Nothing is listening at that address yet.": "そのアドレスではまだ何も待ち受けていません。",
@@ -152,8 +152,8 @@ export const JA_MESSAGES: Record<string, string> = {
     "設定を保存できませんでした。以前のインスタンスを復元しました。",
   "Connected, but could not save setup for the next launch. Try Continue again.":
     "接続しましたが、次回の起動用に設定を保存できませんでした。もう一度「続ける」をクリックしてください。",
-  "The app-managed Learn-Bot services are not ready. Retry setup.":
-    "アプリが管理するRakazoサービスの準備ができていません。設定をやり直してください。",
+  "The app-managed TutorBot services are not ready. Retry setup.":
+    "アプリが管理するTutorBotサービスの準備ができていません。設定をやり直してください。",
   "Docker is installed, but Docker Compose is missing. Install Docker Desktop or the docker-compose-plugin.":
     "Dockerはインストールされていますが、Docker Composeがありません。Docker Desktopまたはdocker-compose-pluginをインストールしてください。",
   "Could not check Docker Compose. Check the output below, then retry.":
@@ -174,10 +174,10 @@ export const JA_MESSAGES: Record<string, string> = {
     "Dockerが応答しなくなりました。Dockerを起動してから再試行してください。",
   "Docker Compose is missing. Install Docker Desktop or the docker-compose-plugin, then retry.":
     "Docker Composeがありません。Docker Desktopまたはdocker-compose-pluginをインストールしてから再試行してください。",
-  "Downloading Learn-Bot images failed. Check the output below, then retry.":
-    "Rakazoのイメージをダウンロードできませんでした。下の出力を確認してから再試行してください。",
-  "Learn-Bot services did not start. Check the output below, then retry.":
-    "Rakazoのサービスが起動しませんでした。下の出力を確認してから再試行してください。",
+  "Downloading TutorBot images failed. Check the output below, then retry.":
+    "TutorBotのイメージをダウンロードできませんでした。下の出力を確認してから再試行してください。",
+  "TutorBot services did not start. Check the output below, then retry.":
+    "TutorBotのサービスが起動しませんでした。下の出力を確認してから再試行してください。",
   "The stack started but the web app did not answer. Retry, and check the output below.":
     "スタックは起動しましたが、Webアプリが応答しませんでした。再試行して、下の出力を確認してください。",
   "Could not prepare the local stack. Retry.":
@@ -201,15 +201,15 @@ export const JA_MESSAGES: Record<string, string> = {
   "Chat Details": "チャットの詳細",
   Help: "ヘルプ",
   "Keyboard Shortcuts": "キーボードショートカット",
-  "Downloading Learn-Bot failed. Check the internet connection, then retry.":
-    "Rakazoをダウンロードできませんでした。インターネット接続を確認してから、もう一度お試しください。",
+  "Downloading TutorBot failed. Check the internet connection, then retry.":
+    "TutorBotをダウンロードできませんでした。インターネット接続を確認してから、もう一度お試しください。",
   "Could not move your data from Docker. Check the output below, then retry.":
     "Dockerからデータを移行できませんでした。下の出力を確認してから、もう一度お試しください。",
   "The computer runtime already running is too old. Update or quit it, then retry.":
     "すでに実行中のコンピューターランタイムが古すぎます。更新するか終了してから、もう一度お試しください。",
-  "Your Learn-Bot data is in a different computer runtime. Quit the one running, then retry.":
-    "Rakazoのデータは別のコンピューターランタイムにあります。実行中のものを終了してから、もう一度お試しください。",
-  "Run Learn-Bot without Docker?": "DockerなしでRakazoを実行しますか？",
+  "Your TutorBot data is in a different computer runtime. Quit the one running, then retry.":
+    "TutorBotのデータは別のコンピューターランタイムにあります。実行中のものを終了してから、もう一度お試しください。",
+  "Run TutorBot without Docker?": "DockerなしでTutorBotを実行しますか？",
   "Your bots and data move over. Docker is stopped, not removed.":
     "ボットとデータは引き継がれます。Dockerは停止されますが、削除はされません。",
   Move: "移行",
@@ -218,12 +218,12 @@ export const JA_MESSAGES: Record<string, string> = {
   "Your data stays on this computer.": "データはこのコンピュータに保存されます。",
   "Connect to a server you or your team already run.":
     "あなたやチームがすでに運用しているサーバーに接続します。",
-  "Learn-Bot needs Docker Desktop to run on this computer.":
-    "このコンピュータでRakazoを動かすにはDocker Desktopが必要です。",
-  "Learn-Bot needs Docker to run on this computer.":
-    "このコンピュータでRakazoを動かすにはDockerが必要です。",
-  "Docker Desktop is a free app that runs Learn-Bot in the background. Install it and open it once.":
-    "Docker Desktopは、Rakazoをバックグラウンドで動かす無料のアプリです。インストールして一度開いてください。",
+  "TutorBot needs Docker Desktop to run on this computer.":
+    "このコンピュータでTutorBotを動かすにはDocker Desktopが必要です。",
+  "TutorBot needs Docker to run on this computer.":
+    "このコンピュータでTutorBotを動かすにはDockerが必要です。",
+  "Docker Desktop is a free app that runs TutorBot in the background. Install it and open it once.":
+    "Docker Desktopは、TutorBotをバックグラウンドで動かす無料のアプリです。インストールして一度開いてください。",
   "Install Docker Engine and start it.": "Docker Engineをインストールして起動してください。",
   "Download Docker Desktop": "Docker Desktopをダウンロード",
   "Install Docker": "Dockerをインストール",
@@ -232,19 +232,19 @@ export const JA_MESSAGES: Record<string, string> = {
   "Starting {app}…": "{app}を起動しています…",
   "Docker is installed but not running. Start the Docker service to continue.":
     "Dockerはインストールされていますが、実行されていません。続行するにはDockerサービスを起動してください。",
-  "Learn-Bot stopped unexpectedly.": "Learn-Bot が突然停止しました。",
+  "TutorBot stopped unexpectedly.": "TutorBot が突然停止しました。",
   Reload: "再読み込み",
   "Mac app control": "Macアプリの操作",
   "Set up Mac app control": "Macアプリの操作を設定",
-  "Commands already work. To use apps, allow Accessibility and Screen Recording for Learn-Bot in System Settings, then restart Rakazo.":
-    "コマンドはすでに使用できます。アプリを操作するには、システム設定でRakazoのアクセシビリティと画面収録を許可してから、Rakazoを再起動してください。",
+  "Commands already work. To use apps, allow Accessibility and Screen Recording for TutorBot in System Settings, then restart TutorBot.":
+    "コマンドはすでに使用できます。アプリを操作するには、システム設定でTutorBotのアクセシビリティと画面収録を許可してから、TutorBotを再起動してください。",
   "Open System Settings": "システム設定を開く",
-  "Restart Learn-Bot": "Rakazoを再起動",
+  "Restart TutorBot": "TutorBotを再起動",
   "Not Now": "今はしない",
-  "Restart Learn-Bot to finish setup": "Rakazoを再起動して設定を完了",
+  "Restart TutorBot to finish setup": "TutorBotを再起動して設定を完了",
   // Page apps
   "Keep on Top": "常に手前に表示",
-  "Open in Learn-Bot": "Rakazoで開く",
+  "Open in TutorBot": "TutorBotで開く",
   "Uninstall…": "アンインストール…",
   "Uninstall {name}?": "{name}をアンインストールしますか？",
   Uninstall: "アンインストール",

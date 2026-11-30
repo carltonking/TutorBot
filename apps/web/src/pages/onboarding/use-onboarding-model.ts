@@ -17,7 +17,7 @@ import { analyticsSurface } from "../../lib/platform/desktop";
 import { rpc } from "../../lib/query/rpc";
 import { useModelConnectionForm } from "../model-settings/use-model-connection-form";
 
-/** Learn-Bot credits sit among the providers as the one choice that needs no account of its own. */
+/** TutorBot credits sit among the providers as the one choice that needs no account of its own. */
 const CREDITS_OPTION = "__rakazo_credits__";
 /** Select value for a hosted compatible service; the rest of the value is its base URL. */
 const ENDPOINT_PRESET_OPTION = "endpoint-preset:";
@@ -144,7 +144,7 @@ export function useOnboardingModel({
       return providerDisplayName(localizeModelEntry(byId.get(id) ?? { provider: id }), auth);
     };
     const main = [
-      ...(billingEnabled ? [{ value: CREDITS_OPTION, label: t`Learn-Bot credits` }] : []),
+      ...(billingEnabled ? [{ value: CREDITS_OPTION, label: t`TutorBot credits` }] : []),
       ...MAIN_PROVIDER_OPTIONS.filter((option) => byId.has(option.provider)).map((option) => ({
         value: providerOptionValue(option.provider, option.auth),
         label: optionLabel(option.provider, option.auth),

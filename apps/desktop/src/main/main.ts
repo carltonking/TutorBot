@@ -228,7 +228,7 @@ async function probeServer(
         ok: false,
         status: response.status,
         url,
-        error: t("That address redirects elsewhere. Enter the final Learn-Bot server address."),
+        error: t("That address redirects elsewhere. Enter the final TutorBot server address."),
       };
     }
     if (!response.ok) {
@@ -245,7 +245,7 @@ async function probeServer(
         ok: false,
         status: response.status,
         url,
-        error: t("That address did not respond like a Learn-Bot server."),
+        error: t("That address did not respond like a TutorBot server."),
       };
     }
     return {
@@ -274,7 +274,7 @@ async function offerDockerMove(userStackDir: string): Promise<StackChoice> {
     return "docker";
   const options: Electron.MessageBoxOptions = {
     type: "question",
-    message: t("Run Learn-Bot without Docker?"),
+    message: t("Run TutorBot without Docker?"),
     detail: t("Your bots and data move over. Docker is stopped, not removed."),
     buttons: [t("Move"), t("Keep Docker")],
     defaultId: 0,
@@ -608,16 +608,16 @@ app.whenReady().then(async () => {
         type: "info",
         title: t("Mac app control"),
         message: readyForRestart
-          ? t("Restart Learn-Bot to finish setup")
+          ? t("Restart TutorBot to finish setup")
           : t("Set up Mac app control"),
         detail: readyForRestart
           ? undefined
           : t(
-              "Commands already work. To use apps, allow Accessibility and Screen Recording for Learn-Bot in System Settings, then restart Rakazo.",
+              "Commands already work. To use apps, allow Accessibility and Screen Recording for TutorBot in System Settings, then restart TutorBot.",
             ),
         buttons: readyForRestart
-          ? [t("Restart Learn-Bot"), t("Not Now")]
-          : [t("Open System Settings"), t("Restart Learn-Bot"), t("Not Now")],
+          ? [t("Restart TutorBot"), t("Not Now")]
+          : [t("Open System Settings"), t("Restart TutorBot"), t("Not Now")],
         defaultId: 0,
         cancelId: readyForRestart ? 1 : 2,
         noLink: true,

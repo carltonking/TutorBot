@@ -20,7 +20,7 @@ export function mountRpcRoute(
   app: Hono,
   router: ReturnType<typeof createRouter>,
   requestSession: ReturnType<typeof requestSessions>["requestSession"],
-  env: Pick<AppEnv, "minimumClientBuilds" | "maxUploadSizeBytes"> &
+  env: Pick<AppEnv, "minimumClientBuilds" | "maxUploadSizeBytes" | "maxSourceUploadSizeBytes"> &
     Parameters<typeof isTrustedOrigin>[1],
 ) {
   const rpc = new RPCHandler(router, {
@@ -33,7 +33,8 @@ export function mountRpcRoute(
       minimums: env.minimumClientBuilds ?? {},
     }),
   );
-  const limitRpcBody = rpcBodyLimit(env.maxUploadSizeBytes);
+  // Course documents are the largest upload an RPC carries.
+  const limitRpcBody = rpcBodyLimit(Math.max(env.maxUploadSizeBytes, env.maxSourceUploadSizeBytes));
   app.use("/rpc/*", async (c, next) => {
     if (crossSiteCookieRequest(c.req.raw, env)) {
       return c.json({ error: "Request origin is not allowed." }, 403);

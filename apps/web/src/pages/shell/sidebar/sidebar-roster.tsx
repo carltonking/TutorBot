@@ -253,7 +253,9 @@ export function SidebarRoster({
             ) : null}
             <CollapsibleContent
               className={
-                tiles ? "grid grid-cols-3 gap-x-1 gap-y-2 pt-1 pb-2" : "flex flex-col gap-0.5"
+                tiles && !group.counselor
+                  ? "grid grid-cols-3 gap-x-1 gap-y-2 pt-1 pb-2"
+                  : "flex flex-col gap-0.5"
               }
             >
               {group.bots.map((item) => {
@@ -281,7 +283,7 @@ export function SidebarRoster({
                       item.chat.members.map((member) => member.name).join(", "));
                 const rosterLine = compact ? compactStatusLabel : previewLine;
                 const rowDropTarget: RosterDropTarget | null =
-                  item.chat.spaceId !== bootstrapMe?.spaceId
+                  group.counselor || item.chat.spaceId !== bootstrapMe?.spaceId
                     ? null
                     : item.kind === "bot"
                       ? { kind: "bot", chat: item.chat }
@@ -301,7 +303,7 @@ export function SidebarRoster({
                     : item.kind === "group"
                       ? item.chat.members
                       : [];
-                const avatarSize = tiles ? 56 : mini ? 40 : compact ? 28 : 38;
+                const avatarSize = mini ? 40 : compact ? 28 : 38;
                 const avatar =
                   item.kind === "bot" ? (
                     <BotAvatar
@@ -317,7 +319,7 @@ export function SidebarRoster({
                 const chatTrigger = (
                   <ContextMenuTrigger
                     render={<button type="button" />}
-                    draggable={item.kind === "bot"}
+                    draggable={item.kind === "bot" && !group.counselor}
                     data-roster-bot-id={item.kind === "bot" ? item.chat.id : undefined}
                     data-roster-unread={item.chat.unread ? "true" : undefined}
                     data-roster-error={rowError && (compact || mini || tiles) ? "true" : undefined}
@@ -336,10 +338,12 @@ export function SidebarRoster({
                         : undefined
                     }
                     aria-keyshortcuts={
-                      item.kind === "bot" ? "Alt+ArrowUp Alt+ArrowDown" : undefined
+                      item.kind === "bot" && !group.counselor
+                        ? "Alt+ArrowUp Alt+ArrowDown"
+                        : undefined
                     }
                     onDragStart={(event) => {
-                      if (item.kind !== "bot") return;
+                      if (item.kind !== "bot" || group.counselor) return;
                       setDraggedBotId(item.chat.id);
                       event.dataTransfer.effectAllowed = "move";
                       event.dataTransfer.setData("text/plain", item.chat.id);
@@ -538,7 +542,7 @@ export function SidebarRoster({
                 return (
                   <div
                     key={`${item.kind}:${item.chat.id}`}
-                    className="group/row relative"
+                    className={`group/row relative min-w-0 ${group.counselor && !mini ? "mx-auto w-full max-w-36" : ""}`}
                     style={{
                       opacity: item.kind === "bot" && draggedBotId === item.chat.id ? 0.55 : 1,
                     }}

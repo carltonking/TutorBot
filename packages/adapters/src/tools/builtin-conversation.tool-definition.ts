@@ -124,11 +124,11 @@ export const conversationTools: ConnectorTool[] = [
   {
     name: "ask_user",
     description:
-      "Ask the user one short multiple-choice question with tappable options, then wait for their selection. Use this instead of listing two to four choices in text; they can still type their own. Put the content the user is deciding about, such as a draft email, in `detail`.",
+      "Ask the user one question and wait. `options` (2-4) shows buttons; omit them for a written answer. Use this instead of asking in plain text. Write math as LaTeX: $...$, or $$ on its own lines. Put what they are deciding on, like a draft email, in `detail`.",
     inputSchema: {
       type: "object",
       properties: {
-        question: { type: "string", maxLength: 240 },
+        question: { type: "string", maxLength: 800 },
         detail: { type: "string", maxLength: 4_000 },
         options: {
           type: "array",
@@ -138,7 +138,7 @@ export const conversationTools: ConnectorTool[] = [
           uniqueItems: true,
         },
       },
-      required: ["question", "options"],
+      required: ["question"],
     },
   },
   {

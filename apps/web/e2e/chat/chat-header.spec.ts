@@ -126,3 +126,19 @@ test("the chat header floats over the transcript", async ({ page }, testInfo) =>
   expect(narrow.scrollPadding).toBe(narrow.padding);
   expect(narrow.fadeHeight).toBe(80);
 });
+
+test("a tutor's chat header shows only that tutor, and the counselor stays pinned", async ({
+  page,
+}) => {
+  await signup(page, `counselor-${Date.now()}@rakazo.test`, "password12", "Sample");
+  await completeOnboarding(page);
+  const counselorId = activeBotId(page);
+  const tutor = await rpc<{ id: string }>(page, "bots/create", { name: "Statistics" });
+  await page.goto(`/app/${tutor.id}`);
+  await expect(page.getByTestId("bot-settings-trigger")).toContainText("Statistics");
+  await expect(page.getByTestId("chat-header")).not.toContainText("Counselor");
+  const unpin = await page.request.post("/rpc/bots/update", {
+    data: { json: { botId: counselorId, pinned: false } },
+  });
+  expect(unpin.status()).toBe(400);
+});

@@ -101,7 +101,7 @@ export function AuthPage({
     ) : presented && mode === "in" ? (
       <Trans>Welcome back</Trans>
     ) : mode === "in" ? (
-      <Trans>Sign in to Learn-Bot</Trans>
+      <Trans>Sign in to TutorBot</Trans>
     ) : mode === "up" ? (
       <Trans>Create your account</Trans>
     ) : (

@@ -1,7 +1,14 @@
+import { COURSE_TUTOR_INSTRUCTIONS } from "@rakazo/core";
 import type * as db from "@rakazo/db";
 import { appendEventInTransaction } from "@rakazo/db";
 import { describe, expect, it, vi } from "vitest";
-import { chooseFocus, dismissFocus, markAppConnected, promptFocus } from "./onboarding.js";
+import {
+  chooseFocus,
+  dismissFocus,
+  markAppConnected,
+  promptFocus,
+  startOnboarding,
+} from "./onboarding.js";
 
 const posted = vi.hoisted(() => [] as Array<{ blocks: unknown[]; markUnread?: boolean }>);
 vi.mock("@rakazo/db", async (original) => ({
@@ -17,7 +24,7 @@ const budget = { timeout: 20_000 };
 type ConnectionOrigin = Pick<db.Run, "id" | "botId" | "status" | "trigger"> & {
   sourceMessage: Pick<db.Message, "id" | "role" | "authorUserId" | "threadId"> | null;
 };
-function fixture(catalog: unknown[]) {
+function fixture(catalog: unknown[], instructions = "") {
   posted.length = 0;
   const tx = {
     $executeRaw: vi.fn(),
@@ -33,7 +40,9 @@ function fixture(catalog: unknown[]) {
   };
   const deps = {
     prisma: {
-      bot: { findFirst: vi.fn(async () => ({ id: "bot", thread: { id: "thread" } })) },
+      bot: {
+        findFirst: vi.fn(async () => ({ id: "bot", instructions, thread: { id: "thread" } })),
+      },
       $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(tx)),
     },
     events: { notify: vi.fn() },
@@ -81,16 +90,19 @@ describe("onboarding connection suggestions", () => {
 });
 
 describe("promptFocus", () => {
-  function focusFixture(options: { introRun?: boolean; blocks?: unknown[] } = {}) {
-    const { deps, actor, tx } = fixture([]);
-    tx.message.findMany = vi.fn(async () =>
+  function focusFixture(
+    options: { introRun?: boolean; blocks?: unknown[]; instructions?: string } = {},
+  ) {
+    const { deps, actor, tx } = fixture([], options.instructions);
+    const findMessages = vi.fn(async () =>
       options.blocks ? [{ role: "bot", blocks: options.blocks }] : [],
-    ) as never;
+    );
+    Object.assign(tx.message, { findMany: findMessages });
     const run = {
       findFirst: vi.fn(async () => (options.introRun ? { id: "intro" } : null)),
     };
     Object.assign(tx, { run });
-    return { deps, actor, run };
+    return { deps, actor, run, findMessages };
   }
 
   it("posts the fixed focus card when the bot has no creation intro", async () => {
@@ -100,6 +112,21 @@ describe("promptFocus", () => {
       expect.objectContaining({ kind: "choice" }),
     );
     expect(deps.prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), budget);
+  });
+
+  it("starts a course tutor with a setup question and does not repeat it", async () => {
+    const { deps, actor, findMessages } = focusFixture({
+      instructions: COURSE_TUTOR_INSTRUCTIONS,
+    });
+    await startOnboarding(deps, actor, "bot");
+    expect(posted).toEqual([
+      expect.objectContaining({
+        blocks: [{ kind: "text", text: expect.stringContaining("course or subject") }],
+      }),
+    ]);
+    findMessages.mockResolvedValueOnce([{ role: "bot", blocks: [{ kind: "text" }] }]);
+    await promptFocus(deps, actor, "bot");
+    expect(posted).toHaveLength(1);
   });
 
   it("leaves the question to a bot whose creation intro is queued or running", async () => {

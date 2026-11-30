@@ -3,6 +3,7 @@ import type { Actor, Group } from "@rakazo/contracts";
 import {
   BOT_INSTRUCTIONS_MAX_LENGTH,
   BotSectionName,
+  COLLEGE_COUNSELOR_SPAWN_KEY,
   CreateGroupInput,
   CreateRoutineInput,
   canonicalPiProviderId,
@@ -711,6 +712,8 @@ export async function organizeBot(
       const target = await resolveBot(deps.prisma, run, args);
       if ("error" in target) return { error: target.error };
       if (!target.thread) return { error: NOT_FOUND };
+      if (target.spawnKey === COLLEGE_COUNSELOR_SPAWN_KEY && pinned === false)
+        return { error: "Your counselor stays pinned." };
       // A named section is always the user's own: found or created by name in their scope.
       if (section) {
         await createRepos(deps.prisma).createBotSection(actor, { botId: target.id, name: section });
@@ -1108,6 +1111,7 @@ async function appendGroupEvent(
 
 const botSelect = {
   id: true,
+  spawnKey: true,
   name: true,
   modelProvider: true,
   modelId: true,

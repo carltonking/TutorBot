@@ -33,7 +33,7 @@ async function runMenuUpdateCheck() {
   if (state.phase === "available" || state.phase === "downloading") {
     // Say so now: the download can take minutes, and the menu click has no other answer.
     const downloading = alert({
-      message: t("Downloading Learn-Bot {version}…", { version: state.availableVersion ?? "" }),
+      message: t("Downloading TutorBot {version}…", { version: state.availableVersion ?? "" }),
     });
     state = await desktop.desktopUpdater.download();
     // The result waits for that alert, so the two never show at once.
@@ -41,7 +41,7 @@ async function runMenuUpdateCheck() {
   }
   if (state.phase === "ready") {
     const { response } = await alert({
-      message: t("Learn-Bot {version} is ready to install.", {
+      message: t("TutorBot {version} is ready to install.", {
         version: state.availableVersion ?? "",
       }),
       buttons: [t("Restart"), t("Later")],
@@ -67,7 +67,7 @@ async function runMenuUpdateCheck() {
     });
   } else if (state.phase === "idle") {
     await alert({
-      message: t("Learn-Bot is up to date."),
+      message: t("TutorBot is up to date."),
       detail: t("Version {version}", { version: state.currentVersion }),
     });
   }
@@ -159,7 +159,7 @@ export function applicationMenuInstaller({
     };
     const changeServer: Electron.MenuItemConstructorOptions = {
       id: "change-rakazo-server",
-      label: t("Change Learn-Bot Server…"),
+      label: t("Change TutorBot Server…"),
       accelerator: "CmdOrCtrl+Shift+K",
       click: () => showSetupWindow(),
     };

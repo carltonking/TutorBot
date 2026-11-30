@@ -11,13 +11,16 @@ import {
   useRef,
   useState,
 } from "react";
-import type { Components } from "react-markdown";
+import type { Components, Options } from "react-markdown";
 import ReactMarkdown from "react-markdown";
+import rehypeKatex from "rehype-katex";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 import type { HastNode } from "./table-utils";
+import "katex/dist/katex.min.css";
 import "./markdown.web.css";
 import "./markdown-table.css";
 import { droppedTableHtmlText, linkLabel } from "@rakazo/contracts";
@@ -743,8 +746,12 @@ export function LinkifiedText({
   );
 }
 
-const remarkPlugins = [remarkGfm, remarkBreaks];
-const rehypePlugins = [preserveSkippedTableText];
+const remarkPlugins = [remarkGfm, remarkMath, remarkBreaks];
+// An unparsable formula shows as plain text instead of an error.
+const rehypePlugins: NonNullable<Options["rehypePlugins"]> = [
+  preserveSkippedTableText,
+  [rehypeKatex, { throwOnError: false }],
+];
 
 // MarkdownImage decides what an image source may do, so it receives the source as written.
 function urlTransform(url: string, key: string) {
@@ -812,7 +819,7 @@ const MarkdownBlock = memo(function MarkdownBlock({
 type SourceBlock = { start: number; source: string; type: string; key: string };
 type SplitSource = { text: string; blocks: SourceBlock[] };
 
-const blockParser = unified().use(remarkParse).use(remarkGfm);
+const blockParser = unified().use(remarkParse).use(remarkGfm).use(remarkMath);
 // Link and footnote definitions apply to the whole document, so such text is never split.
 const definition = /\]:/;
 

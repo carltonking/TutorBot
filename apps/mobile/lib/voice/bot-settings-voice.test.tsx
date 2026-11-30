@@ -658,7 +658,7 @@ describe("bot settings device voice menu", () => {
       )!;
     expect(option("Original").dataset.state).toBe("on");
     expect(mocks.rpc).not.toHaveBeenCalled();
-    await act(async () => option("Learn-Bot").click());
+    await act(async () => option("TutorBot").click());
     mocks.rpc.mockResolvedValueOnce({ avatarSet: "rakazo" });
     await act(async () =>
       [...container.querySelectorAll<HTMLButtonElement>("button")]
@@ -676,7 +676,7 @@ describe("bot settings device voice menu", () => {
     await act(async () =>
       container.querySelector<HTMLButtonElement>('[aria-label="Edit avatar"]')!.click(),
     );
-    expect(option("Learn-Bot").dataset.state).toBe("on");
+    expect(option("TutorBot").dataset.state).toBe("on");
     await act(async () => option("Original").click());
     mocks.rpc.mockResolvedValueOnce({ avatarSet: "organic" });
     await act(async () =>

@@ -32,6 +32,8 @@ import {
 } from "./run-tool-selection.prompt.js";
 import { USER_COMPUTER_SCREEN_TOOLS, USER_COMPUTER_TOOLS } from "./run-tools-user-computer.js";
 
+const SOURCES_TOOL_NAMES = ["sources_list", "sources_search", "sources_read"] as const;
+
 export const READ_ONLY_AGENT_TOOLS = new Set([
   "computer_observe",
   "list_files",
@@ -59,6 +61,7 @@ export const READ_ONLY_AGENT_TOOLS = new Set([
   "service_search",
   "browser_snapshot",
   "list_secrets",
+  ...SOURCES_TOOL_NAMES,
   "cloud_agent_status",
   "purchase_status",
 ]);
@@ -183,6 +186,8 @@ export function selectBuiltinToolsForRun(options: {
   userComputer?: boolean;
   /** Their connected desktop can look at and drive its apps. */
   userComputerScreen?: boolean;
+  /** The bot has course documents (sources) and this run's reader may use them. */
+  sources?: boolean;
   /** The bot has an email address and this run is its owner's own, outside any group or channel. */
   emailInbox?: boolean;
   /** This server receives email and the bot has no address yet. */
@@ -249,6 +254,7 @@ export function selectBuiltinToolsForRun(options: {
         (tool.name !== "board_tickets" && !tool.name.startsWith("ticket_"))) &&
       (!isBackgroundRunTrigger(options.trigger) || !BACKGROUND_DROPPED_TOOL_NAMES.has(tool.name)) &&
       (options.voiceCall || tool.name !== "end_call") &&
+      (options.sources || !(SOURCES_TOOL_NAMES as readonly string[]).includes(tool.name)) &&
       (emailMailbox || !EMAIL_INBOX_TOOL_NAMES.has(tool.name)) &&
       ((emailMailbox && options.emailSend) || tool.name !== "send_email") &&
       (emailClaimOffered || tool.name !== "claim_email_address") &&

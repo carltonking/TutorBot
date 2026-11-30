@@ -559,7 +559,7 @@ export function ModelCreditsSettings({
             })
           }
         >
-          <Trans>Use Learn-Bot credits</Trans>
+          <Trans>Use TutorBot credits</Trans>
         </Button>
       ) : null}
       {status.canManage && status.funding !== "byok" && (!recurring || status.cancelAtPeriodEnd) ? (

@@ -55,8 +55,8 @@ describe("withAppIntents prebuild", () => {
         hasFile: (file) => files.has(file),
         pbxTargetByName: (name) => (name === "RakazoWidgets" ? {} : undefined),
         pbxNativeTargetSection: () => ({
-          "app-target": { name: "Learn-Bot" },
-          "app-target_comment": "Learn-Bot",
+          "app-target": { name: "TutorBot" },
+          "app-target_comment": "TutorBot",
           "widget-target": { name: '"RakazoWidgets"' },
         }),
         pbxXCBuildConfigurationSection: () => ({ widget: { buildSettings: widgetSettings } }),
@@ -85,7 +85,7 @@ describe("withAppIntents prebuild", () => {
             withXcodeProject: (value, mod) => mod(value),
             IOSConfig: {
               XcodeUtils: {
-                getProjectName: () => "Learn-Bot",
+                getProjectName: () => "TutorBot",
                 addBuildSourceFileToGroup: (input) => {
                   // Like the real helper, a file already in its group is skipped.
                   const key = `${input.groupName}/${input.filepath}`;

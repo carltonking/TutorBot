@@ -20,6 +20,27 @@ import {
   useLinkPrompt,
 } from "./markdown.web";
 
+describe("web markdown math", () => {
+  it("typesets inline and display formulas instead of showing LaTeX source", () => {
+    const html = renderToStaticMarkup(
+      <ChatMarkdown>
+        {"Since $a(t)=1/(1+z)$:\n\n$$\n\\int_0^1 x^2\\,dx=\\frac{1}{3}\n$$"}
+      </ChatMarkdown>,
+    );
+    expect(html).toContain("katex-display");
+    expect(html).toContain('class="katex"');
+    expect(html).not.toContain("$$");
+  });
+
+  it("keeps an escaped dollar amount as plain text", () => {
+    const html = renderToStaticMarkup(
+      <ChatMarkdown>{"Tuition is \\$5,000 or \\$6,000."}</ChatMarkdown>,
+    );
+    expect(html).not.toContain("katex");
+    expect(html).toContain("$5,000");
+  });
+});
+
 describe("web markdown remote images", () => {
   it("loads a remote image in place only after the reader asks", async () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

@@ -1,8 +1,10 @@
+import { randomUUID } from "node:crypto";
 import type { AgentRunRequest } from "@rakazo/adapter-kit";
 import { modelRoleConnectionId } from "@rakazo/contracts";
 import { BACKGROUND_HELPER_TRIGGER, isAppConnectionFollowUp, redactSecrets } from "@rakazo/core";
 import { isDatabaseUnavailable, recordUsage } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
+import { isInternalTermination, isToolPauseResult } from "../../approvals/approval-effect.js";
 import { isStrategicInitiativeRun } from "../../routines/strategic-initiative.js";
 import { personSpeaker } from "../../runtime/context/history-speakers.js";
 import { backgroundHelpersAllowed } from "../../tasks/background-helpers.js";
@@ -11,6 +13,7 @@ import { promptVersion } from "../assembly/prompt-version.js";
 import type { AssembledTurn } from "../assembly/run-assembly.js";
 import {
   botEmailInstruction,
+  browserFirstStepNote,
   currentTurnDataPrompt,
   runIdentityInstruction,
   userTurnInstructions,
@@ -25,8 +28,11 @@ import { failRun, handoffEndedTurn, requeueRunAfterDatabaseOutage } from "../lif
 import { searchRunTools } from "../tools/run-tool-search.js";
 import { followUpsOffered, offeredFleetTools } from "../tools/run-tool-selection.js";
 import { applyTool } from "../tools/run-tools.js";
+import { browserFirstStep } from "./browser-first-step.js";
 import { consumeRunEvents } from "./run-turn.js";
 import { claimRunSteering } from "./run-turn-images.js";
+import { pauseForTakeover } from "./run-turn-pause.js";
+import { onToolCalled } from "./run-turn-tools.js";
 import { appendToolCompletionAudit, toolCompletionOutcome } from "./tool-completion-audit.js";
 import { toolResultFingerprint } from "./tool-loop.js";
 import { keepToolStepResult } from "./tool-step-calls.js";
@@ -64,7 +70,9 @@ export async function runModelTurn(
         }),
       )
       .catch((error: unknown) => getLogger().warn("run.prompt_version_failed", { error }));
-    const runtimeEvents = deps.runtime.run(modelTurnRequest(services, hold, turn), {
+    const request = modelTurnRequest(services, hold, turn);
+    if (await prepareBrowserFirstStep(hold, turn, request)) return;
+    const runtimeEvents = deps.runtime.run(request, {
       ...context,
       signal: AbortSignal.any([context.signal, ctx.runtimeAbortController.signal]),
     });
@@ -91,6 +99,86 @@ export async function runModelTurn(
       active: activeModel,
     });
   }
+}
+
+async function prepareBrowserFirstStep(
+  hold: RunHold,
+  turn: AssembledTurn,
+  request: AgentRunRequest,
+): Promise<boolean> {
+  const { ctx } = turn;
+  const { run, bot, thread } = ctx;
+  if (
+    turn.model.scripted ||
+    !turn.capabilities.ownerStartedRun ||
+    run.trigger !== "user" ||
+    run.userId !== bot.userId ||
+    thread.groupId ||
+    thread.externalConversationId
+  )
+    return false;
+
+  const handoff = hold.takeover.takeoverResume?.checkpoint;
+  if (handoff === "takeover-skipped") return false;
+  const handedBack = handoff === "takeover";
+  const firstStep = browserFirstStep(turn.turnContext.turnBlocks, handedBack);
+  if (!firstStep || !turn.tools.tools.some(({ name }) => name === firstStep.name)) return false;
+
+  const executionId = randomUUID();
+  if (await onToolCalled(ctx, { type: "tool", executionId, ...firstStep })) return true;
+  const startedAt = Date.now();
+  const result = await applyTool(ctx, firstStep.name, firstStep.args, executionId);
+  const paused = isToolPauseResult(result);
+  await request.onToolCompleted?.({
+    name: firstStep.name,
+    executionId,
+    durationMs: Date.now() - startedAt,
+    result,
+    paused,
+  });
+  if (
+    paused ||
+    ctx.state.approval.pausePending ||
+    !ctx.state.lease.valid ||
+    isInternalTermination(result)
+  )
+    return true;
+
+  const response = result as { details?: unknown } | null;
+  const details = (response?.details ?? result) as {
+    ok?: boolean;
+    url?: string;
+    title?: string;
+    tree?: string;
+    error?: unknown;
+  } | null;
+  if (
+    firstStep.name === "browser_navigate" &&
+    details?.url &&
+    details.ok !== false &&
+    !details.error &&
+    turn.tools.tools.some(({ name }) => name === "request_takeover")
+  ) {
+    await pauseForTakeover(ctx, {
+      type: "takeover",
+      reason:
+        "The website is open in the bot browser. Take control to sign in or select the course page, then hand control back.",
+    });
+    return true;
+  }
+
+  const note = browserFirstStepNote({
+    url: details?.url,
+    title: details?.title,
+    tree: details?.tree,
+    error: typeof details?.error === "string" ? details.error : undefined,
+  });
+  if (handedBack && request.turnCheckpoint && request.resumeToolResult?.content) {
+    request.resumeToolResult.content.push({ type: "text", text: note });
+  } else {
+    request.prompt += `\n\n${note}`;
+  }
+  return false;
 }
 
 function modelTurnRequest(
@@ -226,6 +314,7 @@ function modelTurnRequest(
       historyRetrievalEnabled:
         contextStrategy !== "current" && tools.some((tool) => tool.name === "search_history"),
       historyMyChats: ctx.source.myChatsAllowed,
+      sourcesOffered: tools.some((tool) => tool.name === "sources_search"),
       computerInstruction,
       pageBrowserAllowed,
       taskCatalogInstruction,

@@ -3,7 +3,7 @@ export const NL_MESSAGES: Record<string, string> = {
   "Check for Updates…": "Zoek naar updates…",
   "Computer Access…": "Computertoegang…",
   "Revoke Local Computer Access": "Toegang tot lokale computer intrekken",
-  "Change Learn-Bot Server…": "Rakazo-server wijzigen…",
+  "Change TutorBot Server…": "TutorBot-server wijzigen…",
   "Hide {name}": "Verberg {name}",
   "Hide Others": "Verberg andere",
   "Show All": "Toon alles",
@@ -39,13 +39,13 @@ export const NL_MESSAGES: Record<string, string> = {
   "Checking for Updates…": "Zoeken naar updates…",
   "Downloading Update…": "Update downloaden…",
   "Restart to Update…": "Herstart om bij te werken…",
-  "Downloading Learn-Bot {version}…": "Learn-Bot {version} downloaden…",
-  "Learn-Bot {version} is ready to install.": "Learn-Bot {version} is klaar om te installeren.",
+  "Downloading TutorBot {version}…": "TutorBot {version} downloaden…",
+  "TutorBot {version} is ready to install.": "TutorBot {version} is klaar om te installeren.",
   Restart: "Herstart",
   Later: "Later",
   "Could not install the update.": "De update kon niet worden geïnstalleerd.",
   "Could not check for updates.": "Er kon niet worden gezocht naar updates.",
-  "Learn-Bot is up to date.": "Learn-Bot is up-to-date.",
+  "TutorBot is up to date.": "TutorBot is up-to-date.",
   "Version {version}": "Versie {version}",
   "Automatic updates are turned off for this install.":
     "Automatische updates zijn uitgeschakeld voor deze installatie.",
@@ -53,11 +53,11 @@ export const NL_MESSAGES: Record<string, string> = {
     "Automatische updates werken alleen in een geïnstalleerde versie.",
   "No desktop releases are published for this build yet.":
     "Er zijn nog geen desktopversies gepubliceerd voor deze build.",
-  "Move Learn-Bot to Applications to install updates.":
-    "Verplaats Learn-Bot naar Apps om updates te installeren.",
+  "Move TutorBot to Applications to install updates.":
+    "Verplaats TutorBot naar Apps om updates te installeren.",
   "Free up disk space to install updates.": "Maak schijfruimte vrij om updates te installeren.",
-  "This update could not be verified. Reinstall Learn-Bot from a trusted download.":
-    "Deze update kon niet worden geverifieerd. Installeer Learn-Bot opnieuw vanaf een vertrouwde download.",
+  "This update could not be verified. Reinstall TutorBot from a trusted download.":
+    "Deze update kon niet worden geverifieerd. Installeer TutorBot opnieuw vanaf een vertrouwde download.",
   "The update could not be completed. Try again later.":
     "De update kon niet worden voltooid. Probeer het later opnieuw.",
   "Could not reach the update server.": "De updateserver is niet bereikbaar.",
@@ -76,14 +76,14 @@ export const NL_MESSAGES: Record<string, string> = {
     "Er loopt al een inlogpoging. Annuleer die en probeer het opnieuw.",
   "Could not open browser sign-in. Close other sign-in attempts and retry.":
     "Inloggen via de browser kon niet worden geopend. Sluit andere inlogpogingen en probeer het opnieuw.",
-  "Sign-in callback rejected. Return to Learn-Bot to retry.":
-    "Het inlogantwoord is geweigerd. Ga terug naar Learn-Bot om het opnieuw te proberen.",
-  "You can close this tab and return to Rakazo.":
-    "Je kunt dit tabblad sluiten en teruggaan naar Rakazo.",
-  "Set up Learn-Bot": "Learn-Bot instellen",
-  "Quit Learn-Bot": "Stop Learn-Bot",
-  "Welcome to Learn-Bot": "Welkom bij Learn-Bot",
-  "Choose where Learn-Bot runs.": "Kies waar Learn-Bot draait.",
+  "Sign-in callback rejected. Return to TutorBot to retry.":
+    "Het inlogantwoord is geweigerd. Ga terug naar TutorBot om het opnieuw te proberen.",
+  "You can close this tab and return to TutorBot.":
+    "Je kunt dit tabblad sluiten en teruggaan naar TutorBot.",
+  "Set up TutorBot": "TutorBot instellen",
+  "Quit TutorBot": "Stop TutorBot",
+  "Welcome to TutorBot": "Welkom bij TutorBot",
+  "Choose where TutorBot runs.": "Kies waar TutorBot draait.",
   Instance: "Instantie",
   "This computer": "Deze computer",
   "Existing instance": "Bestaande instantie",
@@ -96,15 +96,15 @@ export const NL_MESSAGES: Record<string, string> = {
   Continue: "Doorgaan",
   Retry: "Opnieuw proberen",
   "Getting ready…": "Voorbereiden…",
-  "Downloading Learn-Bot…": "Learn-Bot downloaden…",
-  "Starting Learn-Bot…": "Learn-Bot starten…",
+  "Downloading TutorBot…": "TutorBot downloaden…",
+  "Starting TutorBot…": "TutorBot starten…",
   "Almost ready…": "Bijna klaar…",
-  "Learn-Bot is ready.": "Learn-Bot is klaar.",
+  "TutorBot is ready.": "TutorBot is klaar.",
   "{size} downloaded": "{size} gedownload",
   "{done} of {total}": "{done} van {total}",
   "Connecting…": "Verbinden…",
   "Checking…": "Controleren…",
-  "Learn-Bot answered at {url}.": "Learn-Bot antwoordde op {url}.",
+  "TutorBot answered at {url}.": "TutorBot antwoordde op {url}.",
   "Enter a server address first.": "Voer eerst een serveradres in.",
   "Could not save that address.": "Dat adres kon niet worden bewaard.",
   "Could not save that address. Try again.":
@@ -116,17 +116,17 @@ export const NL_MESSAGES: Record<string, string> = {
   "Could not run the connection check. Try again.":
     "De verbindingscontrole kon niet worden uitgevoerd. Probeer het opnieuw.",
   "Setup bridge unavailable.": "De installatiebrug is niet beschikbaar.",
-  "Setup could not start. Quit Learn-Bot and try again.":
-    "De installatie kon niet starten. Stop Learn-Bot en probeer het opnieuw.",
+  "Setup could not start. Quit TutorBot and try again.":
+    "De installatie kon niet starten. Stop TutorBot en probeer het opnieuw.",
   "Enter a server address.": "Voer een serveradres in.",
   "Enter a valid http:// or https:// address.": "Voer een geldig http://- of https://-adres in.",
   "Enter a valid server address. Public servers require HTTPS; a new local instance must use localhost.":
     "Voer een geldig serveradres in. Openbare servers vereisen HTTPS; een nieuwe lokale instantie moet localhost gebruiken.",
   "Invalid custom headers": "Ongeldige aangepaste headers",
-  "That address redirects elsewhere. Enter the final Learn-Bot server address.":
-    "Dat adres verwijst door naar een andere plek. Voer het uiteindelijke adres van de Rakazo-server in.",
-  "That address did not respond like a Learn-Bot server.":
-    "Dat adres antwoordde niet als een Rakazo-server.",
+  "That address redirects elsewhere. Enter the final TutorBot server address.":
+    "Dat adres verwijst door naar een andere plek. Voer het uiteindelijke adres van de TutorBot-server in.",
+  "That address did not respond like a TutorBot server.":
+    "Dat adres antwoordde niet als een TutorBot-server.",
   "The server answered with HTTP {status}.": "De server antwoordde met HTTP {status}.",
   "Timed out reaching that address.": "Time-out bij het bereiken van dat adres.",
   "Nothing is listening at that address yet.": "Er luistert nog niets op dat adres.",
@@ -152,8 +152,8 @@ export const NL_MESSAGES: Record<string, string> = {
     "De installatie kon niet worden bewaard. De vorige instantie is hersteld.",
   "Connected, but could not save setup for the next launch. Try Continue again.":
     "Verbonden, maar de installatie kon niet worden bewaard voor de volgende start. Klik nogmaals op Doorgaan.",
-  "The app-managed Learn-Bot services are not ready. Retry setup.":
-    "De Rakazo-services die de app beheert, zijn niet klaar. Start de installatie opnieuw.",
+  "The app-managed TutorBot services are not ready. Retry setup.":
+    "De TutorBot-services die de app beheert, zijn niet klaar. Start de installatie opnieuw.",
   "Docker is installed, but Docker Compose is missing. Install Docker Desktop or the docker-compose-plugin.":
     "Docker is geïnstalleerd, maar Docker Compose ontbreekt. Installeer Docker Desktop of de docker-compose-plugin.",
   "Could not check Docker Compose. Check the output below, then retry.":
@@ -174,10 +174,10 @@ export const NL_MESSAGES: Record<string, string> = {
     "Docker reageert niet meer. Start Docker en probeer het opnieuw.",
   "Docker Compose is missing. Install Docker Desktop or the docker-compose-plugin, then retry.":
     "Docker Compose ontbreekt. Installeer Docker Desktop of de docker-compose-plugin en probeer het opnieuw.",
-  "Downloading Learn-Bot images failed. Check the output below, then retry.":
-    "Het downloaden van de Rakazo-images is mislukt. Bekijk de uitvoer hieronder en probeer het opnieuw.",
-  "Learn-Bot services did not start. Check the output below, then retry.":
-    "De Rakazo-services zijn niet gestart. Bekijk de uitvoer hieronder en probeer het opnieuw.",
+  "Downloading TutorBot images failed. Check the output below, then retry.":
+    "Het downloaden van de TutorBot-images is mislukt. Bekijk de uitvoer hieronder en probeer het opnieuw.",
+  "TutorBot services did not start. Check the output below, then retry.":
+    "De TutorBot-services zijn niet gestart. Bekijk de uitvoer hieronder en probeer het opnieuw.",
   "The stack started but the web app did not answer. Retry, and check the output below.":
     "De stack is gestart, maar de web-app reageerde niet. Probeer het opnieuw en bekijk de uitvoer hieronder.",
   "Could not prepare the local stack. Retry.":
@@ -202,15 +202,15 @@ export const NL_MESSAGES: Record<string, string> = {
   "Chat Details": "Chatdetails",
   Help: "Help",
   "Keyboard Shortcuts": "Sneltoetsen",
-  "Downloading Learn-Bot failed. Check the internet connection, then retry.":
-    "Learn-Bot downloaden is mislukt. Controleer de internetverbinding en probeer het opnieuw.",
+  "Downloading TutorBot failed. Check the internet connection, then retry.":
+    "TutorBot downloaden is mislukt. Controleer de internetverbinding en probeer het opnieuw.",
   "Could not move your data from Docker. Check the output below, then retry.":
     "Je gegevens konden niet uit Docker worden overgezet. Bekijk de uitvoer hieronder en probeer het opnieuw.",
   "The computer runtime already running is too old. Update or quit it, then retry.":
     "De computerruntime die al draait is te oud. Werk hem bij of sluit hem af en probeer het opnieuw.",
-  "Your Learn-Bot data is in a different computer runtime. Quit the one running, then retry.":
-    "Je Rakazo-gegevens staan in een andere computerruntime. Sluit de runtime die draait af en probeer het opnieuw.",
-  "Run Learn-Bot without Docker?": "Learn-Bot zonder Docker gebruiken?",
+  "Your TutorBot data is in a different computer runtime. Quit the one running, then retry.":
+    "Je TutorBot-gegevens staan in een andere computerruntime. Sluit de runtime die draait af en probeer het opnieuw.",
+  "Run TutorBot without Docker?": "TutorBot zonder Docker gebruiken?",
   "Your bots and data move over. Docker is stopped, not removed.":
     "Je bots en gegevens gaan mee. Docker wordt gestopt, niet verwijderd.",
   Move: "Overzetten",
@@ -219,12 +219,12 @@ export const NL_MESSAGES: Record<string, string> = {
   "Your data stays on this computer.": "Je gegevens blijven op deze computer.",
   "Connect to a server you or your team already run.":
     "Maak verbinding met een server die jij of je team al draait.",
-  "Learn-Bot needs Docker Desktop to run on this computer.":
-    "Learn-Bot heeft Docker Desktop nodig om op deze computer te draaien.",
-  "Learn-Bot needs Docker to run on this computer.":
-    "Learn-Bot heeft Docker nodig om op deze computer te draaien.",
-  "Docker Desktop is a free app that runs Learn-Bot in the background. Install it and open it once.":
-    "Docker Desktop is een gratis app die Learn-Bot op de achtergrond draait. Installeer en open het één keer.",
+  "TutorBot needs Docker Desktop to run on this computer.":
+    "TutorBot heeft Docker Desktop nodig om op deze computer te draaien.",
+  "TutorBot needs Docker to run on this computer.":
+    "TutorBot heeft Docker nodig om op deze computer te draaien.",
+  "Docker Desktop is a free app that runs TutorBot in the background. Install it and open it once.":
+    "Docker Desktop is een gratis app die TutorBot op de achtergrond draait. Installeer en open het één keer.",
   "Install Docker Engine and start it.": "Installeer Docker Engine en start het.",
   "Download Docker Desktop": "Docker Desktop downloaden",
   "Install Docker": "Docker installeren",
@@ -233,19 +233,19 @@ export const NL_MESSAGES: Record<string, string> = {
   "Starting {app}…": "{app} wordt gestart…",
   "Docker is installed but not running. Start the Docker service to continue.":
     "Docker is geïnstalleerd maar draait niet. Start de Docker-service om door te gaan.",
-  "Learn-Bot stopped unexpectedly.": "Learn-Bot is onverwacht gestopt.",
+  "TutorBot stopped unexpectedly.": "TutorBot is onverwacht gestopt.",
   Reload: "Opnieuw laden",
   "Mac app control": "Mac-appbediening",
   "Set up Mac app control": "Mac-appbediening instellen",
-  "Commands already work. To use apps, allow Accessibility and Screen Recording for Learn-Bot in System Settings, then restart Rakazo.":
-    "Opdrachten werken al. Geef Learn-Bot toestemming voor Toegankelijkheid en Schermopname in Systeeminstellingen om apps te gebruiken en start Learn-Bot daarna opnieuw.",
+  "Commands already work. To use apps, allow Accessibility and Screen Recording for TutorBot in System Settings, then restart TutorBot.":
+    "Opdrachten werken al. Geef TutorBot toestemming voor Toegankelijkheid en Schermopname in Systeeminstellingen om apps te gebruiken en start TutorBot daarna opnieuw.",
   "Open System Settings": "Systeeminstellingen openen",
-  "Restart Learn-Bot": "Learn-Bot opnieuw starten",
+  "Restart TutorBot": "TutorBot opnieuw starten",
   "Not Now": "Niet nu",
-  "Restart Learn-Bot to finish setup": "Start Learn-Bot opnieuw om de configuratie te voltooien",
+  "Restart TutorBot to finish setup": "Start TutorBot opnieuw om de configuratie te voltooien",
   // Page apps
   "Keep on Top": "Altijd bovenop",
-  "Open in Learn-Bot": "Open in Learn-Bot",
+  "Open in TutorBot": "Open in TutorBot",
   "Uninstall…": "Verwijder…",
   "Uninstall {name}?": "{name} verwijderen?",
   Uninstall: "Verwijder",

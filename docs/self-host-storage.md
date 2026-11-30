@@ -283,6 +283,9 @@ Set it in `.env` and restart the API, worker, and Docker supervisor (when used).
 limit advertised by the server. If a reverse proxy limits request bodies, allow
 room for base64 encoding (about 4/3 of the file size) and the JSON envelope.
 
+Course documents have their own limit, `MAX_SOURCE_UPLOAD_MB` (default `100`); see
+[Sources](./sources.md).
+
 Files sent in direct messages from chat apps download in the background, up to
 `MAX_UPLOAD_SIZE_MB`, with retries. The sender is told when a file can't be received.
 

@@ -1,11 +1,11 @@
 {
   "ios": {
-    "NSCameraUsageDescription": "Learn-Bot कैमरे का उपयोग करता है ताकि आप बॉट को भेजे जाने वाले संदेश में फ़ोटो जोड़ सकें।",
-    "NSPhotoLibraryUsageDescription": "Learn-Bot आपकी फ़ोटो लाइब्रेरी का उपयोग करता है ताकि आप बॉट को भेजे जाने वाले संदेश में इमेज जोड़ सकें।",
-    "NSPhotoLibraryAddUsageDescription": "Learn-Bot आर्टिफ़ैक्ट से डाउनलोड की गई फ़ोटो और वीडियो को आपकी फ़ोटो लाइब्रेरी में सहेजता है।",
-    "NSLocalNetworkUsageDescription": "Learn-Bot आपके लोकल नेटवर्क पर सेल्फ़-होस्टेड Learn-Bot सर्वर से कनेक्ट होता है।",
-    "NSMicrophoneUsageDescription": "Learn-Bot आपके बॉट्स के साथ वॉइस कॉल के लिए माइक्रोफ़ोन का उपयोग करता है।",
-    "NSSpeechRecognitionUsageDescription": "Learn-Bot वॉइस कॉल के दौरान आपकी आवाज़ को संदेशों में बदलता है।",
-    "NSFaceIDUsageDescription": "Learn-Bot को Face ID का उपयोग करने दें।"
+    "NSCameraUsageDescription": "TutorBot कैमरे का उपयोग करता है ताकि आप बॉट को भेजे जाने वाले संदेश में फ़ोटो जोड़ सकें।",
+    "NSPhotoLibraryUsageDescription": "TutorBot आपकी फ़ोटो लाइब्रेरी का उपयोग करता है ताकि आप बॉट को भेजे जाने वाले संदेश में इमेज जोड़ सकें।",
+    "NSPhotoLibraryAddUsageDescription": "TutorBot आर्टिफ़ैक्ट से डाउनलोड की गई फ़ोटो और वीडियो को आपकी फ़ोटो लाइब्रेरी में सहेजता है।",
+    "NSLocalNetworkUsageDescription": "TutorBot आपके लोकल नेटवर्क पर सेल्फ़-होस्टेड TutorBot सर्वर से कनेक्ट होता है।",
+    "NSMicrophoneUsageDescription": "TutorBot आपके बॉट्स के साथ वॉइस कॉल के लिए माइक्रोफ़ोन का उपयोग करता है।",
+    "NSSpeechRecognitionUsageDescription": "TutorBot वॉइस कॉल के दौरान आपकी आवाज़ को संदेशों में बदलता है।",
+    "NSFaceIDUsageDescription": "TutorBot को Face ID का उपयोग करने दें।"
   }
 }

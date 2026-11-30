@@ -349,15 +349,15 @@ export default function SignIn() {
                   {resetSent || codeStep
                     ? t`Check your email`
                     : chooser
-                      ? t`Welcome to Learn-Bot`
+                      ? t`Welcome to TutorBot`
                       : presented && mode === "in"
                         ? t`Welcome back`
                         : presented && mode === "up"
                           ? t`Create your account`
                           : mode === "in"
-                            ? t`Sign in to Learn-Bot`
+                            ? t`Sign in to TutorBot`
                             : mode === "up"
-                              ? t`Sign up for Learn-Bot`
+                              ? t`Sign up for TutorBot`
                               : t`Reset your password`}
                 </Text>
                 {chooser ? (

@@ -33,6 +33,7 @@ import {
   parseEnvFlag,
   phoneCallSettings,
   SIGNUPS_ENABLED_VALUES,
+  sourceUploadSizeFromEnv,
   uploadSizeFromEnv,
 } from "@rakazo/core";
 import {
@@ -109,6 +110,8 @@ export interface AppEnv extends MessagingEnvironmentValues {
   phoneCallRingSeconds: number;
   phoneCallCooldownMinutes: number;
   maxUploadSizeBytes: number;
+  /** The per-file limit for course documents (MAX_SOURCE_UPLOAD_MB). */
+  maxSourceUploadSizeBytes: number;
   /** What one computer save may copy; the worker reads the same setting. */
   workspaceSaveLimits: WorkspaceExportLimits;
   maxAttachmentsPerMessage: number;
@@ -318,6 +321,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     creditCodes: parseCreditCodes(source.CREDIT_CODES),
     ...phoneCallSettings(source),
     maxUploadSizeBytes: uploadSizeFromEnv(source),
+    maxSourceUploadSizeBytes: sourceUploadSizeFromEnv(source),
     workspaceSaveLimits: workspaceSaveLimits(source),
     maxAttachmentsPerMessage: attachmentCountFromEnv(source),
     deploymentVoice: deploymentVoiceFromEnv(

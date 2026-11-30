@@ -8,6 +8,7 @@ import type {
   SpaceBot,
 } from "@rakazo/contracts";
 import {
+  COLLEGE_COUNSELOR_SPAWN_KEY,
   canonicalPiProviderId,
   DEFAULT_NEW_BOT_AVATAR_SET,
   disabledBuiltinToolSet,
@@ -206,6 +207,7 @@ export function createRepos(
         sectionId: true,
         updatedAt: true,
         parentBotId: true,
+        spawnKey: true,
         thread: { select: { id: true, reads: readStateFor(userId) } },
         runs: activeRunSelection,
       },
@@ -228,6 +230,7 @@ export function createRepos(
         unread: unreadFor(bot.thread),
         snoozedUntil: snoozedUntilFor(bot.thread),
         parentBotId: bot.parentBotId,
+        spawnKey: bot.spawnKey === COLLEGE_COUNSELOR_SPAWN_KEY ? bot.spawnKey : null,
         preview: previewFromBlocks(bot.thread.messages[0]?.blocks),
         status: activeRun?.status ?? "idle",
         threadStatus: threadRunStatus(bot.runs, bot.thread.id),
@@ -458,6 +461,7 @@ export function createRepos(
         notifyOnFinish: boolean;
         dailyCheckIns?: boolean;
         fleetManagement?: boolean;
+        pinned?: boolean;
         replyMode?: string;
         color?: string;
         avatarSet?: BotAvatarSet;
@@ -571,6 +575,7 @@ export function createRepos(
               notifyOnFinish: input.notifyOnFinish,
               dailyCheckIns: input.dailyCheckIns,
               fleetManagement: input.fleetManagement,
+              pinned: input.pinned,
               replyMode: input.replyMode,
               color: avatar.color,
               avatarSet,

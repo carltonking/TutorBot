@@ -59,10 +59,10 @@
   const PHASE_LABELS = {
     "checking-docker": t("Getting ready…"),
     preparing: t("Getting ready…"),
-    pulling: t("Downloading Learn-Bot…"),
-    starting: t("Starting Learn-Bot…"),
+    pulling: t("Downloading TutorBot…"),
+    starting: t("Starting TutorBot…"),
     "waiting-healthy": t("Almost ready…"),
-    ready: t("Learn-Bot is ready."),
+    ready: t("TutorBot is ready."),
   };
   const TERMINAL_PHASES = new Set([
     "idle",
@@ -262,7 +262,7 @@
     stackHint.hidden = phase !== "docker-missing";
     stackHint.textContent = dockerDesktop
       ? t(
-          "Docker Desktop is a free app that runs Learn-Bot in the background. Install it and open it once.",
+          "Docker Desktop is a free app that runs TutorBot in the background. Install it and open it once.",
         )
       : t("Install Docker Engine and start it.");
   }
@@ -419,7 +419,7 @@
       if (generation !== requestGeneration) return result;
       if (result.ok) {
         serverUrl.value = result.url;
-        setCheckStatus(t("Learn-Bot answered at {url}.", { url: result.url }), "ok");
+        setCheckStatus(t("TutorBot answered at {url}.", { url: result.url }), "ok");
       } else {
         setCheckStatus(result.error ?? t("Could not reach that address."), "error");
       }
@@ -555,7 +555,7 @@
         continueButton.focus();
       }
     } catch {
-      setStatus(t("Setup could not start. Quit Learn-Bot and try again."), "error");
+      setStatus(t("Setup could not start. Quit TutorBot and try again."), "error");
       setBusy(true);
     }
   }

@@ -23,6 +23,11 @@ import type {
   SemanticMemoryProvider,
 } from "@rakazo/adapter-kit";
 import { SandboxDamagedError } from "@rakazo/adapter-kit";
+import {
+  COURSE_TUTOR_BRIEF_HEADING,
+  COURSE_TUTOR_GREETING,
+  COURSE_TUTOR_INSTRUCTIONS,
+} from "@rakazo/core";
 import { browserProfilePathForScreen } from "@rakazo/core/node/desktop-runtime";
 import { deferred } from "@rakazo/core/test-async";
 import type { createRepos, PrismaClient } from "@rakazo/db";
@@ -133,6 +138,98 @@ describe("spawned bot creation", () => {
       threadId: "thread-1",
     });
     expect(enqueue).toHaveBeenCalledOnce();
+  });
+
+  it("creates a course tutor with a greeting when the counselor gives no brief", async () => {
+    const createBot = vi.fn().mockResolvedValue({
+      id: "tutor-1",
+      name: "Statistics",
+      threadId: "tutor-thread-1",
+    });
+    const repos = vi.spyOn(await import("@rakazo/db"), "createRepos").mockReturnValue({
+      createBot,
+    } as unknown as ReturnType<typeof createRepos>);
+    const enqueue = vi.fn();
+    try {
+      await spawnBot(
+        { prisma: {} as PrismaClient, jobs: { enqueue } as unknown as JobPublisher },
+        {
+          spawnedBy: {
+            id: "counselor-1",
+            name: "Counselor",
+            spaceId: "workspace-1",
+            userId: "user-1",
+          },
+          runId: "run-1",
+          spawnKey: "tool-call-1",
+          courseTutor: true,
+          name: "Statistics",
+        },
+      );
+      expect(createBot).toHaveBeenCalledWith(
+        expect.objectContaining({ spaceId: "workspace-1" }),
+        expect.objectContaining({
+          name: "Statistics",
+          parentBotId: "counselor-1",
+          instructions: COURSE_TUTOR_INSTRUCTIONS,
+          initialMessage: {
+            role: "bot",
+            blocks: [{ kind: "text", text: COURSE_TUTOR_GREETING }],
+          },
+        }),
+      );
+      expect(enqueue).not.toHaveBeenCalled();
+    } finally {
+      repos.mockRestore();
+    }
+  });
+
+  it("briefs a counselor-created tutor on its course and starts it", async () => {
+    const createBot = vi.fn().mockRejectedValue(new Error("unique spawn key"));
+    const repos = vi.spyOn(await import("@rakazo/db"), "createRepos").mockReturnValue({
+      createBot,
+    } as unknown as ReturnType<typeof createRepos>);
+    const enqueue = vi.fn().mockResolvedValue(undefined);
+    const prisma = {
+      bot: {
+        count: vi.fn().mockResolvedValue(0),
+        findFirst: vi.fn().mockResolvedValue({ id: "counselor-1" }),
+        findUnique: vi
+          .fn()
+          .mockResolvedValue({ id: "tutor-1", name: "Calc II", thread: { id: "thread-1" } }),
+      },
+      deploymentSettings: { findUnique: vi.fn().mockResolvedValue(null) },
+      run: { findUnique: vi.fn().mockResolvedValue({ id: "child-run-1" }) },
+      $transaction: vi.fn().mockRejectedValue(new Error("unique spawn key")),
+    } as unknown as PrismaClient;
+    try {
+      await spawnBot(
+        { prisma, jobs: { enqueue } as unknown as JobPublisher },
+        {
+          spawnedBy: {
+            id: "counselor-1",
+            name: "Counselor",
+            spaceId: "workspace-1",
+            userId: "user-1",
+          },
+          runId: "run-1",
+          spawnKey: "tool-call-1",
+          courseTutor: true,
+          name: "Calc II",
+          instructions: "Calc II, MATH-UA 122. Exam 2 is Nov 20.",
+        },
+      );
+      expect(createBot).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          instructions: `${COURSE_TUTOR_INSTRUCTIONS}\n${COURSE_TUTOR_BRIEF_HEADING}\nCalc II, MATH-UA 122. Exam 2 is Nov 20.`,
+          initialMessage: expect.objectContaining({ role: "system" }),
+        }),
+      );
+      expect(enqueue).toHaveBeenCalledOnce();
+    } finally {
+      repos.mockRestore();
+    }
   });
 
   it("passes computerMode through to createBot", async () => {

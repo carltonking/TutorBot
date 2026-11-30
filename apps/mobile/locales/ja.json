@@ -1,11 +1,11 @@
 {
   "ios": {
-    "NSCameraUsageDescription": "Learn-Bot はボットへのメッセージに写真を添付するためにカメラを使用します。",
-    "NSPhotoLibraryUsageDescription": "Learn-Bot はボットへのメッセージに画像を添付するために写真ライブラリを使用します。",
-    "NSPhotoLibraryAddUsageDescription": "Learn-Bot は成果物からダウンロードした写真やビデオを写真ライブラリに保存します。",
-    "NSLocalNetworkUsageDescription": "Learn-Bot はローカルネットワーク上のセルフホストの Learn-Bot サーバーに接続します。",
-    "NSMicrophoneUsageDescription": "Learn-Bot はボットとの音声通話にマイクを使用します。",
-    "NSSpeechRecognitionUsageDescription": "Learn-Bot は音声通話中にあなたの話した内容をメッセージに変換します。",
-    "NSFaceIDUsageDescription": "Learn-Bot に Face ID の使用を許可します。"
+    "NSCameraUsageDescription": "TutorBot はボットへのメッセージに写真を添付するためにカメラを使用します。",
+    "NSPhotoLibraryUsageDescription": "TutorBot はボットへのメッセージに画像を添付するために写真ライブラリを使用します。",
+    "NSPhotoLibraryAddUsageDescription": "TutorBot は成果物からダウンロードした写真やビデオを写真ライブラリに保存します。",
+    "NSLocalNetworkUsageDescription": "TutorBot はローカルネットワーク上のセルフホストの TutorBot サーバーに接続します。",
+    "NSMicrophoneUsageDescription": "TutorBot はボットとの音声通話にマイクを使用します。",
+    "NSSpeechRecognitionUsageDescription": "TutorBot は音声通話中にあなたの話した内容をメッセージに変換します。",
+    "NSFaceIDUsageDescription": "TutorBot に Face ID の使用を許可します。"
   }
 }

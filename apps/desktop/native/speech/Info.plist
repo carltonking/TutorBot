@@ -6,10 +6,10 @@
     <key>CFBundleIdentifier</key>
     <string>dev.rakazo.desktop.speech</string>
     <key>CFBundleName</key>
-    <string>Learn-Bot</string>
+    <string>TutorBot</string>
     <key>NSSpeechRecognitionUsageDescription</key>
-    <string>Learn-Bot turns what you say into text for dictation and voice calls with your bots.</string>
+    <string>TutorBot turns what you say into text for dictation and voice calls with your bots.</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Learn-Bot uses the microphone for dictation and voice calls with your bots.</string>
+    <string>TutorBot uses the microphone for dictation and voice calls with your bots.</string>
   </dict>
 </plist>

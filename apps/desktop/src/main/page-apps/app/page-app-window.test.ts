@@ -24,7 +24,7 @@ describe("pageAppMenu", () => {
     expect(appMenu).toEqual([
       "about",
       "separator",
-      "Open in Learn-Bot",
+      "Open in TutorBot",
       "Uninstall…",
       "separator",
       "quit",

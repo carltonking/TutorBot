@@ -1,5 +1,6 @@
 import type { Actor, Bot } from "@rakazo/contracts";
 import { FIRST_BOT_SPAWN_KEY } from "@rakazo/contracts";
+import { COURSE_TUTOR_INSTRUCTIONS, DEFAULT_COURSE_TUTOR_NAME } from "@rakazo/core";
 import { describe, expect, it, vi } from "vitest";
 import type { FirstBotDeps } from "./first-bot.js";
 import { ensureFirstBot } from "./first-bot.js";
@@ -39,26 +40,24 @@ function fixture(
       async (_actor: Actor, _input: { spawnKey?: string }) =>
         ({ id: options.created ?? "chief-new" }) as Bot,
     ),
-    introduce: vi.fn(async () => undefined),
     promptFocus: vi.fn(async () => undefined),
   };
   return { deps, run: () => ensureFirstBot(deps as unknown as FirstBotDeps, actor) };
 }
 
 describe("ensureFirstBot", () => {
-  it("creates and greets Chief in a Space that never held a chat", async () => {
+  it("creates and greets a course tutor in a Space that never held a chat", async () => {
     const { deps, run } = fixture();
     await expect(run()).resolves.toEqual({ botId: "chief-new" });
     expect(deps.createBot).toHaveBeenCalledWith(
       actor,
-      expect.objectContaining({ name: "Chief", spawnKey: FIRST_BOT_SPAWN_KEY }),
+      expect.objectContaining({
+        name: DEFAULT_COURSE_TUTOR_NAME,
+        instructions: COURSE_TUTOR_INSTRUCTIONS,
+        spawnKey: FIRST_BOT_SPAWN_KEY,
+      }),
     );
-    expect(deps.introduce).toHaveBeenCalledWith(actor, { id: "chief-new" });
     expect(deps.promptFocus).toHaveBeenCalledWith(actor, "chief-new");
-    // The card checks for the intro run, so the run is committed first.
-    expect(deps.introduce.mock.invocationCallOrder[0]).toBeLessThan(
-      deps.promptFocus.mock.invocationCallOrder[0]!,
-    );
   });
 
   it("reuses the bot with the first-run key before a legacy Chief", async () => {
@@ -71,7 +70,6 @@ describe("ensureFirstBot", () => {
     await expect(run()).resolves.toEqual({ botId: "keyed" });
     expect(deps.createBot).not.toHaveBeenCalled();
     // Whoever created it greets it, so a found Chief's thread is left alone.
-    expect(deps.introduce).not.toHaveBeenCalled();
     expect(deps.promptFocus).not.toHaveBeenCalled();
   });
 
@@ -142,9 +140,8 @@ describe("ensureFirstBot", () => {
     expect(deps.promptFocus).not.toHaveBeenCalled();
   });
 
-  it("still opens Chief when greeting it fails", async () => {
+  it("still opens the tutor when greeting it fails", async () => {
     const { deps, run } = fixture();
-    deps.introduce.mockRejectedValue(new Error("queue down"));
     deps.promptFocus.mockRejectedValue(new Error("db down"));
     await expect(run()).resolves.toEqual({ botId: "chief-new" });
   });

@@ -24,12 +24,13 @@ export const SpaceBotSchema = ListedBotSchema.pick({
   unread: true,
   snoozedUntil: true,
   parentBotId: true,
+  spawnKey: true,
   preview: true,
   status: true,
   threadStatus: true,
   runErrorId: true,
   updatedAt: true,
-});
+}).partial({ spawnKey: true });
 export type SpaceBot = z.infer<typeof SpaceBotSchema>;
 
 export const SpaceGroupSchema = GroupSchema.pick({
@@ -151,6 +152,7 @@ export const SpaceChangeKind = z.enum([
   "nativeCalendar",
   "preferences",
   "integrations",
+  "sources",
 ]);
 export type SpaceChangeKind = z.infer<typeof SpaceChangeKind>;
 

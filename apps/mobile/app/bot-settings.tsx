@@ -799,7 +799,7 @@ function BotSettings() {
               label={t`Icon set`}
               choices={[
                 { key: "organic", label: t`Original` },
-                { key: "rakazo", label: t`Learn-Bot` },
+                { key: "rakazo", label: t`TutorBot` },
               ]}
               value={avatarSet}
               onChange={(next) => {

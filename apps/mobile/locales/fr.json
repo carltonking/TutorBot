@@ -1,11 +1,11 @@
 {
   "ios": {
-    "NSCameraUsageDescription": "Learn-Bot utilise l’appareil photo pour que vous puissiez joindre des photos à un message destiné à un bot.",
-    "NSPhotoLibraryUsageDescription": "Learn-Bot utilise votre photothèque pour que vous puissiez joindre des images à un message destiné à un bot.",
-    "NSPhotoLibraryAddUsageDescription": "Learn-Bot enregistre dans votre photothèque les photos et vidéos que vous téléchargez depuis les Artefacts.",
-    "NSLocalNetworkUsageDescription": "Learn-Bot se connecte à un serveur Learn-Bot auto-hébergé sur votre réseau local.",
-    "NSMicrophoneUsageDescription": "Learn-Bot utilise le micro pour les appels vocaux avec vos bots.",
-    "NSSpeechRecognitionUsageDescription": "Learn-Bot transforme votre voix en messages pendant les appels vocaux.",
-    "NSFaceIDUsageDescription": "Autorisez Learn-Bot à utiliser Face ID."
+    "NSCameraUsageDescription": "TutorBot utilise l’appareil photo pour que vous puissiez joindre des photos à un message destiné à un bot.",
+    "NSPhotoLibraryUsageDescription": "TutorBot utilise votre photothèque pour que vous puissiez joindre des images à un message destiné à un bot.",
+    "NSPhotoLibraryAddUsageDescription": "TutorBot enregistre dans votre photothèque les photos et vidéos que vous téléchargez depuis les Artefacts.",
+    "NSLocalNetworkUsageDescription": "TutorBot se connecte à un serveur TutorBot auto-hébergé sur votre réseau local.",
+    "NSMicrophoneUsageDescription": "TutorBot utilise le micro pour les appels vocaux avec vos bots.",
+    "NSSpeechRecognitionUsageDescription": "TutorBot transforme votre voix en messages pendant les appels vocaux.",
+    "NSFaceIDUsageDescription": "Autorisez TutorBot à utiliser Face ID."
   }
 }

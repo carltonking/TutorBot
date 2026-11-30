@@ -1,4 +1,5 @@
 import type { Bot, BotSection, Group } from "@rakazo/contracts";
+import { COLLEGE_COUNSELOR_SPAWN_KEY } from "@rakazo/contracts";
 import { chatSnoozed } from "@rakazo/core";
 import { ContextMenu } from "@rakazo/ui-web";
 import type { ComponentProps, Dispatch, ReactNode, SetStateAction } from "react";
@@ -129,6 +130,7 @@ export function ChatContextMenu({
   return (
     <BotContextMenu
       bot={chat}
+      protectedPin={bot?.spawnKey === COLLEGE_COUNSELOR_SPAWN_KEY}
       onClose={onClose}
       sections={sections}
       onTogglePinned={() => {

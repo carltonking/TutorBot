@@ -3,7 +3,7 @@ export const TR_MESSAGES: Record<string, string> = {
   "Check for Updates…": "Güncellemeleri Denetle…",
   "Computer Access…": "Bilgisayar Erişimi…",
   "Revoke Local Computer Access": "Yerel Bilgisayar Erişimini İptal Et",
-  "Change Learn-Bot Server…": "Learn-Bot Sunucusunu Değiştir…",
+  "Change TutorBot Server…": "TutorBot Sunucusunu Değiştir…",
   "Hide {name}": "{name} Uygulamasını Gizle",
   "Hide Others": "Diğerlerini Gizle",
   "Show All": "Tümünü Göster",
@@ -39,13 +39,13 @@ export const TR_MESSAGES: Record<string, string> = {
   "Checking for Updates…": "Güncellemeler Denetleniyor…",
   "Downloading Update…": "Güncelleme İndiriliyor…",
   "Restart to Update…": "Güncellemek İçin Yeniden Başlat…",
-  "Downloading Learn-Bot {version}…": "Learn-Bot {version} indiriliyor…",
-  "Learn-Bot {version} is ready to install.": "Learn-Bot {version} yüklenmeye hazır.",
+  "Downloading TutorBot {version}…": "TutorBot {version} indiriliyor…",
+  "TutorBot {version} is ready to install.": "TutorBot {version} yüklenmeye hazır.",
   Restart: "Yeniden Başlat",
   Later: "Daha Sonra",
   "Could not install the update.": "Güncelleme yüklenemedi.",
   "Could not check for updates.": "Güncellemeler denetlenemedi.",
-  "Learn-Bot is up to date.": "Learn-Bot güncel.",
+  "TutorBot is up to date.": "TutorBot güncel.",
   "Version {version}": "Sürüm {version}",
   "Automatic updates are turned off for this install.":
     "Bu kurulumda otomatik güncellemeler kapalı.",
@@ -53,11 +53,11 @@ export const TR_MESSAGES: Record<string, string> = {
     "Otomatik güncellemeler yalnızca kurulu bir sürümde çalışır.",
   "No desktop releases are published for this build yet.":
     "Bu derleme için henüz yayımlanmış masaüstü sürümü yok.",
-  "Move Learn-Bot to Applications to install updates.":
-    "Güncellemeleri yüklemek için Learn-Bot’yu Uygulamalar klasörüne taşıyın.",
+  "Move TutorBot to Applications to install updates.":
+    "Güncellemeleri yüklemek için TutorBot’yu Uygulamalar klasörüne taşıyın.",
   "Free up disk space to install updates.": "Güncellemeleri yüklemek için diskte yer açın.",
-  "This update could not be verified. Reinstall Learn-Bot from a trusted download.":
-    "Bu güncelleme doğrulanamadı. Learn-Bot’yu güvenilir bir indirmeden yeniden yükleyin.",
+  "This update could not be verified. Reinstall TutorBot from a trusted download.":
+    "Bu güncelleme doğrulanamadı. TutorBot’yu güvenilir bir indirmeden yeniden yükleyin.",
   "The update could not be completed. Try again later.":
     "Güncelleme tamamlanamadı. Daha sonra yeniden deneyin.",
   "Could not reach the update server.": "Güncelleme sunucusuna ulaşılamadı.",
@@ -76,13 +76,13 @@ export const TR_MESSAGES: Record<string, string> = {
     "Zaten devam eden bir oturum açma denemesi var. Onu iptal edip yeniden deneyin.",
   "Could not open browser sign-in. Close other sign-in attempts and retry.":
     "Tarayıcıda oturum açma başlatılamadı. Diğer oturum açma denemelerini kapatıp yeniden deneyin.",
-  "Sign-in callback rejected. Return to Learn-Bot to retry.":
-    "Oturum açma yanıtı reddedildi. Yeniden denemek için Learn-Bot’ya dönün.",
-  "You can close this tab and return to Rakazo.": "Bu sekmeyi kapatıp Learn-Bot’ya dönebilirsiniz.",
-  "Set up Learn-Bot": "Learn-Bot’yu Kur",
-  "Quit Learn-Bot": "Learn-Bot’dan Çık",
-  "Welcome to Learn-Bot": "Learn-Bot’ya hoş geldiniz",
-  "Choose where Learn-Bot runs.": "Learn-Bot'nun nerede çalışacağını seçin.",
+  "Sign-in callback rejected. Return to TutorBot to retry.":
+    "Oturum açma yanıtı reddedildi. Yeniden denemek için TutorBot’ya dönün.",
+  "You can close this tab and return to TutorBot.": "Bu sekmeyi kapatıp TutorBot’ya dönebilirsiniz.",
+  "Set up TutorBot": "TutorBot’yu Kur",
+  "Quit TutorBot": "TutorBot’dan Çık",
+  "Welcome to TutorBot": "TutorBot’ya hoş geldiniz",
+  "Choose where TutorBot runs.": "TutorBot'nun nerede çalışacağını seçin.",
   Instance: "Örnek",
   "This computer": "Bu bilgisayar",
   "Existing instance": "Mevcut örnek",
@@ -95,15 +95,15 @@ export const TR_MESSAGES: Record<string, string> = {
   Continue: "Devam",
   Retry: "Yeniden dene",
   "Getting ready…": "Hazırlanıyor…",
-  "Downloading Learn-Bot…": "Learn-Bot indiriliyor…",
-  "Starting Learn-Bot…": "Learn-Bot başlatılıyor…",
+  "Downloading TutorBot…": "TutorBot indiriliyor…",
+  "Starting TutorBot…": "TutorBot başlatılıyor…",
   "Almost ready…": "Neredeyse hazır…",
-  "Learn-Bot is ready.": "Learn-Bot hazır.",
+  "TutorBot is ready.": "TutorBot hazır.",
   "{size} downloaded": "{size} indirildi",
   "{done} of {total}": "{total} içinden {done}",
   "Connecting…": "Bağlanıyor…",
   "Checking…": "Denetleniyor…",
-  "Learn-Bot answered at {url}.": "Learn-Bot {url} adresinde yanıt verdi.",
+  "TutorBot answered at {url}.": "TutorBot {url} adresinde yanıt verdi.",
   "Enter a server address first.": "Önce bir sunucu adresi girin.",
   "Could not save that address.": "Bu adres kaydedilemedi.",
   "Could not save that address. Try again.": "Bu adres kaydedilemedi. Yeniden deneyin.",
@@ -112,17 +112,17 @@ export const TR_MESSAGES: Record<string, string> = {
   "Could not run the connection check. Try again.":
     "Bağlantı denetimi çalıştırılamadı. Yeniden deneyin.",
   "Setup bridge unavailable.": "Kurulum köprüsü kullanılamıyor.",
-  "Setup could not start. Quit Learn-Bot and try again.":
-    "Kurulum başlatılamadı. Learn-Bot’dan çıkıp yeniden deneyin.",
+  "Setup could not start. Quit TutorBot and try again.":
+    "Kurulum başlatılamadı. TutorBot’dan çıkıp yeniden deneyin.",
   "Enter a server address.": "Bir sunucu adresi girin.",
   "Enter a valid http:// or https:// address.": "Geçerli bir http:// veya https:// adresi girin.",
   "Enter a valid server address. Public servers require HTTPS; a new local instance must use localhost.":
     "Geçerli bir sunucu adresi girin. Herkese açık sunucular HTTPS gerektirir; yeni bir yerel örnek localhost kullanmalıdır.",
   "Invalid custom headers": "Geçersiz özel üst bilgiler",
-  "That address redirects elsewhere. Enter the final Learn-Bot server address.":
-    "Bu adres başka bir yere yönlendiriyor. Learn-Bot sunucusunun son adresini girin.",
-  "That address did not respond like a Learn-Bot server.":
-    "Bu adres bir Learn-Bot sunucusu gibi yanıt vermedi.",
+  "That address redirects elsewhere. Enter the final TutorBot server address.":
+    "Bu adres başka bir yere yönlendiriyor. TutorBot sunucusunun son adresini girin.",
+  "That address did not respond like a TutorBot server.":
+    "Bu adres bir TutorBot sunucusu gibi yanıt vermedi.",
   "The server answered with HTTP {status}.": "Sunucu HTTP {status} ile yanıt verdi.",
   "Timed out reaching that address.": "Bu adrese ulaşırken zaman aşımı oluştu.",
   "Nothing is listening at that address yet.": "Bu adreste henüz dinleyen bir şey yok.",
@@ -146,8 +146,8 @@ export const TR_MESSAGES: Record<string, string> = {
     "Kurulum kaydedilemedi. Önceki örnek geri yüklendi.",
   "Connected, but could not save setup for the next launch. Try Continue again.":
     "Bağlanıldı ancak kurulum bir sonraki açılış için kaydedilemedi. Devam’a yeniden tıklayın.",
-  "The app-managed Learn-Bot services are not ready. Retry setup.":
-    "Uygulamanın yönettiği Learn-Bot hizmetleri hazır değil. Kurulumu yeniden deneyin.",
+  "The app-managed TutorBot services are not ready. Retry setup.":
+    "Uygulamanın yönettiği TutorBot hizmetleri hazır değil. Kurulumu yeniden deneyin.",
   "Docker is installed, but Docker Compose is missing. Install Docker Desktop or the docker-compose-plugin.":
     "Docker yüklü ancak Docker Compose eksik. Docker Desktop’ı veya docker-compose-plugin’i yükleyin.",
   "Could not check Docker Compose. Check the output below, then retry.":
@@ -168,10 +168,10 @@ export const TR_MESSAGES: Record<string, string> = {
     "Docker yanıt vermeyi bıraktı. Docker’ı başlatıp yeniden deneyin.",
   "Docker Compose is missing. Install Docker Desktop or the docker-compose-plugin, then retry.":
     "Docker Compose eksik. Docker Desktop’ı veya docker-compose-plugin’i yükleyip yeniden deneyin.",
-  "Downloading Learn-Bot images failed. Check the output below, then retry.":
-    "Learn-Bot görüntüleri indirilemedi. Aşağıdaki çıktıyı inceleyip yeniden deneyin.",
-  "Learn-Bot services did not start. Check the output below, then retry.":
-    "Learn-Bot hizmetleri başlamadı. Aşağıdaki çıktıyı inceleyip yeniden deneyin.",
+  "Downloading TutorBot images failed. Check the output below, then retry.":
+    "TutorBot görüntüleri indirilemedi. Aşağıdaki çıktıyı inceleyip yeniden deneyin.",
+  "TutorBot services did not start. Check the output below, then retry.":
+    "TutorBot hizmetleri başlamadı. Aşağıdaki çıktıyı inceleyip yeniden deneyin.",
   "The stack started but the web app did not answer. Retry, and check the output below.":
     "Yığın başladı ancak web uygulaması yanıt vermedi. Yeniden deneyin ve aşağıdaki çıktıyı inceleyin.",
   "Could not prepare the local stack. Retry.": "Yerel yığın hazırlanamadı. Yeniden deneyin.",
@@ -194,15 +194,15 @@ export const TR_MESSAGES: Record<string, string> = {
   "Chat Details": "Sohbet Ayrıntıları",
   Help: "Yardım",
   "Keyboard Shortcuts": "Klavye Kısayolları",
-  "Downloading Learn-Bot failed. Check the internet connection, then retry.":
-    "Learn-Bot indirilemedi. İnternet bağlantısını kontrol edip yeniden deneyin.",
+  "Downloading TutorBot failed. Check the internet connection, then retry.":
+    "TutorBot indirilemedi. İnternet bağlantısını kontrol edip yeniden deneyin.",
   "Could not move your data from Docker. Check the output below, then retry.":
     "Verileriniz Docker'dan taşınamadı. Aşağıdaki çıktıyı kontrol edip yeniden deneyin.",
   "The computer runtime already running is too old. Update or quit it, then retry.":
     "Zaten çalışan bilgisayar çalışma ortamı çok eski. Güncelleyin veya kapatın, ardından yeniden deneyin.",
-  "Your Learn-Bot data is in a different computer runtime. Quit the one running, then retry.":
-    "Learn-Bot verileriniz farklı bir bilgisayar çalışma ortamında. Çalışanı kapatın, ardından yeniden deneyin.",
-  "Run Learn-Bot without Docker?": "Learn-Bot Docker olmadan çalıştırılsın mı?",
+  "Your TutorBot data is in a different computer runtime. Quit the one running, then retry.":
+    "TutorBot verileriniz farklı bir bilgisayar çalışma ortamında. Çalışanı kapatın, ardından yeniden deneyin.",
+  "Run TutorBot without Docker?": "TutorBot Docker olmadan çalıştırılsın mı?",
   "Your bots and data move over. Docker is stopped, not removed.":
     "Botlarınız ve verileriniz taşınır. Docker durdurulur, kaldırılmaz.",
   Move: "Taşı",
@@ -211,12 +211,12 @@ export const TR_MESSAGES: Record<string, string> = {
   "Your data stays on this computer.": "Verileriniz bu bilgisayarda kalır.",
   "Connect to a server you or your team already run.":
     "Sizin veya ekibinizin zaten çalıştırdığı bir sunucuya bağlanın.",
-  "Learn-Bot needs Docker Desktop to run on this computer.":
-    "Learn-Bot'nun bu bilgisayarda çalışması için Docker Desktop gerekir.",
-  "Learn-Bot needs Docker to run on this computer.":
-    "Learn-Bot'nun bu bilgisayarda çalışması için Docker gerekir.",
-  "Docker Desktop is a free app that runs Learn-Bot in the background. Install it and open it once.":
-    "Docker Desktop, Learn-Bot'yu arka planda çalıştıran ücretsiz bir uygulamadır. Yükleyip bir kez açın.",
+  "TutorBot needs Docker Desktop to run on this computer.":
+    "TutorBot'nun bu bilgisayarda çalışması için Docker Desktop gerekir.",
+  "TutorBot needs Docker to run on this computer.":
+    "TutorBot'nun bu bilgisayarda çalışması için Docker gerekir.",
+  "Docker Desktop is a free app that runs TutorBot in the background. Install it and open it once.":
+    "Docker Desktop, TutorBot'yu arka planda çalıştıran ücretsiz bir uygulamadır. Yükleyip bir kez açın.",
   "Install Docker Engine and start it.": "Docker Engine'i yükleyip başlatın.",
   "Download Docker Desktop": "Docker Desktop'ı indir",
   "Install Docker": "Docker'ı yükle",
@@ -225,19 +225,19 @@ export const TR_MESSAGES: Record<string, string> = {
   "Starting {app}…": "{app} başlatılıyor…",
   "Docker is installed but not running. Start the Docker service to continue.":
     "Docker yüklü ama çalışmıyor. Devam etmek için Docker hizmetini başlatın.",
-  "Learn-Bot stopped unexpectedly.": "Learn-Bot beklenmedik şekilde durdu.",
+  "TutorBot stopped unexpectedly.": "TutorBot beklenmedik şekilde durdu.",
   Reload: "Yeniden yükle",
   "Mac app control": "Mac uygulama kontrolü",
   "Set up Mac app control": "Mac uygulama kontrolünü ayarla",
-  "Commands already work. To use apps, allow Accessibility and Screen Recording for Learn-Bot in System Settings, then restart Rakazo.":
-    "Komutlar zaten çalışıyor. Uygulamaları kullanmak için Sistem Ayarları’nda Learn-Bot için Erişilebilirlik ve Ekran Kaydı izinlerini verin, ardından Learn-Bot’yu yeniden başlatın.",
+  "Commands already work. To use apps, allow Accessibility and Screen Recording for TutorBot in System Settings, then restart TutorBot.":
+    "Komutlar zaten çalışıyor. Uygulamaları kullanmak için Sistem Ayarları’nda TutorBot için Erişilebilirlik ve Ekran Kaydı izinlerini verin, ardından TutorBot’yu yeniden başlatın.",
   "Open System Settings": "Sistem Ayarları’nı aç",
-  "Restart Learn-Bot": "Learn-Bot’yu yeniden başlat",
+  "Restart TutorBot": "TutorBot’yu yeniden başlat",
   "Not Now": "Şimdi değil",
-  "Restart Learn-Bot to finish setup": "Kurulumu tamamlamak için Learn-Bot’yu yeniden başlatın",
+  "Restart TutorBot to finish setup": "Kurulumu tamamlamak için TutorBot’yu yeniden başlatın",
   // Page apps
   "Keep on Top": "Hep Üstte",
-  "Open in Learn-Bot": "Learn-Bot'da Aç",
+  "Open in TutorBot": "TutorBot'da Aç",
   "Uninstall…": "Kaldır…",
   "Uninstall {name}?": "{name} kaldırılsın mı?",
   Uninstall: "Kaldır",

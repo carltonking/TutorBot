@@ -41,13 +41,14 @@ import {
   BotSecretAuth,
   botInboundPath,
   botInboundUrl,
+  COLLEGE_COUNSELOR_SPAWN_KEY,
   noneSkipped,
   resolveBotAvatarSet,
   VaultPolicy,
   vaultImportLogin,
   vaultImportOrigin,
 } from "@rakazo/contracts";
-import { ClientError, displayName } from "@rakazo/core";
+import { ClientError, displayName, hasCourseTutorInstructions } from "@rakazo/core";
 import type { Prisma } from "@rakazo/db";
 import {
   botProfileLabelsChanged,
@@ -60,7 +61,7 @@ import {
   THREAD_LOCK_TRANSACTION_OPTIONS,
 } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
-import { managedAppCatalog } from "../account/onboarding.js";
+import { managedAppCatalog, startOnboarding } from "../account/onboarding.js";
 import { requireIdentityConfirmation } from "../auth/identity-confirmation.js";
 import type { AgentImportServices } from "../bots/agent-import.js";
 import {
@@ -333,8 +334,16 @@ export async function enqueueBotIntroRun(deps: RouterDeps, actor: Actor, bot: Bo
 }
 
 export function botsRoutes(ctx: RouterContext) {
-  const { deps, repos, botModelValidation, removeBot, agentImportServices, groupRepos, authed } =
-    ctx;
+  const {
+    deps,
+    repos,
+    onboardingDeps,
+    botModelValidation,
+    removeBot,
+    agentImportServices,
+    groupRepos,
+    authed,
+  } = ctx;
   return {
     bots: {
       list: authed.bots.list.handler(async ({ context }) => repos.listBots(context.actor)),
@@ -348,9 +357,14 @@ export function botsRoutes(ctx: RouterContext) {
       create: authed.bots.create.handler(async ({ context, input }) => {
         // Older apps always send Original, which would pin every new bot to it.
         const { avatarSet: _ignored, ...request } = input;
+        if (request.spawnKey === COLLEGE_COUNSELOR_SPAWN_KEY)
+          throw new ClientError("BAD_REQUEST", "That bot identity is reserved for your counselor.");
         const bot = await repos.createBot(context.actor, request);
-        await enqueueBotIntroRun(deps, context.actor, bot).catch((error) => {
-          getLogger().error("bot intro run enqueue", error);
+        const intro = hasCourseTutorInstructions(bot.instructions)
+          ? startOnboarding(onboardingDeps, context.actor, bot.id)
+          : enqueueBotIntroRun(deps, context.actor, bot);
+        await intro.catch((error) => {
+          getLogger().error("start bot introduction", error);
         });
         return bot;
       }),
@@ -423,6 +437,8 @@ export function botsRoutes(ctx: RouterContext) {
       }),
       update: authed.bots.update.handler(async ({ context, input }) => {
         const existing = await repos.getBot(context.actor, input.botId);
+        if (existing.spawnKey === COLLEGE_COUNSELOR_SPAWN_KEY && input.pinned === false)
+          throw new ClientError("BAD_REQUEST", "Your counselor stays pinned.");
         if (input.sectionId) {
           const section = await deps.prisma.botSection.findFirst({
             where: {
@@ -546,6 +562,8 @@ export function botsRoutes(ctx: RouterContext) {
       }),
       archive: authed.bots.archive.handler(async ({ context, input }) => {
         const bot = await repos.getBot(context.actor, input.botId, { includeArchived: true });
+        if (bot.spawnKey === COLLEGE_COUNSELOR_SPAWN_KEY)
+          throw new ClientError("BAD_REQUEST", "Your counselor stays available in your Space.");
         await archiveBot(
           {
             prisma: deps.prisma,
@@ -582,6 +600,9 @@ export function botsRoutes(ctx: RouterContext) {
         return { ok: true as const };
       }),
       remove: authed.bots.remove.handler(async ({ context, input }) => {
+        const bot = await repos.getBot(context.actor, input.botId, { includeArchived: true });
+        if (bot.spawnKey === COLLEGE_COUNSELOR_SPAWN_KEY)
+          throw new ClientError("BAD_REQUEST", "Your counselor stays available in your Space.");
         const result = await removeBot(context.actor, input.botId, {
           deleteMemories: input.deleteMemories,
         });

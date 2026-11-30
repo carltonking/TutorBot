@@ -69,7 +69,7 @@ export function askRow(block: AskBlock, answerable: boolean, answerShown: boolea
         ? block.dismissed
           ? "Dismissed"
           : "Answered"
-        : "Answer in another Learn-Bot app",
+        : "Answer in another TutorBot app",
     };
   }
   if (isApprovalAskBlock(block) || block.instructionUpdate) {

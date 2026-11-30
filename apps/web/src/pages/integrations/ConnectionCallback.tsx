@@ -42,7 +42,7 @@ export function ConnectionCallbackPage({
           <Trans>Could not connect</Trans>
         </div>
         <Button type="button" className="mt-5" onClick={() => navigate(settingsPath)}>
-          <Trans>Return to Learn-Bot</Trans>
+          <Trans>Return to TutorBot</Trans>
         </Button>
       </div>
     </div>

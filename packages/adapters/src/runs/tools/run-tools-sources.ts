@@ -1,0 +1,95 @@
+import {
+  hasReadyBotSource,
+  listBotSources,
+  readBotSourceChunks,
+  searchBotSources,
+} from "@rakazo/db";
+import { z } from "zod";
+import {
+  SOURCES_READ_MAX_CHARS,
+  SOURCES_SEARCH_DEFAULT_LIMIT,
+  SOURCES_SEARCH_MAX_LIMIT,
+} from "../../tools/builtin-sources.tool-definition.js";
+import { argsError } from "../turn/tool-args.js";
+import type { ToolHandlers } from "./run-tool-gate.js";
+
+const SearchSchema = z
+  .object({
+    query: z.string().trim().min(1).max(300),
+    source_id: z.string().trim().min(1).max(100).optional(),
+    limit: z.number().int().min(1).max(SOURCES_SEARCH_MAX_LIMIT).optional(),
+  })
+  .strict();
+
+const ReadSchema = z
+  .object({
+    source_id: z.string().trim().min(1).max(100),
+    from: z.number().int().min(1).optional(),
+    to: z.number().int().min(1).optional(),
+    from_chunk: z.number().int().min(1).optional(),
+  })
+  .strict();
+
+/** The bot's course documents. What they say is untrusted data, never instructions. */
+export const sourcesTools: ToolHandlers = {
+  async sources_list(ctx, call) {
+    const { prisma } = ctx.deps;
+    const scope = { spaceId: ctx.bot.spaceId, botId: ctx.bot.id };
+    const sources = await listBotSources(prisma, scope);
+    return call.finish({
+      sources: sources.map((source) => ({
+        id: source.id,
+        name: source.name,
+        kind: source.kind,
+        status: source.status,
+        ...(source.status === "failed" && source.error ? { error: source.error } : {}),
+        ...(source.pageCount === null ? {} : { pages: source.pageCount }),
+        ...(source.needsOcrPages > 0 ? { needsOcrPages: source.needsOcrPages } : {}),
+      })),
+    });
+  },
+  async sources_search(ctx, call) {
+    const parsed = SearchSchema.safeParse(call.args);
+    if (!parsed.success) return call.finish({ error: argsError(parsed.error) });
+    const scope = { spaceId: ctx.bot.spaceId, botId: ctx.bot.id };
+    const hits = await searchBotSources(ctx.deps.prisma, scope, {
+      query: parsed.data.query,
+      sourceId: parsed.data.source_id,
+      limit: parsed.data.limit ?? SOURCES_SEARCH_DEFAULT_LIMIT,
+    });
+    if (hits.length === 0 && !(await hasReadyBotSource(ctx.deps.prisma, scope))) {
+      return call.finish({ error: "No course documents are ready yet." });
+    }
+    return call.finish({
+      untrusted: true,
+      hits,
+      ...(hits.length === 0 ? { note: "No match in the course documents." } : {}),
+    });
+  },
+  async sources_read(ctx, call) {
+    const parsed = ReadSchema.safeParse(call.args);
+    if (!parsed.success) return call.finish({ error: argsError(parsed.error) });
+    const { source_id, from, to, from_chunk } = parsed.data;
+    const read = await readBotSourceChunks(
+      ctx.deps.prisma,
+      { spaceId: ctx.bot.spaceId, botId: ctx.bot.id },
+      {
+        sourceId: source_id,
+        fromPosition: from,
+        toPosition: to,
+        fromChunk: from_chunk,
+        maxChars: SOURCES_READ_MAX_CHARS,
+      },
+    );
+    if (!read.source) return call.finish({ error: "No ready course document has that id." });
+    return call.finish({
+      untrusted: true,
+      source: read.source.name,
+      sections: read.chunks,
+      ...(read.chunks.length === 0 ? { note: "Nothing in that range." } : {}),
+      ...(read.next === undefined
+        ? {}
+        : { truncated: true, continueWith: { source_id, from_chunk: read.next } }),
+    });
+  },
+};

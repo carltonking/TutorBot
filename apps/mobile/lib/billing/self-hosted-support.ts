@@ -19,8 +19,8 @@ export function selfHosted(): boolean {
 
 export function showSelfHostedSupport(): void {
   Alert.alert(
-    t`Support Learn-Bot`,
-    t`Learn-Bot is free to self-host. If you'd like to support it, subscribers can email support@rakazo.com for help.`,
+    t`Support TutorBot`,
+    t`TutorBot is free to self-host. If you'd like to support it, subscribers can email support@rakazo.com for help.`,
     [
       { text: t`Support for $25 / month`, onPress: () => void openExternalUrl(SUPPORTER_URL) },
       {

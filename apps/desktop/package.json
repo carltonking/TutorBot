@@ -1,9 +1,9 @@
 {
   "name": "@rakazo/desktop",
-  "productName": "Learn-Bot",
+  "productName": "TutorBot",
   "version": "0.16.0",
   "author": {
-    "name": "Learn-Bot"
+    "name": "TutorBot"
   },
   "license": "Apache-2.0",
   "type": "module",
@@ -38,10 +38,10 @@
     "yaml": "2.9.1"
   },
   "build": {
-    "appId": "dev.rakazo.desktop",
+    "appId": "com.carltonking.tutorbot",
     "protocols": [
       {
-        "name": "Learn-Bot",
+        "name": "TutorBot",
         "schemes": [
           "rakazo"
         ]
@@ -74,7 +74,7 @@
       }
     ],
     "extraMetadata": {
-      "name": "rakazo",
+      "name": "tutorbot",
       "main": "dist/launch.js"
     },
     "mac": {
@@ -84,8 +84,8 @@
       "entitlements": "assets/entitlements.mac.plist",
       "entitlementsInherit": "assets/entitlements.mac.plist",
       "extendInfo": {
-        "NSMicrophoneUsageDescription": "Learn-Bot uses the microphone for dictation and voice calls with your bots.",
-        "NSSpeechRecognitionUsageDescription": "Learn-Bot turns what you say into text for dictation and voice calls with your bots."
+        "NSMicrophoneUsageDescription": "TutorBot uses the microphone for dictation and voice calls with your bots.",
+        "NSSpeechRecognitionUsageDescription": "TutorBot turns what you say into text for dictation and voice calls with your bots."
       },
       "extraResources": [
         {
@@ -143,7 +143,7 @@
       "verifyUpdateCodeSignature": true
     },
     "linux": {
-      "executableName": "rakazo",
+      "executableName": "tutorbot",
       "icon": "assets/icon.png",
       "target": [
         "AppImage"
@@ -153,7 +153,7 @@
       {
         "provider": "github",
         "owner": "carltonking",
-        "repo": "Learn-Bot"
+        "repo": "TutorBot"
       }
     ]
   }

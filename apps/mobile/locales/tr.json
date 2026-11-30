@@ -1,11 +1,11 @@
 {
   "ios": {
-    "NSCameraUsageDescription": "Learn-Bot, bir bota gönderilen mesaja fotoğraf ekleyebilmeniz için kamerayı kullanır.",
-    "NSPhotoLibraryUsageDescription": "Learn-Bot, bir bota gönderilen mesaja görsel ekleyebilmeniz için fotoğraf arşivinizi kullanır.",
-    "NSPhotoLibraryAddUsageDescription": "Learn-Bot, Çıktılar'dan indirdiğiniz fotoğrafları ve videoları fotoğraf arşivinize kaydeder.",
-    "NSLocalNetworkUsageDescription": "Learn-Bot, yerel ağınızdaki kendi barındırdığınız Learn-Bot sunucusuna bağlanır.",
-    "NSMicrophoneUsageDescription": "Learn-Bot, botlarınızla sesli görüşmeler için mikrofonu kullanır.",
-    "NSSpeechRecognitionUsageDescription": "Learn-Bot, sesli görüşmeler sırasında konuşmanızı mesajlara dönüştürür.",
-    "NSFaceIDUsageDescription": "Learn-Bot'nun Face ID kullanmasına izin verin."
+    "NSCameraUsageDescription": "TutorBot, bir bota gönderilen mesaja fotoğraf ekleyebilmeniz için kamerayı kullanır.",
+    "NSPhotoLibraryUsageDescription": "TutorBot, bir bota gönderilen mesaja görsel ekleyebilmeniz için fotoğraf arşivinizi kullanır.",
+    "NSPhotoLibraryAddUsageDescription": "TutorBot, Çıktılar'dan indirdiğiniz fotoğrafları ve videoları fotoğraf arşivinize kaydeder.",
+    "NSLocalNetworkUsageDescription": "TutorBot, yerel ağınızdaki kendi barındırdığınız TutorBot sunucusuna bağlanır.",
+    "NSMicrophoneUsageDescription": "TutorBot, botlarınızla sesli görüşmeler için mikrofonu kullanır.",
+    "NSSpeechRecognitionUsageDescription": "TutorBot, sesli görüşmeler sırasında konuşmanızı mesajlara dönüştürür.",
+    "NSFaceIDUsageDescription": "TutorBot'nun Face ID kullanmasına izin verin."
   }
 }

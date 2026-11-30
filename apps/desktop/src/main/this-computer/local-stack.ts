@@ -347,8 +347,8 @@ export function stackFailureMessage(
       );
     case "other":
       return phase === "pulling"
-        ? t("Downloading Learn-Bot images failed. Check the output below, then retry.")
-        : t("Learn-Bot services did not start. Check the output below, then retry.");
+        ? t("Downloading TutorBot images failed. Check the output below, then retry.")
+        : t("TutorBot services did not start. Check the output below, then retry.");
   }
 }
 
@@ -618,8 +618,8 @@ export class LocalStackController extends StackLifecycle {
         type: "docker-missing",
         message:
           this.deps.platform === "linux"
-            ? t("Learn-Bot needs Docker to run on this computer.")
-            : t("Learn-Bot needs Docker Desktop to run on this computer."),
+            ? t("TutorBot needs Docker to run on this computer.")
+            : t("TutorBot needs Docker Desktop to run on this computer."),
       });
       return;
     }

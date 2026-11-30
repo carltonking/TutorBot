@@ -1,3 +1,4 @@
+import { COLLEGE_COUNSELOR_SPAWN_KEY } from "@rakazo/contracts";
 import { chatSnoozed, chatWoke, groupBotsForSidebar } from "@rakazo/core";
 
 type SidebarChat = {
@@ -7,6 +8,7 @@ type SidebarChat = {
   pinned: boolean;
   sectionId: string | null;
   snoozedUntil?: string | null;
+  spawnKey?: string | null;
 };
 
 type SidebarSpace<TBot extends SidebarChat, TGroup extends SidebarChat> = {
@@ -44,8 +46,9 @@ export function sidebarGroupsForSpaces<TBot extends SidebarChat, TGroup extends 
     needle
       ? `${chat.name} ${chat.preview ?? ""}`.toLowerCase().includes(needle)
       : !chatSnoozed(chat, now);
-  const groups = spaces.flatMap((space) => {
-    const visibleBots = space.bots.filter(listed);
+  return spaces.flatMap((space) => {
+    const counselor = space.bots.find((bot) => bot.spawnKey === COLLEGE_COUNSELOR_SPAWN_KEY);
+    const visibleBots = space.bots.filter((bot) => bot !== counselor && listed(bot));
     const visibleGroups = space.groups.filter(listed);
     const grouped = groupBotsForSidebar(
       [
@@ -63,7 +66,7 @@ export function sidebarGroupsForSpaces<TBot extends SidebarChat, TGroup extends 
     );
     // Keep destinations visible after their last bot is dragged out. Search
     // still hides empty lists, and spaces without sections keep their old layout.
-    if (!needle && space.botSections.length > 0 && grouped.length > 0) {
+    if (!needle && space.botSections.length > 0 && (grouped.length > 0 || counselor)) {
       for (const section of space.botSections) {
         const key = `section:${section.id}`;
         if (!grouped.some((group) => group.key === key)) {
@@ -80,40 +83,50 @@ export function sidebarGroupsForSpaces<TBot extends SidebarChat, TGroup extends 
       ];
       grouped.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
     }
-    // Pinned chats show as tiles under no heading of their own, so without saved sections the
-    // list after them is simply the Space's.
-    const headed = grouped.map((group) =>
-      group.key === "pinned" || (group.key === "unassigned" && space.botSections.length === 0)
-        ? { ...group, title: null }
-        : group,
+    if (counselor && (!needle || listed(counselor))) {
+      grouped.unshift({
+        key: "counselor",
+        title: null,
+        bots: [
+          {
+            kind: "bot",
+            chat: counselor,
+            id: counselor.id,
+            pinned: true,
+            sectionId: null,
+            woke: chatWoke(counselor, now),
+          },
+        ],
+      });
+    }
+
+    const firstHeader = grouped.findIndex(
+      (group) => group.key !== "counselor" && group.key !== "pinned",
     );
-    // A Space whose chats are all pinned keeps its name above the tiles.
-    const listIndex = headed.findIndex((group) => group.key !== "pinned");
-    const firstHeader = Math.max(listIndex, 0);
-    const sections = headed.map((group, index) => {
-      const untitledTiles = group.key === "pinned" && index !== firstHeader;
-      // The first header needs a title so it can host the Space settings button.
-      const title = untitledTiles
-        ? null
-        : showSpaceNames || (index === firstHeader && !group.title)
-          ? space.name
-          : group.title;
+    const settingsIndex =
+      firstHeader >= 0 ? firstHeader : grouped.findIndex((group) => group.key === "pinned");
+    const sections = grouped.map((group, index) => {
+      const counselor = group.key === "counselor";
+      const sectionTitle =
+        group.key === "unassigned" && space.botSections.length === 0 ? null : group.title;
+      const title = counselor ? null : showSpaceNames || !sectionTitle ? space.name : sectionTitle;
       return {
         ...group,
-        tiles: group.key === "pinned",
+        tiles: group.key === "pinned" || counselor,
+        counselor,
         sectionId: group.key.startsWith("section:") ? group.key.slice("section:".length) : null,
         key: showSpaceNames ? `space:${space.id}:${group.key}` : group.key,
         title,
-        subtitle: showSpaceNames && group.title ? group.title : undefined,
+        subtitle: showSpaceNames && sectionTitle ? sectionTitle : undefined,
         showLock: showSpaceNames,
         shared: space.shared === true,
         // Once per Space: every heading that names it, or a lone Space's first heading.
         hasGuests:
-          space.hasGuests === true && title !== null && (showSpaceNames || index === firstHeader),
+          space.hasGuests === true && title !== null && (showSpaceNames || index === settingsIndex),
         emptySpaceId: undefined as string | undefined,
         spaceId: space.id,
         spaceName: space.name,
-        canOpenSpaceSettings: index === firstHeader,
+        canOpenSpaceSettings: index === settingsIndex,
       };
     });
     if (sections.length > 0) return sections;
@@ -129,6 +142,7 @@ export function sidebarGroupsForSpaces<TBot extends SidebarChat, TGroup extends 
           subtitle: showSpaceNames ? section.name : undefined,
           bots: [] as (typeof sections)[number]["bots"],
           tiles: false,
+          counselor: false,
           sectionId: section.id as string | null,
           showLock: showSpaceNames,
           shared: space.shared === true,
@@ -150,6 +164,7 @@ export function sidebarGroupsForSpaces<TBot extends SidebarChat, TGroup extends 
         subtitle: undefined,
         bots: [],
         tiles: false,
+        counselor: false,
         sectionId: null,
         showLock: showSpaceNames,
         shared: space.shared === true,
@@ -162,10 +177,6 @@ export function sidebarGroupsForSpaces<TBot extends SidebarChat, TGroup extends 
       ...emptySections,
     ];
   });
-  // Untitled tiles would read as part of the Space listed above them, so every Space's pinned
-  // chats lead the list.
-  const untitledTiles = groups.filter((group) => group.tiles && group.title === null);
-  return [...untitledTiles, ...groups.filter((group) => !untitledTiles.includes(group))];
 }
 
 /** Count the unread flags the roster renders. Pass unfiltered groups for the app badge. */

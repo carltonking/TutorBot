@@ -1145,17 +1145,30 @@ it("draws a payment's order as a receipt in place of the text detail", async () 
   expect(container.textContent).toContain("Read from the page, not checked");
 });
 
-it("leaves plain questions to the composer and dims the question after answering", async () => {
+it("takes a written answer to a plain question and dims it after answering", async () => {
   const block: AskBlock = { kind: "ask", text: "Which city?", status: "pending" };
-  await render(block);
-  expect(container.querySelectorAll("button")).toHaveLength(0);
-  expect(container.querySelector("input")).toBeNull();
-  expect(
-    container.querySelector('[data-testid="question-card"]')?.classList.contains("opacity-50"),
-  ).toBe(false);
+  const onAnswer = vi.fn(async () => undefined);
+  await render(block, undefined, onAnswer);
+  const card = () => container.querySelector('[data-testid="question-card"]');
+  expect(container.querySelectorAll("button")).toHaveLength(1);
+  expect(card()?.classList.contains("opacity-50")).toBe(false);
+  await type("Your answer", "Paris");
+  await act(async () => button("Send")?.click());
+  expect(onAnswer).toHaveBeenCalledWith("Paris");
+  expect(card()?.classList.contains("opacity-50")).toBe(true);
   await render({ ...block, status: "answered", answer: "Paris" }, undefined, undefined, true);
-  expect(
-    container.querySelector('[data-testid="question-card"]')?.classList.contains("opacity-50"),
-  ).toBe(true);
+  expect(card()?.classList.contains("opacity-50")).toBe(true);
   expect(container.textContent).not.toContain("Paris");
+});
+
+it("typesets a written answer as it is typed and sends it as math", async () => {
+  const onAnswer = vi.fn(async () => undefined);
+  await render({ kind: "ask", text: "Integrate 2x.", status: "pending" }, undefined, onAnswer);
+  expect(container.querySelector('[data-testid="answer-preview"]')).toBeNull();
+  await type("Your answer", "\\frac{x^2}{2}");
+  expect(container.querySelector('[data-testid="answer-preview"]')?.textContent).toBe(
+    "$\\frac{x^2}{2}$",
+  );
+  await act(async () => button("Send")?.click());
+  expect(onAnswer).toHaveBeenCalledWith("$\\frac{x^2}{2}$");
 });

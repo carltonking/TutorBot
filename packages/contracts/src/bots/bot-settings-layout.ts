@@ -1,5 +1,6 @@
 /** Shared section membership and order; surfaces omit unavailable capabilities. */
 export const BOT_SETTINGS_SECTIONS = {
+  sources: ["sources"],
   openWork: ["scratchpad"],
   memory: ["knowledge"],
   advanced: [

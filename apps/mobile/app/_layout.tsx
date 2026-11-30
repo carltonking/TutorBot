@@ -470,7 +470,7 @@ function LayoutContent() {
                     >
                       <Stack.Screen
                         name="index"
-                        options={{ headerShown: false, title: "Learn-Bot" }}
+                        options={{ headerShown: false, title: "TutorBot" }}
                       />
                       <Stack.Screen
                         name="search"

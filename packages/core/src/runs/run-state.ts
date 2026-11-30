@@ -39,6 +39,7 @@ const NON_CONVERSATIONAL_RUN_TRIGGERS = new Set([
   "webhook",
   "created",
   "tickets",
+  "sources",
   "bot_message",
   "helper",
 ]);

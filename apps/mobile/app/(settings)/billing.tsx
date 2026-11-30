@@ -201,7 +201,7 @@ export default function BillingScreen() {
               : plan === "byok"
                 ? t`Your subscription or API key`
                 : plan === "credits"
-                  ? t`Learn-Bot credits`
+                  ? t`TutorBot credits`
                   : t`None`
           }
         />
@@ -442,7 +442,7 @@ export default function BillingScreen() {
           ) : null}
           {status.canManage && status.funding === "byok" && (status.balanceUsd ?? 0) > 0 ? (
             <SettingsRow
-              title={t`Use Learn-Bot credits`}
+              title={t`Use TutorBot credits`}
               disabled={pending || !status.creditPurchasesEnabled}
               onPress={() =>
                 action(async (send) => {

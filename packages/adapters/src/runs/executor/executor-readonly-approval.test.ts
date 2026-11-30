@@ -427,6 +427,7 @@ function fixture({
       }),
       findUnique: vi.fn(async () => ({ ...liveBot })),
     },
+    botSource: { count: vi.fn(async () => 0) },
     attempt: {
       create: vi.fn(async () => ({ id: "attempt-1" })),
       count: vi.fn(async () => 1),

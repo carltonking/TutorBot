@@ -52,8 +52,8 @@ export function useImportStatusText() {
         return t`Contains code to run`;
       case "unsupported":
         return value.reason === "not_in_catalog"
-          ? t`Not in Learn-Bot's catalog`
-          : t`Not supported in Learn-Bot`;
+          ? t`Not in TutorBot's catalog`
+          : t`Not supported in TutorBot`;
     }
   };
   return { need, status };

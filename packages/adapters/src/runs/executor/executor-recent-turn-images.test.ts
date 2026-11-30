@@ -216,6 +216,7 @@ async function runWithModel(
         (hooks?.group?.bots ?? []).filter((bot) => args?.where?.id?.in?.includes(bot.id)),
       ),
     },
+    botSource: { count: vi.fn(async () => 0) },
     attempt: {
       create: vi.fn(async () => ({ id: "attempt-1" })),
       update: vi.fn(),

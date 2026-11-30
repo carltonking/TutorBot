@@ -17,8 +17,8 @@ export function webManifest() {
   }));
   return {
     id: "/",
-    name: "Learn-Bot",
-    short_name: "Learn-Bot",
+    name: "TutorBot",
+    short_name: "TutorBot",
     description: "Your team of always-on agents.",
     start_url: "/",
     scope: "/",

@@ -6,6 +6,7 @@ import {
   attachmentSizeLabel,
   isAllowedAttachmentMimeType,
   isAttachmentImageMimeType,
+  SOURCE_MAX_BYTES,
 } from "@rakazo/contracts";
 import { askOptionLetter, isQuestionAskBlock } from "../asks/ask-kind.js";
 import { sliceWellFormed } from "../primitives/utf8.js";
@@ -51,22 +52,29 @@ export function attachmentCountFromEnv(source: { MAX_ATTACHMENTS_PER_MESSAGE?: s
   return count;
 }
 
-export function uploadSizeFromEnv(source: { MAX_UPLOAD_SIZE_MB?: string }): number {
-  const value = source.MAX_UPLOAD_SIZE_MB?.trim();
-  if (!value) return ATTACHMENT_MAX_BYTES;
-  const mb = Number(value);
+function mebibytesFromEnv(name: string, value: string | undefined, fallback: number): number {
+  const trimmed = value?.trim();
+  if (!trimmed) return fallback;
+  const mb = Number(trimmed);
   // Leave room for base64 expansion and the JSON envelope in the HTTP body guard.
   if (
-    !/^\d+$/.test(value) ||
+    !/^\d+$/.test(trimmed) ||
     !Number.isSafeInteger(mb) ||
     mb <= 0 ||
     mb > Math.floor(Number.MAX_SAFE_INTEGER / (2 * 1024 * 1024))
   ) {
-    throw new Error(
-      "MAX_UPLOAD_SIZE_MB must be a positive integer number of MiB within the safe byte range",
-    );
+    throw new Error(`${name} must be a positive integer number of MiB within the safe byte range`);
   }
   return mb * 1024 * 1024;
+}
+
+export function uploadSizeFromEnv(source: { MAX_UPLOAD_SIZE_MB?: string }): number {
+  return mebibytesFromEnv("MAX_UPLOAD_SIZE_MB", source.MAX_UPLOAD_SIZE_MB, ATTACHMENT_MAX_BYTES);
+}
+
+/** The per-file limit for course documents, which are larger than chat files. */
+export function sourceUploadSizeFromEnv(source: { MAX_SOURCE_UPLOAD_MB?: string }): number {
+  return mebibytesFromEnv("MAX_SOURCE_UPLOAD_MB", source.MAX_SOURCE_UPLOAD_MB, SOURCE_MAX_BYTES);
 }
 
 export function decodeAttachmentBase64(

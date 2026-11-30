@@ -5,7 +5,9 @@ import type { Actor, ConnectionCatalogItem, MessageBlock } from "@rakazo/contrac
 import {
   APP_CONNECTION_FOLLOW_UP_NONCE_PREFIX,
   appConnectCard,
+  COURSE_TUTOR_GREETING,
   connectedAppBlock,
+  hasCourseTutorInstructions,
   matchAppCatalog,
 } from "@rakazo/core";
 import type { Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
@@ -142,11 +144,11 @@ export async function startOnboarding(
   actor: Actor,
   botId: string,
 ): Promise<void> {
-  const { thread } = await requireBotThread(deps, actor, botId);
-  const existing = await deps.prisma.message.count({ where: { threadId: thread.id } });
-  if (existing > 0) return;
-  // The focus card is posted later via promptFocus so non-first bots can wait ~10s for
-  // free typing, or skip if the user already engaged.
+  const { bot, thread } = await requireBotThread(deps, actor, botId);
+  if (hasCourseTutorInstructions(bot.instructions)) {
+    await postFocusPrompt(deps, { spaceId: actor.spaceId, botId, threadId: thread.id }, true);
+  }
+  // General-purpose bots get the delayed focus card through promptFocus.
 }
 
 /** A focus card, or a question the bot asked itself; either way the thread already asks. */
@@ -164,29 +166,49 @@ export async function promptFocus(
   botId: string,
 ): Promise<void> {
   const { bot, thread } = await requireBotThread(deps, actor, botId);
-  const target = { spaceId: actor.spaceId, botId: bot.id, threadId: thread.id };
-  const blocks: MessageBlock[] = [
-    {
-      kind: "choice",
-      question: "What do you want me on first?",
-      options: FOCUS_OPTIONS.map(({ id, letter, label }) => ({ id, letter, label })),
-    },
-  ];
+  await postFocusPrompt(
+    deps,
+    { spaceId: actor.spaceId, botId, threadId: thread.id },
+    hasCourseTutorInstructions(bot.instructions),
+  );
+}
+
+async function postFocusPrompt(
+  deps: OnboardingDeps,
+  target: { spaceId: string; botId: string; threadId: string },
+  isCourseTutor: boolean,
+): Promise<void> {
+  const { threadId } = target;
+  const blocks: MessageBlock[] = isCourseTutor
+    ? [
+        {
+          kind: "text",
+          text: COURSE_TUTOR_GREETING,
+        },
+      ]
+    : [
+        {
+          kind: "choice",
+          question: "What do you want me on first?",
+          options: FOCUS_OPTIONS.map(({ id, letter, label }) => ({ id, letter, label })),
+        },
+      ];
   // Check + insert + event in one transaction so concurrent promptFocus calls
-  // cannot duplicate cards, and a concurrent user send cannot publish first.
+  // cannot duplicate the opener, and a concurrent user send cannot publish first.
   const committed = await deps.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-    await tx.$executeRaw`SELECT id FROM threads WHERE id = ${thread.id} FOR UPDATE`;
+    await tx.$executeRaw`SELECT id FROM threads WHERE id = ${threadId} FOR UPDATE`;
     const recent = await tx.message.findMany({
-      where: { threadId: thread.id },
+      where: { threadId },
       select: { id: true, role: true, blocks: true },
       orderBy: { createdAt: "asc" },
     });
+    if (isCourseTutor && recent.length > 0) return null;
     if (recent.some((message) => message.role === "user")) return null;
     if (recent.some((message) => messageHasChoiceOrAsk(storedMessageBlocks(message)))) return null;
     // A bot whose creation intro is running asks what it is for itself (see enqueueBotIntroRun).
     const intro = await tx.run.findFirst({
       where: {
-        threadId: thread.id,
+        threadId,
         trigger: "created",
         status: { notIn: ["failed", "cancelled"] },
       },

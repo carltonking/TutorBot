@@ -955,6 +955,8 @@ model Space {
   routines                    Routine[]
   scratchpadItems             ScratchpadItem[]
   botEmailMessages            BotEmailMessage[]
+  botSources                  BotSource[]
+  botSourceChunks             BotSourceChunk[]
   taughtSkills                TaughtSkill[]
   agentSkills                 AgentSkill[]
   agentImports                AgentImport[]
@@ -1331,6 +1333,8 @@ model Bot {
   externalConversations ExternalConversation[]
   emailAddress      BotEmailAddress?
   emailMessages     BotEmailMessage[]
+  sources           BotSource[]
+  sourceChunks      BotSourceChunk[]
 
   @@unique([spaceId, spawnKey])
   @@index([spaceId, userId, archivedAt, pinned, updatedAt])
@@ -1944,6 +1948,60 @@ model BotEmailMessage {
   @@map("bot_email_messages")
 }
 
+/// A course document a bot teaches from. Its file is an Artifact; its parsed text is the chunks.
+model BotSource {
+  id             String   @id @default(cuid())
+  spaceId        String
+  space          Space    @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  botId          String
+  bot            Bot      @relation(fields: [botId], references: [id], onDelete: Cascade)
+  artifactId     String   @unique
+  artifact       Artifact @relation(fields: [artifactId], references: [id], onDelete: Cascade)
+  name           String
+  /// pdf, pptx, docx, html, text or image.
+  kind           String
+  /// parsing, ready or failed.
+  status         String   @default("parsing")
+  error          String?
+  /// Pages of a PDF or slides of a deck; null for other kinds.
+  pageCount      Int?
+  /// Pages or images with no text layer, which need OCR before they can be searched.
+  needsOcrPages  Int      @default(0)
+  chunkCount     Int      @default(0)
+  createdAt      DateTime @default(now())
+  /// When the bot last reviewed this file into its notes (or reported it unreadable); null until then.
+  analyzedAt     DateTime?
+  /// Set when the owner removes the file: it is hidden at once and deleted after its notes are dropped.
+  removedAt      DateTime?
+  chunks         BotSourceChunk[]
+
+  @@index([botId, createdAt])
+  @@map("bot_sources")
+}
+
+/// A piece of a source with where it came from. Plaintext on purpose: it is searched by a
+/// full-text index (bot_source_chunks_search_idx, raw SQL). The file itself is encrypted at rest.
+model BotSourceChunk {
+  id       String    @id @default(cuid())
+  spaceId  String
+  space    Space     @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  botId    String
+  bot      Bot       @relation(fields: [botId], references: [id], onDelete: Cascade)
+  sourceId String
+  source   BotSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  ordinal  Int
+  /// Page or slide number, or the number of the heading section or text part, counted from 1.
+  /// Pieces of one long page share it.
+  position Int
+  /// Human-readable place, such as "p. 12", "slide 4" or a heading.
+  locator  String
+  text     String
+
+  @@unique([sourceId, ordinal])
+  @@index([botId])
+  @@map("bot_source_chunks")
+}
+
 /// One email a bot sent, for the daily send limits. Kept apart from the bot and its Space, so
 /// deleting a bot or spreading bots over Spaces never resets what its owner has sent.
 model BotEmailSend {
@@ -2347,6 +2405,7 @@ model Artifact {
   meetingSessionId String? @unique
   meetingSession MeetingSession? @relation(fields: [meetingSessionId], references: [id], onDelete: Cascade)
   clientNonce    String?
+  botSource      BotSource?
 
   @@unique([spaceId, userId, clientNonce])
   @@index([spaceId, botId])

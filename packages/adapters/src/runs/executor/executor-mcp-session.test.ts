@@ -186,6 +186,7 @@ async function executorHarness(server: ReturnType<typeof statefulMcpServer>) {
       })),
       findMany: vi.fn(async () => []),
     },
+    botSource: { count: vi.fn(async () => 0) },
     attempt: {
       count: vi.fn(async () => 0),
       create: vi.fn(async () => ({ id: "attempt-1" })),

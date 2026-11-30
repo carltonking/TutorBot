@@ -3,13 +3,13 @@ import { launchedPageAppId, launcherExecutable, pageAppArgument } from "./page-a
 
 describe("launchedPageAppId", () => {
   it("reads the app a launcher started on Windows and Linux", () => {
-    const argv = ["C:\\Learn-Bot\\Rakazo.exe", pageAppArgument("app_1-B")];
+    const argv = ["C:\\TutorBot\\Rakazo.exe", pageAppArgument("app_1-B")];
     expect(launchedPageAppId(argv, "win32")).toBe("app_1-B");
     expect(launchedPageAppId(argv, "linux")).toBe("app_1-B");
   });
 
-  it("starts Learn-Bot itself on macOS and for an id that is not plain", () => {
-    expect(launchedPageAppId(["Learn-Bot", "--page-app=app1"], "darwin")).toBeNull();
+  it("starts TutorBot itself on macOS and for an id that is not plain", () => {
+    expect(launchedPageAppId(["TutorBot", "--page-app=app1"], "darwin")).toBeNull();
     expect(launchedPageAppId(["rakazo", "--page-app=../app1"], "linux")).toBeNull();
     expect(launchedPageAppId(["rakazo", "--page-app="], "linux")).toBeNull();
     expect(launchedPageAppId(["rakazo"], "win32")).toBeNull();
@@ -17,7 +17,7 @@ describe("launchedPageAppId", () => {
 });
 
 describe("launcherExecutable", () => {
-  it("runs the AppImage when there is one, otherwise Learn-Bot's own executable", () => {
+  it("runs the AppImage when there is one, otherwise TutorBot's own executable", () => {
     expect(launcherExecutable({ APPIMAGE: "/home/a/Rakazo.AppImage" }, "/tmp/.mount/rakazo")).toBe(
       "/home/a/Rakazo.AppImage",
     );

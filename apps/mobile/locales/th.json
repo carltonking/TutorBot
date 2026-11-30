@@ -1,11 +1,11 @@
 {
   "ios": {
-    "NSCameraUsageDescription": "Learn-Bot ใช้กล้องเพื่อให้คุณแนบรูปภาพกับข้อความถึงบอทได้",
-    "NSPhotoLibraryUsageDescription": "Learn-Bot ใช้คลังรูปภาพของคุณเพื่อให้แนบรูปภาพกับข้อความถึงบอทได้",
-    "NSPhotoLibraryAddUsageDescription": "Learn-Bot บันทึกรูปภาพและวิดีโอที่คุณดาวน์โหลดจากอาร์ติแฟกต์ลงในคลังรูปภาพของคุณ",
-    "NSLocalNetworkUsageDescription": "Learn-Bot เชื่อมต่อกับเซิร์ฟเวอร์ Learn-Bot ที่ติดตั้งเองบนเครือข่ายภายในของคุณ",
-    "NSMicrophoneUsageDescription": "Learn-Bot ใช้ไมโครโฟนระหว่างการแชทด้วยเสียงกับบอท",
-    "NSSpeechRecognitionUsageDescription": "Learn-Bot แปลงเสียงพูดของคุณเป็นข้อความระหว่างการแชทด้วยเสียง",
-    "NSFaceIDUsageDescription": "อนุญาตให้ Learn-Bot ใช้ Face ID"
+    "NSCameraUsageDescription": "TutorBot ใช้กล้องเพื่อให้คุณแนบรูปภาพกับข้อความถึงบอทได้",
+    "NSPhotoLibraryUsageDescription": "TutorBot ใช้คลังรูปภาพของคุณเพื่อให้แนบรูปภาพกับข้อความถึงบอทได้",
+    "NSPhotoLibraryAddUsageDescription": "TutorBot บันทึกรูปภาพและวิดีโอที่คุณดาวน์โหลดจากอาร์ติแฟกต์ลงในคลังรูปภาพของคุณ",
+    "NSLocalNetworkUsageDescription": "TutorBot เชื่อมต่อกับเซิร์ฟเวอร์ TutorBot ที่ติดตั้งเองบนเครือข่ายภายในของคุณ",
+    "NSMicrophoneUsageDescription": "TutorBot ใช้ไมโครโฟนระหว่างการแชทด้วยเสียงกับบอท",
+    "NSSpeechRecognitionUsageDescription": "TutorBot แปลงเสียงพูดของคุณเป็นข้อความระหว่างการแชทด้วยเสียง",
+    "NSFaceIDUsageDescription": "อนุญาตให้ TutorBot ใช้ Face ID"
   }
 }

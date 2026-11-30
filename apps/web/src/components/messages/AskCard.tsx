@@ -20,6 +20,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  Input,
   Textarea,
 } from "@rakazo/ui-web";
 import { Check, MoreHorizontal } from "lucide-react";
@@ -28,6 +29,8 @@ import type { RpcClient } from "../../lib/query/rpc";
 import { rpc as selectedSpaceRpc } from "../../lib/query/rpc";
 import { errorText } from "../../lib/query/user-error";
 import { BuiCard } from "../ai/primitives";
+import { MathText } from "./MathText";
+import { asMathAnswer } from "./math-answer";
 import { OptionRow } from "./OptionRow";
 import { RoutineApprovalDetail } from "./RoutineApprovalDetail";
 import { SecretAskCard } from "./SecretAskCard";
@@ -165,6 +168,7 @@ function PromptAskCard({
   const { t } = useLingui();
   const [editing, setEditing] = useState(false);
   const [answer, setAnswer] = useState(block.instructionUpdate?.after ?? "");
+  const [written, setWritten] = useState("");
   const [acceptedAnswer, setAcceptedAnswer] = useState<string>();
   const [undone, setUndone] = useState(false);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
@@ -310,7 +314,7 @@ function PromptAskCard({
               : "mt-2.5 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-background px-3 py-2 font-mono text-body-sm leading-[1.6] text-foreground"
           }
         >
-          {block.detail}
+          <MathText>{block.detail}</MathText>
         </pre>
       ) : null}
       {block.instructionUpdate && editing && canAnswer && !answered ? (
@@ -355,7 +359,7 @@ function PromptAskCard({
               ) : action.id === AGENT_IMPORT_ASK_ACTION_ID ? (
                 <Trans>Move from another assistant</Trans>
               ) : (
-                action.label
+                <MathText>{action.label}</MathText>
               )}
             </OptionRow>
           ))}
@@ -369,7 +373,7 @@ function PromptAskCard({
             data-testid="ask-answer"
             className="mt-3 whitespace-pre-wrap break-words border-s-2 border-border ps-3 text-body-lg leading-[1.5] text-muted-foreground"
           >
-            {typedAnswer}
+            <MathText>{typedAnswer}</MathText>
           </blockquote>
         )
       ) : answered ? (
@@ -396,6 +400,34 @@ function PromptAskCard({
         <div className="mt-3.5 text-body font-medium text-muted-foreground">
           <Trans>No longer active</Trans>
         </div>
+      ) : isQuestionAskBlock(block) && !inlineActions?.length && !block.receipt ? (
+        <form
+          className="mt-3 space-y-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submitAnswer(asMathAnswer(written));
+          }}
+        >
+          <div className="flex items-center gap-2">
+            <Input
+              aria-label={t`Your answer`}
+              value={written}
+              disabled={submitting}
+              onChange={(event) => setWritten(event.target.value)}
+            />
+            <Button type="submit" disabled={submitting || !written.trim()}>
+              {submitting ? <Trans>Sending…</Trans> : <Trans>Send</Trans>}
+            </Button>
+          </div>
+          {asMathAnswer(written) !== written.trim() ? (
+            <div
+              data-testid="answer-preview"
+              className="rounded-md bg-muted px-3 py-2 text-body-lg"
+            >
+              <ChatMarkdown>{asMathAnswer(written)}</ChatMarkdown>
+            </div>
+          ) : null}
+        </form>
       ) : inlineActions?.length ? (
         <div className="mt-3.5 flex flex-wrap gap-2">
           {inlineActions.map((action) => (

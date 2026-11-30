@@ -29,7 +29,7 @@ export function RedeemPage() {
         }}
       >
         <Button type="submit" size="xl" className={submitClass}>
-          <Trans>Open Learn-Bot</Trans>
+          <Trans>Open TutorBot</Trans>
         </Button>
       </AuthFrame>
     );

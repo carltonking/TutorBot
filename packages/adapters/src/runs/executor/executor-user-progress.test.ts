@@ -201,6 +201,7 @@ async function runTurn(
       })),
       findMany: vi.fn(async () => []),
     },
+    botSource: { count: vi.fn(async () => 0) },
     attempt: {
       create: vi.fn(async () => ({ id: "attempt-1" })),
       update: vi.fn(),

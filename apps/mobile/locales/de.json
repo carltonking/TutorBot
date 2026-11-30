@@ -1,11 +1,11 @@
 {
   "ios": {
-    "NSCameraUsageDescription": "Learn-Bot verwendet die Kamera, damit du Fotos an eine Nachricht an einen Bot anhängen kannst.",
-    "NSPhotoLibraryUsageDescription": "Learn-Bot verwendet deine Fotomediathek, damit du Bilder an eine Nachricht an einen Bot anhängen kannst.",
-    "NSPhotoLibraryAddUsageDescription": "Learn-Bot speichert Fotos und Videos, die du aus Artefakten herunterlädst, in deiner Fotomediathek.",
-    "NSLocalNetworkUsageDescription": "Learn-Bot verbindet sich mit einem selbst gehosteten Rakazo-Server in deinem lokalen Netzwerk.",
-    "NSMicrophoneUsageDescription": "Learn-Bot verwendet das Mikrofon für Sprachanrufe mit deinen Bots.",
-    "NSSpeechRecognitionUsageDescription": "Learn-Bot wandelt deine Sprache während Sprachanrufen in Nachrichten um.",
-    "NSFaceIDUsageDescription": "Erlaube Learn-Bot den Zugriff auf deine Face ID-Daten."
+    "NSCameraUsageDescription": "TutorBot verwendet die Kamera, damit du Fotos an eine Nachricht an einen Bot anhängen kannst.",
+    "NSPhotoLibraryUsageDescription": "TutorBot verwendet deine Fotomediathek, damit du Bilder an eine Nachricht an einen Bot anhängen kannst.",
+    "NSPhotoLibraryAddUsageDescription": "TutorBot speichert Fotos und Videos, die du aus Artefakten herunterlädst, in deiner Fotomediathek.",
+    "NSLocalNetworkUsageDescription": "TutorBot verbindet sich mit einem selbst gehosteten Rakazo-Server in deinem lokalen Netzwerk.",
+    "NSMicrophoneUsageDescription": "TutorBot verwendet das Mikrofon für Sprachanrufe mit deinen Bots.",
+    "NSSpeechRecognitionUsageDescription": "TutorBot wandelt deine Sprache während Sprachanrufen in Nachrichten um.",
+    "NSFaceIDUsageDescription": "Erlaube TutorBot den Zugriff auf deine Face ID-Daten."
   }
 }

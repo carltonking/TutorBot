@@ -1,3 +1,4 @@
+import { COLLEGE_COUNSELOR_SPAWN_KEY } from "@rakazo/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { commitSpaceRename, countUnreadChats, sidebarGroupsForSpaces } from "./space-sidebar";
 
@@ -8,6 +9,7 @@ function chat(id: string, name: string) {
     title: "",
     preview: "",
     pinned: false,
+    spawnKey: null as string | null,
     sectionId: null,
     parentBotId: null,
   };
@@ -101,7 +103,29 @@ describe("sidebarGroupsForSpaces", () => {
     ]);
   });
 
-  it("shows pinned chats as untitled tiles and names the list after them by its Space", () => {
+  it("keeps a renamed counselor in its own first row", () => {
+    const counselor = {
+      ...chat("advisor", "Academic Compass"),
+      pinned: true,
+      spawnKey: COLLEGE_COUNSELOR_SPAWN_KEY,
+    };
+    const pinned = { ...chat("pin", "Biology"), pinned: true };
+    const input = space("space-1", "Personal", {
+      bots: [pinned, counselor, chat("loose", "History")],
+    });
+    expect(
+      sidebarGroupsForSpaces([input], "").map((group) => [
+        group.key,
+        group.bots.map(({ id }) => id),
+      ]),
+    ).toEqual([
+      ["counselor", ["advisor"]],
+      ["pinned", ["pin"]],
+      ["unassigned", ["loose"]],
+    ]);
+  });
+
+  it("shows pinned chats under their own heading", () => {
     const input = space("space-1", "Personal", {
       canRename: true,
       bots: [{ ...chat("pin", "Pinned bot"), pinned: true }, chat("loose", "Loose bot")],
@@ -111,12 +135,12 @@ describe("sidebarGroupsForSpaces", () => {
         (group) => [group.title, group.tiles, group.canOpenSpaceSettings],
       ),
     ).toEqual([
-      [null, true, false],
+      ["Pinned", true, false],
       ["Personal", false, true],
     ]);
   });
 
-  it("puts every Space's pinned tiles untitled at the top when several Spaces are listed", () => {
+  it("groups pinned tiles with their Space", () => {
     const personal = space("space-1", "Personal", {
       bots: [{ ...chat("pin", "Pinned bot"), pinned: true }, chat("loose", "Loose bot")],
     });
@@ -127,24 +151,25 @@ describe("sidebarGroupsForSpaces", () => {
       sidebarGroupsForSpaces([personal, team], "").map((group) => [
         group.key,
         group.title,
+        group.subtitle,
         group.canOpenSpaceSettings,
       ]),
     ).toEqual([
-      ["space:space-1:pinned", null, false],
-      ["space:space-2:pinned", null, false],
-      ["space:space-1:unassigned", "Personal", true],
-      ["space:space-2:unassigned", "Team", true],
+      ["space:space-1:pinned", "Personal", "Pinned", false],
+      ["space:space-1:unassigned", "Personal", undefined, true],
+      ["space:space-2:pinned", "Team", "Pinned", false],
+      ["space:space-2:unassigned", "Team", undefined, true],
     ]);
   });
 
-  it("keeps the Space name above the tiles when every chat is pinned", () => {
+  it("keeps Space settings accessible when every chat is pinned", () => {
     const input = {
       ...space("space-1", "Personal", { bots: [{ ...chat("pin", "Pinned bot"), pinned: true }] }),
       hasGuests: true,
     };
     expect(sidebarGroupsForSpaces([input], "")).toEqual([
       expect.objectContaining({
-        title: "Personal",
+        title: "Pinned",
         tiles: true,
         hasGuests: true,
         canOpenSpaceSettings: true,

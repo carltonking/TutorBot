@@ -75,13 +75,15 @@ function builtinParameters(tool: ConnectorTool) {
   }
   if (tool.name === "ask_user") {
     return Type.Object({
-      question: Type.String({ maxLength: 240 }),
+      question: Type.String({ maxLength: 800 }),
       detail: Type.Optional(Type.String({ maxLength: MAX_APPROVAL_DETAIL_LENGTH })),
-      options: Type.Array(Type.String({ minLength: 1, maxLength: 80 }), {
-        minItems: 2,
-        maxItems: 4,
-        uniqueItems: true,
-      }),
+      options: Type.Optional(
+        Type.Array(Type.String({ minLength: 1, maxLength: 80 }), {
+          minItems: 2,
+          maxItems: 4,
+          uniqueItems: true,
+        }),
+      ),
     });
   }
   if (tool.name === "shell" || tool.name === "user_computer_shell") {

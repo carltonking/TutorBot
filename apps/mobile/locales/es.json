@@ -1,11 +1,11 @@
 {
   "ios": {
-    "NSCameraUsageDescription": "Learn-Bot usa la cámara para que puedas adjuntar fotos a un mensaje para un bot.",
-    "NSPhotoLibraryUsageDescription": "Learn-Bot usa tu fototeca para que puedas adjuntar imágenes a un mensaje para un bot.",
-    "NSPhotoLibraryAddUsageDescription": "Learn-Bot guarda en tu fototeca las fotos y los vídeos que descargas de Artefactos.",
-    "NSLocalNetworkUsageDescription": "Learn-Bot se conecta a un servidor de Learn-Bot autoalojado en tu red local.",
-    "NSMicrophoneUsageDescription": "Learn-Bot usa el micrófono para las llamadas de voz con tus bots.",
-    "NSSpeechRecognitionUsageDescription": "Learn-Bot convierte lo que dices en mensajes durante las llamadas de voz.",
-    "NSFaceIDUsageDescription": "Permite que Learn-Bot acceda a tus datos biométricos de Face ID."
+    "NSCameraUsageDescription": "TutorBot usa la cámara para que puedas adjuntar fotos a un mensaje para un bot.",
+    "NSPhotoLibraryUsageDescription": "TutorBot usa tu fototeca para que puedas adjuntar imágenes a un mensaje para un bot.",
+    "NSPhotoLibraryAddUsageDescription": "TutorBot guarda en tu fototeca las fotos y los vídeos que descargas de Artefactos.",
+    "NSLocalNetworkUsageDescription": "TutorBot se conecta a un servidor de TutorBot autoalojado en tu red local.",
+    "NSMicrophoneUsageDescription": "TutorBot usa el micrófono para las llamadas de voz con tus bots.",
+    "NSSpeechRecognitionUsageDescription": "TutorBot convierte lo que dices en mensajes durante las llamadas de voz.",
+    "NSFaceIDUsageDescription": "Permite que TutorBot acceda a tus datos biométricos de Face ID."
   }
 }

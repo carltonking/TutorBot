@@ -47,6 +47,7 @@ export const RUN_TRIGGERS = [
   "media",
   "created",
   "tickets",
+  "sources",
   "helper",
   "helper_result",
 ] as const;

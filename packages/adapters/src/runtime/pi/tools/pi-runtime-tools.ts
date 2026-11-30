@@ -390,6 +390,7 @@ function toAgentTool(
       }
       if (tool.name === "ask_user") {
         const options = Array.isArray(raw.options) ? raw.options.map(String) : raw.options;
+        // No options means a written answer.
         // The content the user is deciding about, shown on the card under the question;
         // redacted and capped here so recorded arguments never hold the raw value. A
         // non-string value is dropped, not passed through: Pi coerces numbers and
@@ -400,9 +401,8 @@ function toAgentTool(
           ...(typeof raw.detail === "string" && raw.detail
             ? { detail: redactedAskUserDetail(raw.detail, host.request.secrets) }
             : {}),
-          // Keep a missing/invalid options value as-is so schema minItems can reject it;
-          // coercing to [] would look like a valid empty list upstream.
-          options,
+          // A present but invalid options value stays as-is so the schema can reject it.
+          ...(options === undefined ? {} : { options }),
         };
       }
       if (tool.name === "request_secret") {
@@ -553,12 +553,15 @@ function toAgentTool(
                   ? args.options.map((option) => String(option).trim())
                   : [];
                 if (
-                  options.length < 2 ||
-                  options.length > 4 ||
-                  options.some((option) => option.length === 0 || option.length > 80) ||
-                  new Set(options).size !== options.length
+                  args.options !== undefined &&
+                  (options.length < 2 ||
+                    options.length > 4 ||
+                    options.some((option) => option.length === 0 || option.length > 80) ||
+                    new Set(options).size !== options.length)
                 ) {
-                  throw new Error("ask_user requires two to four unique, non-empty options");
+                  throw new Error(
+                    "ask_user requires two to four unique, non-empty options, or none for a written answer",
+                  );
                 }
                 if (typeof args.question !== "string" || args.question.trim().length === 0) {
                   // A blank question is a card nobody can answer, not a way to end quietly.
@@ -574,13 +577,17 @@ function toAgentTool(
                   ...(typeof args.detail === "string" && args.detail
                     ? { detail: args.detail }
                     : {}),
-                  actions: options.map((label, index) => ({
-                    id: `choice-${index + 1}`,
-                    label,
-                  })),
+                  ...(options.length > 0
+                    ? {
+                        actions: options.map((label, index) => ({
+                          id: `choice-${index + 1}`,
+                          label,
+                        })),
+                      }
+                    : {}),
                 });
                 return {
-                  content: [{ type: "text", text: "Waiting for the user's choice." }],
+                  content: [{ type: "text", text: "Waiting for the user's answer." }],
                   details: args,
                   terminate: true,
                 };

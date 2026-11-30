@@ -1,4 +1,4 @@
-import { BotSettingsValuesSchema } from "@rakazo/contracts";
+import { BotSettingsValuesSchema, COLLEGE_COUNSELOR_SPAWN_KEY } from "@rakazo/contracts";
 import {
   appendEventInTransaction,
   commitBotUpdate,
@@ -210,6 +210,7 @@ export const fleetTools: ToolHandlers = {
       },
       runId,
       spawnKey: effectKey,
+      courseTutor: bot.spawnKey === COLLEGE_COUNSELOR_SPAWN_KEY,
       name: String(args.name ?? ""),
       description: args.description ? String(args.description) : undefined,
       instructions: args.instructions ? String(args.instructions) : undefined,
@@ -279,6 +280,8 @@ export const fleetTools: ToolHandlers = {
   },
   async update_bot(ctx, call) {
     const { deps, run, bot, thread, context } = ctx;
+    if (bot.spawnKey === COLLEGE_COUNSELOR_SPAWN_KEY)
+      return call.finish({ error: "Use spawn_bot to create a separate course tutor." });
     const { args } = call;
     if (argumentGiven(args.bot_id)) {
       if (

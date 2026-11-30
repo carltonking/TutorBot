@@ -1,2 +1,2 @@
-"NSMicrophoneUsageDescription" = "Learn-Bot usa el micrófono para el dictado y las llamadas de voz con tus bots.";
-"NSSpeechRecognitionUsageDescription" = "Learn-Bot convierte lo que dices en texto para el dictado y las llamadas de voz con tus bots.";
+"NSMicrophoneUsageDescription" = "TutorBot usa el micrófono para el dictado y las llamadas de voz con tus bots.";
+"NSSpeechRecognitionUsageDescription" = "TutorBot convierte lo que dices en texto para el dictado y las llamadas de voz con tus bots.";

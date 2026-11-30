@@ -25,6 +25,9 @@ skill playbooks and recordings, and bot instruction history. Names and other
 metadata stay plaintext: bot, group, file and thread names, routine prompts,
 memory paths, timestamps, ids, block kinds and statuses.
 
+The text read from [sources](./sources.md) is stored in plaintext so it can be searched with a
+full-text index. The original files are encrypted like other uploaded files.
+
 ## Turning it off
 
 `CONTENT_ENCRYPTION=off` stores new content and files in plaintext; `on` (the

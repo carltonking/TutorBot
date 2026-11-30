@@ -32,6 +32,7 @@ const PRESET_DAYS: ReadonlySet<SnoozePreset> = new Set(["tomorrow", "nextWeek"])
 /** A roster row's context menu content; `onClose` serves the lazy-load error fallback. */
 export function BotContextMenu({
   bot,
+  protectedPin,
   onTogglePinned,
   sections,
   onMoveToSection,
@@ -47,6 +48,7 @@ export function BotContextMenu({
   onDelete,
 }: {
   bot: ChatMenuTarget;
+  protectedPin?: boolean;
   onClose: () => void;
   onTogglePinned: () => void;
   sections: BotSection[];
@@ -78,10 +80,12 @@ export function BotContextMenu({
       aria-label={t`Actions for ${bot.name}`}
       className="max-h-[min(420px,calc(100vh-16px))] w-[264px] overflow-y-auto"
     >
-      <ContextMenuItem onClick={onTogglePinned}>
-        <Pin />
-        {bot.pinned ? t`Unpin` : t`Pin`}
-      </ContextMenuItem>
+      {!protectedPin ? (
+        <ContextMenuItem onClick={onTogglePinned}>
+          <Pin />
+          {bot.pinned ? t`Unpin` : t`Pin`}
+        </ContextMenuItem>
+      ) : null}
       <ContextMenuSub>
         <ContextMenuSubTrigger>
           <Folder />
@@ -163,14 +167,18 @@ export function BotContextMenu({
         <Eraser />
         {t`Clear conversation`}
       </ContextMenuItem>
-      <ContextMenuItem onClick={onArchive}>
-        <Archive />
-        {t`Archive`}
-      </ContextMenuItem>
-      <ContextMenuItem variant="destructive" onClick={onDelete}>
-        <Trash2 />
-        {t`Delete`}
-      </ContextMenuItem>
+      {!protectedPin ? (
+        <>
+          <ContextMenuItem onClick={onArchive}>
+            <Archive />
+            {t`Archive`}
+          </ContextMenuItem>
+          <ContextMenuItem variant="destructive" onClick={onDelete}>
+            <Trash2 />
+            {t`Delete`}
+          </ContextMenuItem>
+        </>
+      ) : null}
     </ContextMenuContent>
   );
 }

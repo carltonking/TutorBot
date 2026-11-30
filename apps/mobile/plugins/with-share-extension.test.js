@@ -52,10 +52,10 @@ it("names the pinned expo-sharing extension after the app", () => {
     });
     const original = readFileSync(join(directory, "Info.plist"), "utf8");
     expect(original).toContain("<string>$(PRODUCT_NAME)</string>");
-    const renamed = renameShareExtension(original, "Learn-Bot");
-    expect(renamed).toMatch(/<key>CFBundleDisplayName<\/key>\s*<string>Learn-Bot<\/string>/);
+    const renamed = renameShareExtension(original, "TutorBot");
+    expect(renamed).toMatch(/<key>CFBundleDisplayName<\/key>\s*<string>TutorBot<\/string>/);
     // The bundle name and everything else are untouched.
-    expect(renamed.replace("Learn-Bot", "$(PRODUCT_NAME)")).toBe(original);
+    expect(renamed.replace("TutorBot", "$(PRODUCT_NAME)")).toBe(original);
   });
 });
 

@@ -53,10 +53,10 @@ export function SignupSurvey({ onDone }: { onDone: () => void }) {
       }}
     >
       <h1 className="text-display font-medium text-foreground">
-        <Trans>Welcome to Learn-Bot</Trans>
+        <Trans>Welcome to TutorBot</Trans>
       </h1>
       <p id={`${fieldId}-use`} className="mt-8 text-body font-medium text-foreground">
-        <Trans>How will you use Learn-Bot?</Trans>
+        <Trans>How will you use TutorBot?</Trans>
       </p>
       <ToggleGroup
         aria-labelledby={`${fieldId}-use`}
@@ -110,7 +110,7 @@ export function SignupSurvey({ onDone }: { onDone: () => void }) {
         htmlFor={`${fieldId}-reason`}
         className="mt-6 block text-body font-medium text-foreground"
       >
-        <Trans>What do you most want Learn-Bot to help with?</Trans>
+        <Trans>What do you most want TutorBot to help with?</Trans>
       </label>
       <Textarea
         id={`${fieldId}-reason`}

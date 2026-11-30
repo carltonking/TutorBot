@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { agentConnectionTools } from "../../tools/builtin.tool-definition.js";
+import { isDeferredTool } from "../../tools/builtin-tool-bridge.js";
 import {
   BUILTIN_AGENT_TOOL_NAMES,
   selectBuiltinToolsForRun,
@@ -147,5 +148,25 @@ describe("selectBuiltinToolsForRun", () => {
     expect(shellFor(true, true)).toContain("call computer_observe to open it");
     expect(shellFor(false, true)).toContain("call browser_snapshot,");
     expect(shellFor(false, false)).not.toContain("open a display");
+  });
+});
+
+describe("course document tools", () => {
+  const offered = (sources: boolean) =>
+    selectBuiltinToolsForRun({
+      graphicalToolsAllowed: false,
+      groupId: null,
+      trigger: "user",
+      semanticMemoryEnabled: false,
+      messagingChannelRun: false,
+      sources,
+    })
+      .map((tool) => tool.name)
+      .filter((name) => name.startsWith("sources_"));
+
+  it("offers them only to a bot that has sources, and reaches them through find_tool", () => {
+    expect(offered(false)).toEqual([]);
+    expect(offered(true)).toEqual(["sources_list", "sources_search", "sources_read"]);
+    expect(isDeferredTool("sources_search")).toBe(true);
   });
 });

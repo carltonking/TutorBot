@@ -1,6 +1,10 @@
 import type { AgentRunRequest } from "@rakazo/adapter-kit";
 import type { MessageBlock } from "@rakazo/contracts";
-import { disabledBuiltinToolSet } from "@rakazo/contracts";
+import {
+  COLLEGE_COUNSELOR_SPAWN_KEY,
+  disabledBuiltinToolSet,
+  FLEET_TOOL_NAMES,
+} from "@rakazo/contracts";
 import {
   BACKGROUND_HELPER_TRIGGER,
   chatAppConnectNote,
@@ -12,7 +16,7 @@ import {
   messagingDmSurfaceNote,
   nonOwnerChatPrivacyBlock,
 } from "@rakazo/core";
-import { mayBeChannelMessage, parseComputerMode } from "@rakazo/db";
+import { hasReadyBotSource, mayBeChannelMessage, parseComputerMode } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
 import { createApprovedEffectReplayQueue } from "../../approvals/approval-effect.js";
 import { appendOutsideText, taskPromptIsOutside } from "../../approvals/review-target-sources.js";
@@ -560,6 +564,10 @@ export async function resolveRunCapabilities(
     run.trigger !== "bot_message" &&
     !conversationThread.groupId &&
     !nonOwnerChatRun;
+  // Course documents are the bot's own; a stranger messaging it through a channel does not read them.
+  const sources =
+    !nonOwnerChatRun &&
+    (await hasReadyBotSource(deps.prisma, { spaceId: bot.spaceId, botId: bot.id }));
   const userComputerOwnerId = userComputerOwner({
     trigger: conversationRun.trigger,
     sourceRole: (origin?.sourceMessage ?? sourceMessage)?.role,
@@ -626,6 +634,7 @@ export async function resolveRunCapabilities(
     emailName,
     botEmail,
     emailInbox,
+    sources,
     userComputerOwnerId,
     userComputer,
     userComputerShell,
@@ -673,6 +682,7 @@ export async function selectRunTools(
     disabledBuiltinTools,
     emailInbox,
     emailName,
+    sources,
     graphicalToolsAllowed,
     hasMessagingIdentity,
     ownerStartedRun,
@@ -721,6 +731,11 @@ export async function selectRunTools(
     select: { id: true },
     take: 1,
   });
+  const disabledForRun = [
+    ...(bot.disabledBuiltinTools ?? []),
+    ...(groupReplyOptional ? ["handoff_to_bot"] : []),
+    ...(bot.spawnKey === COLLEGE_COUNSELOR_SPAWN_KEY ? ["update_bot", ...FLEET_TOOL_NAMES] : []),
+  ];
   const builtins = [
     ...selectBuiltinToolsForRun({
       ticketBoardEnabled,
@@ -756,9 +771,7 @@ export async function selectRunTools(
       messagingChannelRun: nonOwnerChatRun,
       voiceCall,
       // Every member already got a message that names nobody, so a handoff only repeats it.
-      disabledBuiltinTools: groupReplyOptional
-        ? [...(bot.disabledBuiltinTools ?? []), "handoff_to_bot"]
-        : bot.disabledBuiltinTools,
+      disabledBuiltinTools: disabledForRun,
       fleetManagement: bot.fleetManagement,
       hasTeammates: teammates.length > 0,
       hasGroups: otherGroups.length > 0,
@@ -766,6 +779,7 @@ export async function selectRunTools(
       userComputer: userComputerShell,
       userComputerScreen,
       emailInbox,
+      sources,
       emailClaimable: Boolean(deps.inboundEmailDomain) && !emailName && run.userId === bot.userId,
       emailSend: Boolean(deps.email),
     }).filter(

@@ -130,10 +130,10 @@ export function AgentImportPlanReview({
   };
   const skipReason = (reason: AgentImportSkipReason) =>
     ({
-      runtime: t`Not used by Learn-Bot`,
+      runtime: t`Not used by TutorBot`,
       invalid_skill: t`Not a valid skill`,
       builtin: t`Built-in`,
-      unsupported: t`Not supported in Learn-Bot`,
+      unsupported: t`Not supported in TutorBot`,
       connected: t`Already connected`,
       invalid_file: t`Could not read these files`,
       default: defaultNote,

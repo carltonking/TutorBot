@@ -43,6 +43,9 @@ import {
 } from "./bot-settings-sections";
 import { InstructionSettings } from "./instruction-settings";
 
+const SourcesSection = lazyComponent(() =>
+  import("./sources-section").then((module) => module.SourcesSection),
+);
 const ScratchpadSection = lazyComponent(() =>
   import("../../space/ScratchpadSection").then((module) => module.ScratchpadSection),
 );
@@ -632,6 +635,13 @@ export function BotSettings({
             </PanelSection>
           ) : null}
           <PagesList botId={bot.id} preview={{ onOpenAll: () => onViewChange?.("pages") }} />
+        </div>
+        <div className="mt-6" data-testid="bot-sources-section">
+          <ErrorBoundary fallback={<SectionLoadFailed />}>
+            <Suspense fallback={null}>
+              <SourcesSection botId={bot.id} />
+            </Suspense>
+          </ErrorBoundary>
         </div>
         <ErrorBoundary fallback={<SectionLoadFailed />}>
           <Suspense fallback={null}>

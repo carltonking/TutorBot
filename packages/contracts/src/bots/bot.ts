@@ -9,6 +9,8 @@ import { MemoryScopeSchema } from "./bot-memory.js";
 import { DisabledBuiltinToolsSchema } from "./builtin-tools.js";
 
 /** The spawn key of the bot a new account starts with. */
+export const COLLEGE_COUNSELOR_SPAWN_KEY = "tutorbot:college-counselor";
+
 export const FIRST_BOT_SPAWN_KEY = "onboarding:first";
 
 export const AgentSecretSchema = z.object({

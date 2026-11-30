@@ -61,6 +61,8 @@ import { pollPurchase } from "../../payments/purchase-poll.js";
 import { compactHistory } from "../../runtime/context/history-compaction.js";
 import { expireRunSecrets } from "../../secrets/run-secrets-expiry.js";
 import { retrySecretCleanup } from "../../secrets/secret-cleanup.js";
+import { parseStoredSource } from "../../sources/source-ingest.js";
+import { reviewBotSources } from "../../sources/source-review.js";
 import { deliverTaskCallback } from "../../tasks/task-callbacks.js";
 import type { createRunExecutor } from "../executor/executor.js";
 
@@ -171,6 +173,19 @@ export function createBackgroundJobHandlers(deps: {
     "page.app-unused": async ({ appId }) => {
       await runAsSystem("remove an unused page app", () =>
         deps.prisma.pageApp.deleteMany({ where: { id: appId, lastUsedAt: null } }),
+      );
+    },
+    "source.parse": async ({ sourceId }, _execution, attempt) => {
+      await parseStoredSource(
+        { prisma: deps.prisma, artifacts: deps.artifacts, jobs: deps.jobs, events: deps.events },
+        sourceId,
+        { lastAttempt: attempt !== undefined && attempt.number >= attempt.max },
+      );
+    },
+    "sources.review": async ({ botId }) => {
+      await reviewBotSources(
+        { prisma: deps.prisma, artifacts: deps.artifacts, jobs: deps.jobs, events: deps.events },
+        botId,
       );
     },
     "run.continue": asOwner(run, async (payload, execution, { spaceId }) => {

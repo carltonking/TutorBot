@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import type { Bot, Group, ThreadSnapshot } from "@rakazo/contracts";
 import { MEETING_CALENDAR_RETURN_PARAM } from "@rakazo/contracts";
-import { BotAvatar, Button, GroupAvatar } from "@rakazo/ui-web";
+import { BotAvatar, Button, cn, GroupAvatar } from "@rakazo/ui-web";
 import { Gift, Menu, Phone, Video } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
@@ -15,6 +15,8 @@ const MeetingsDialog = lazy(() => import("../meetings/meetings-dialog"));
 
 /** The floating header over the transcript: navigation, the chat's name, call and invite. */
 export function ChatHeader({
+  counselor,
+  onOpenCounselor,
   inGroup,
   active,
   activeGroup,
@@ -28,6 +30,8 @@ export function ChatHeader({
   onTogglePanel,
   onCall,
 }: {
+  counselor?: Bot;
+  onOpenCounselor?: (id: string) => void;
   inGroup: boolean;
   active: Bot | undefined;
   activeGroup: Group | undefined;
@@ -46,12 +50,53 @@ export function ChatHeader({
   const referral = useBilling().status?.referral;
   const [inviteOpen, setInviteOpen] = useState(false);
   const macChrome = windowChromeKind(desktopBridge()) === "darwin";
+  const counselorActive = counselor !== undefined && !inGroup && active?.id === counselor.id;
+  const chatName = inGroup
+    ? (activeGroup?.name ?? activeSnapshot?.groupName ?? t`Group`)
+    : active?.name;
+  const settingsButton =
+    inGroup || active ? (
+      <Button
+        variant="floating"
+        data-testid="bot-settings-trigger"
+        aria-label={chatName}
+        aria-expanded={panelOpen}
+        onClick={onTogglePanel}
+        className={cn(
+          "app-no-drag min-w-0 max-w-full gap-2 ps-1",
+          counselor ? "pe-1 sm:pe-3.5" : "pe-3.5",
+        )}
+      >
+        {inGroup ? (
+          <GroupAvatar members={activeSnapshot?.members ?? activeGroup?.members ?? []} size={26} />
+        ) : active ? (
+          <BotAvatar
+            avatarSet={active.avatarSet}
+            color={active.color}
+            identity={active.id}
+            size={26}
+            status={active.status}
+          />
+        ) : null}
+        <span
+          className={cn(
+            "min-w-0 truncate text-body-lg font-medium text-foreground",
+            counselor ? "hidden sm:block" : "block",
+          )}
+          dir="auto"
+        >
+          {chatName}
+        </span>
+      </Button>
+    ) : (
+      <div />
+    );
   return (
     <div
       data-testid="chat-header"
-      className="pointer-events-none absolute inset-x-0 top-0 z-10 grid grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-2 px-3 pt-2 pb-3 md:px-[22px] [&_button]:pointer-events-auto"
+      className="pointer-events-none absolute inset-x-0 top-0 z-10 grid grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)] items-center gap-2 px-3 pt-2 pb-3 md:px-[22px] [&_button]:pointer-events-auto"
     >
-      <div className="flex items-center">
+      <div className="flex min-w-0 items-center gap-1">
         {macChrome ? <WindowChrome className="md:hidden" /> : null}
         <Button
           variant="floating"
@@ -63,40 +108,34 @@ export function ChatHeader({
         >
           <Menu strokeWidth={1.75} className="size-4.5" />
         </Button>
+        {counselor && !counselorActive && (active || inGroup) ? settingsButton : null}
       </div>
-      {/* With no bot or group the chip has nothing to open, so it is left out. */}
-      {inGroup || active ? (
+      {counselor ? (
         <Button
           variant="floating"
-          data-testid="bot-settings-trigger"
-          aria-expanded={panelOpen}
-          onClick={onTogglePanel}
-          className="app-no-drag h-auto min-w-0 gap-2 py-1 ps-1 pe-3.5"
+          data-testid={counselorActive ? "bot-settings-trigger" : undefined}
+          data-college-counselor=""
+          aria-label={counselor.name}
+          aria-expanded={counselorActive ? panelOpen : undefined}
+          onClick={() => {
+            if (counselorActive) onTogglePanel();
+            else onOpenCounselor?.(counselor.id);
+          }}
+          className="app-no-drag min-w-0 gap-2"
         >
-          {inGroup ? (
-            <GroupAvatar
-              members={activeSnapshot?.members ?? activeGroup?.members ?? []}
-              size={26}
-            />
-          ) : active ? (
-            <BotAvatar
-              avatarSet={active.avatarSet}
-              color={active.color}
-              identity={active.id}
-              size={26}
-              status={active.status}
-            />
-          ) : null}
-          <span className="min-w-0">
-            <span className="block truncate text-body-lg font-medium text-foreground" dir="auto">
-              {inGroup
-                ? (activeGroup?.name ?? activeSnapshot?.groupName ?? t`Group`)
-                : active?.name}
-            </span>
+          <BotAvatar
+            avatarSet={counselor.avatarSet}
+            color={counselor.color}
+            identity={counselor.id}
+            size={26}
+            status={counselor.status}
+          />
+          <span className="max-w-28 truncate sm:max-w-48" dir="auto">
+            {counselor.name}
           </span>
         </Button>
       ) : (
-        <div />
+        settingsButton
       )}
       <div className="flex items-center justify-self-end gap-2">
         {phoneCallsEnabled && !inGroup && active ? (

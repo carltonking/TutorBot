@@ -1072,6 +1072,10 @@ export interface BackgroundJobPayloads {
   "page.revise": { requestId: string };
   /** Removes an installed page app whose token was never used: its install never finished. */
   "page.app-unused": { appId: string };
+  /** Reads an uploaded course document into searchable text if no process finished it. */
+  "source.parse": { sourceId: string };
+  /** Has a bot read the course files it has not reviewed and drop the notes of removed ones. */
+  "sources.review": { botId: string };
   "routine.wakeup": { routineId: string; scheduledFor: string };
   /** Run a failed routine run once more; the payload names the failed run. */
   "routine.retry": { runId: string };

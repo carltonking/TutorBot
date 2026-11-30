@@ -28,6 +28,8 @@ import {
   setSpaceSettingOverride,
   spaceSettingOverrides,
 } from "@rakazo/db";
+import { bestEffort } from "@rakazo/logging";
+import { ensureCollegeCounselor } from "../account/college-counselor.js";
 import { hasChatHistory } from "../account/first-bot.js";
 import { otherSpaceOfBot, otherSpaceOfGroup } from "../bots/bot-space.js";
 import { invitationRecipientKey, sendInvitationEmail } from "../email/invitation-email.js";
@@ -355,12 +357,16 @@ export function spacesRoutes(ctx: RouterContext) {
 
 // Lists every Space the member belongs to, with each one's bots and threads, so it
 // reads across Spaces. Every query below is limited to the member's Spaces.
-function spaceNavigationDto(
+async function spaceNavigationDto(
   deps: RouterDeps,
   actor: Actor,
   repos: ReturnType<typeof createRepos>,
   groupRepos: ReturnType<typeof createGroupRepos>,
 ): Promise<SpaceNavigation> {
+  await bestEffort(
+    "ensure college counselor",
+    ensureCollegeCounselor(deps.prisma, actor, repos.createBot),
+  );
   return runAsSystem("space navigation across the member's Spaces", () =>
     memberSpaceNavigation(deps, actor, repos, groupRepos),
   );

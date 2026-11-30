@@ -85,7 +85,7 @@ export async function openBrowserAuth(
           // The user declined at the provider: nothing will ever arrive, so stop listening.
           if (ours && mcpLoopbackRefusalFrom(target.href)) {
             consumed = true;
-            response.end(t("You can close this tab and return to Rakazo."), close);
+            response.end(t("You can close this tab and return to TutorBot."), close);
             return;
           }
           if (
@@ -94,11 +94,11 @@ export async function openBrowserAuth(
             !code ||
             target.searchParams.has("error")
           ) {
-            response.writeHead(400).end(t("Sign-in callback rejected. Return to Learn-Bot to retry."));
+            response.writeHead(400).end(t("Sign-in callback rejected. Return to TutorBot to retry."));
             return;
           }
           consumed = true;
-          response.end(t("You can close this tab and return to Rakazo."), close);
+          response.end(t("You can close this tab and return to TutorBot."), close);
           options.onCallback({ code, state });
         });
         server.requestTimeout = 10_000;

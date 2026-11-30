@@ -17,7 +17,7 @@ const LSREGISTER =
 /** Electron finds each helper as `<app name> Helper<suffix>.app`. */
 const HELPER_SUFFIXES = ["", " (GPU)", " (Plugin)", " (Renderer)"];
 
-/** What only Learn-Bot itself runs: its web app, local stack, speech helper, updater and icon. */
+/** What only TutorBot itself runs: its web app, local stack, speech helper, updater and icon. */
 const UNUSED = [
   "Resources/web",
   "Resources/stack",
@@ -32,12 +32,12 @@ export const ICON_FILE = "icon.icns";
 
 type Plist = Record<string, unknown>;
 
-/** The running Learn-Bot's own bundle, the one every page app is cloned from. */
+/** The running TutorBot's own bundle, the one every page app is cloned from. */
 export function runningBundle(execPath = process.execPath): string {
   return path.resolve(execPath, "../../..");
 }
 
-/** The app's Info.plist: its own name, identity and icon, and none of Learn-Bot's link handling. */
+/** The app's Info.plist: its own name, identity and icon, and none of TutorBot's link handling. */
 export function pageAppInfo(info: Plist, name: string, bundleId: string): Plist {
   const {
     CFBundleIconName: _icon,
@@ -119,9 +119,9 @@ async function sign(bundle: string) {
 }
 
 /**
- * A page app made from the running Learn-Bot at `target`: its own name, identity and icon, its
- * config beside Learn-Bot's code, and an ad-hoc signature, since the copy no longer matches
- * Learn-Bot's. Frameworks keep their signatures.
+ * A page app made from the running TutorBot at `target`: its own name, identity and icon, its
+ * config beside TutorBot's code, and an ad-hoc signature, since the copy no longer matches
+ * TutorBot's. Frameworks keep their signatures.
  */
 export async function buildPageAppBundle(input: {
   source: string;

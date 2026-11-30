@@ -1,11 +1,11 @@
 {
   "ios": {
-    "NSCameraUsageDescription": "Learn-Bot использует камеру, чтобы вы могли прикреплять фото к сообщению для бота.",
-    "NSPhotoLibraryUsageDescription": "Learn-Bot использует медиатеку, чтобы вы могли прикреплять изображения к сообщению для бота.",
-    "NSPhotoLibraryAddUsageDescription": "Learn-Bot сохраняет в медиатеку фото и видео, которые вы скачиваете из артефактов.",
-    "NSLocalNetworkUsageDescription": "Learn-Bot подключается к собственному серверу Learn-Bot в вашей локальной сети.",
-    "NSMicrophoneUsageDescription": "Learn-Bot использует микрофон для голосовых звонков с вашими ботами.",
-    "NSSpeechRecognitionUsageDescription": "Learn-Bot превращает вашу речь в сообщения во время голосовых звонков.",
-    "NSFaceIDUsageDescription": "Разрешите Learn-Bot использовать Face ID."
+    "NSCameraUsageDescription": "TutorBot использует камеру, чтобы вы могли прикреплять фото к сообщению для бота.",
+    "NSPhotoLibraryUsageDescription": "TutorBot использует медиатеку, чтобы вы могли прикреплять изображения к сообщению для бота.",
+    "NSPhotoLibraryAddUsageDescription": "TutorBot сохраняет в медиатеку фото и видео, которые вы скачиваете из артефактов.",
+    "NSLocalNetworkUsageDescription": "TutorBot подключается к собственному серверу TutorBot в вашей локальной сети.",
+    "NSMicrophoneUsageDescription": "TutorBot использует микрофон для голосовых звонков с вашими ботами.",
+    "NSSpeechRecognitionUsageDescription": "TutorBot превращает вашу речь в сообщения во время голосовых звонков.",
+    "NSFaceIDUsageDescription": "Разрешите TutorBot использовать Face ID."
   }
 }

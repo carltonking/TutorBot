@@ -242,6 +242,7 @@ describe("tool step outcomes", () => {
       media: false,
       created: false,
       tickets: false,
+      sources: false,
       helper: false,
       helper_result: false,
     };

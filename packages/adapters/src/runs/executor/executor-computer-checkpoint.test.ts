@@ -272,6 +272,7 @@ function fixture(runId = "run-1") {
       })),
       findMany: vi.fn(async () => []),
     },
+    botSource: { count: vi.fn(async () => 0) },
     attempt: {
       findMany: vi.fn(async () => []),
       create: vi.fn(async () => ({ id: "attempt-1" })),

@@ -3,7 +3,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "Check for Updates…": "Проверить обновления…",
   "Computer Access…": "Доступ к компьютеру…",
   "Revoke Local Computer Access": "Отозвать доступ к локальному компьютеру",
-  "Change Learn-Bot Server…": "Сменить сервер Learn-Bot…",
+  "Change TutorBot Server…": "Сменить сервер TutorBot…",
   "Hide {name}": "Скрыть {name}",
   "Hide Others": "Скрыть остальные",
   "Show All": "Показать все",
@@ -39,13 +39,13 @@ export const RU_MESSAGES: Record<string, string> = {
   "Checking for Updates…": "Проверка обновлений…",
   "Downloading Update…": "Загрузка обновления…",
   "Restart to Update…": "Перезапустить для обновления…",
-  "Downloading Learn-Bot {version}…": "Загрузка Learn-Bot {version}…",
-  "Learn-Bot {version} is ready to install.": "Learn-Bot {version} готов к установке.",
+  "Downloading TutorBot {version}…": "Загрузка TutorBot {version}…",
+  "TutorBot {version} is ready to install.": "TutorBot {version} готов к установке.",
   Restart: "Перезапустить",
   Later: "Позже",
   "Could not install the update.": "Не удалось установить обновление.",
   "Could not check for updates.": "Не удалось проверить обновления.",
-  "Learn-Bot is up to date.": "У вас последняя версия Rakazo.",
+  "TutorBot is up to date.": "У вас последняя версия TutorBot.",
   "Version {version}": "Версия {version}",
   "Automatic updates are turned off for this install.":
     "Автоматические обновления отключены для этой установки.",
@@ -53,12 +53,12 @@ export const RU_MESSAGES: Record<string, string> = {
     "Автоматические обновления работают только в установленной версии.",
   "No desktop releases are published for this build yet.":
     "Для этой сборки пока не опубликовано ни одной версии для компьютера.",
-  "Move Learn-Bot to Applications to install updates.":
-    "Переместите Learn-Bot в папку «Программы», чтобы устанавливать обновления.",
+  "Move TutorBot to Applications to install updates.":
+    "Переместите TutorBot в папку «Программы», чтобы устанавливать обновления.",
   "Free up disk space to install updates.":
     "Освободите место на диске, чтобы установить обновления.",
-  "This update could not be verified. Reinstall Learn-Bot from a trusted download.":
-    "Не удалось проверить это обновление. Переустановите Learn-Bot из надёжного источника.",
+  "This update could not be verified. Reinstall TutorBot from a trusted download.":
+    "Не удалось проверить это обновление. Переустановите TutorBot из надёжного источника.",
   "The update could not be completed. Try again later.":
     "Не удалось завершить обновление. Повторите попытку позже.",
   "Could not reach the update server.": "Не удалось связаться с сервером обновлений.",
@@ -77,13 +77,13 @@ export const RU_MESSAGES: Record<string, string> = {
     "Вход уже выполняется. Отмените его и повторите попытку.",
   "Could not open browser sign-in. Close other sign-in attempts and retry.":
     "Не удалось открыть вход в браузере. Закройте другие попытки входа и повторите.",
-  "Sign-in callback rejected. Return to Learn-Bot to retry.":
-    "Ответ на вход отклонён. Вернитесь в Learn-Bot, чтобы повторить попытку.",
-  "You can close this tab and return to Rakazo.": "Можно закрыть эту вкладку и вернуться в Rakazo.",
-  "Set up Learn-Bot": "Настройка Learn-Bot",
-  "Quit Learn-Bot": "Завершить Learn-Bot",
-  "Welcome to Learn-Bot": "Добро пожаловать в Learn-Bot",
-  "Choose where Learn-Bot runs.": "Выберите, где будет работать Rakazo.",
+  "Sign-in callback rejected. Return to TutorBot to retry.":
+    "Ответ на вход отклонён. Вернитесь в TutorBot, чтобы повторить попытку.",
+  "You can close this tab and return to TutorBot.": "Можно закрыть эту вкладку и вернуться в TutorBot.",
+  "Set up TutorBot": "Настройка TutorBot",
+  "Quit TutorBot": "Завершить TutorBot",
+  "Welcome to TutorBot": "Добро пожаловать в TutorBot",
+  "Choose where TutorBot runs.": "Выберите, где будет работать TutorBot.",
   Instance: "Экземпляр",
   "This computer": "Этот компьютер",
   "Existing instance": "Существующий экземпляр",
@@ -96,15 +96,15 @@ export const RU_MESSAGES: Record<string, string> = {
   Continue: "Продолжить",
   Retry: "Повторить",
   "Getting ready…": "Подготовка…",
-  "Downloading Learn-Bot…": "Загрузка Learn-Bot…",
-  "Starting Learn-Bot…": "Запуск Learn-Bot…",
+  "Downloading TutorBot…": "Загрузка TutorBot…",
+  "Starting TutorBot…": "Запуск TutorBot…",
   "Almost ready…": "Почти готово…",
-  "Learn-Bot is ready.": "Learn-Bot готов.",
+  "TutorBot is ready.": "TutorBot готов.",
   "{size} downloaded": "Загружено {size}",
   "{done} of {total}": "{done} из {total}",
   "Connecting…": "Подключение…",
   "Checking…": "Проверка…",
-  "Learn-Bot answered at {url}.": "Learn-Bot ответил по адресу {url}.",
+  "TutorBot answered at {url}.": "TutorBot ответил по адресу {url}.",
   "Enter a server address first.": "Сначала введите адрес сервера.",
   "Could not save that address.": "Не удалось сохранить этот адрес.",
   "Could not save that address. Try again.": "Не удалось сохранить этот адрес. Повторите попытку.",
@@ -115,18 +115,18 @@ export const RU_MESSAGES: Record<string, string> = {
   "Could not run the connection check. Try again.":
     "Не удалось проверить подключение. Повторите попытку.",
   "Setup bridge unavailable.": "Мост настройки недоступен.",
-  "Setup could not start. Quit Learn-Bot and try again.":
-    "Не удалось начать настройку. Завершите Learn-Bot и повторите попытку.",
+  "Setup could not start. Quit TutorBot and try again.":
+    "Не удалось начать настройку. Завершите TutorBot и повторите попытку.",
   "Enter a server address.": "Введите адрес сервера.",
   "Enter a valid http:// or https:// address.":
     "Введите действительный адрес http:// или https://.",
   "Enter a valid server address. Public servers require HTTPS; a new local instance must use localhost.":
     "Введите действительный адрес сервера. Публичным серверам нужен HTTPS; новый локальный экземпляр должен использовать localhost.",
   "Invalid custom headers": "Недопустимые пользовательские заголовки",
-  "That address redirects elsewhere. Enter the final Learn-Bot server address.":
-    "Этот адрес перенаправляет в другое место. Введите конечный адрес сервера Rakazo.",
-  "That address did not respond like a Learn-Bot server.":
-    "Этот адрес ответил не так, как сервер Rakazo.",
+  "That address redirects elsewhere. Enter the final TutorBot server address.":
+    "Этот адрес перенаправляет в другое место. Введите конечный адрес сервера TutorBot.",
+  "That address did not respond like a TutorBot server.":
+    "Этот адрес ответил не так, как сервер TutorBot.",
   "The server answered with HTTP {status}.": "Сервер ответил с кодом HTTP {status}.",
   "Timed out reaching that address.": "Истекло время ожидания ответа по этому адресу.",
   "Nothing is listening at that address yet.": "По этому адресу пока ничего не отвечает.",
@@ -151,8 +151,8 @@ export const RU_MESSAGES: Record<string, string> = {
     "Не удалось сохранить настройку. Предыдущий экземпляр восстановлен.",
   "Connected, but could not save setup for the next launch. Try Continue again.":
     "Подключение установлено, но настройку не удалось сохранить для следующего запуска. Нажмите «Продолжить» ещё раз.",
-  "The app-managed Learn-Bot services are not ready. Retry setup.":
-    "Службы Learn-Bot, которыми управляет приложение, не готовы. Повторите настройку.",
+  "The app-managed TutorBot services are not ready. Retry setup.":
+    "Службы TutorBot, которыми управляет приложение, не готовы. Повторите настройку.",
   "Docker is installed, but Docker Compose is missing. Install Docker Desktop or the docker-compose-plugin.":
     "Docker установлен, но Docker Compose отсутствует. Установите Docker Desktop или docker-compose-plugin.",
   "Could not check Docker Compose. Check the output below, then retry.":
@@ -173,10 +173,10 @@ export const RU_MESSAGES: Record<string, string> = {
     "Docker перестал отвечать. Запустите Docker и повторите попытку.",
   "Docker Compose is missing. Install Docker Desktop or the docker-compose-plugin, then retry.":
     "Docker Compose отсутствует. Установите Docker Desktop или docker-compose-plugin и повторите попытку.",
-  "Downloading Learn-Bot images failed. Check the output below, then retry.":
-    "Не удалось загрузить образы Rakazo. Посмотрите вывод ниже и повторите попытку.",
-  "Learn-Bot services did not start. Check the output below, then retry.":
-    "Службы Learn-Bot не запустились. Посмотрите вывод ниже и повторите попытку.",
+  "Downloading TutorBot images failed. Check the output below, then retry.":
+    "Не удалось загрузить образы TutorBot. Посмотрите вывод ниже и повторите попытку.",
+  "TutorBot services did not start. Check the output below, then retry.":
+    "Службы TutorBot не запустились. Посмотрите вывод ниже и повторите попытку.",
   "The stack started but the web app did not answer. Retry, and check the output below.":
     "Стек запущен, но веб-приложение не ответило. Повторите попытку и посмотрите вывод ниже.",
   "Could not prepare the local stack. Retry.":
@@ -200,15 +200,15 @@ export const RU_MESSAGES: Record<string, string> = {
   "Chat Details": "Сведения о чате",
   Help: "Справка",
   "Keyboard Shortcuts": "Сочетания клавиш",
-  "Downloading Learn-Bot failed. Check the internet connection, then retry.":
-    "Не удалось загрузить Rakazo. Проверьте подключение к интернету и повторите попытку.",
+  "Downloading TutorBot failed. Check the internet connection, then retry.":
+    "Не удалось загрузить TutorBot. Проверьте подключение к интернету и повторите попытку.",
   "Could not move your data from Docker. Check the output below, then retry.":
     "Не удалось перенести данные из Docker. Посмотрите вывод ниже и повторите попытку.",
   "The computer runtime already running is too old. Update or quit it, then retry.":
     "Уже запущенная среда выполнения компьютеров слишком старая. Обновите или закройте её, затем повторите попытку.",
-  "Your Learn-Bot data is in a different computer runtime. Quit the one running, then retry.":
-    "Ваши данные Learn-Bot находятся в другой среде выполнения компьютеров. Закройте запущенную среду, затем повторите попытку.",
-  "Run Learn-Bot without Docker?": "Запускать Learn-Bot без Docker?",
+  "Your TutorBot data is in a different computer runtime. Quit the one running, then retry.":
+    "Ваши данные TutorBot находятся в другой среде выполнения компьютеров. Закройте запущенную среду, затем повторите попытку.",
+  "Run TutorBot without Docker?": "Запускать TutorBot без Docker?",
   "Your bots and data move over. Docker is stopped, not removed.":
     "Ваши боты и данные будут перенесены. Docker будет остановлен, но не удалён.",
   Move: "Перенести",
@@ -217,12 +217,12 @@ export const RU_MESSAGES: Record<string, string> = {
   "Your data stays on this computer.": "Ваши данные остаются на этом компьютере.",
   "Connect to a server you or your team already run.":
     "Подключитесь к серверу, который уже работает у вас или вашей команды.",
-  "Learn-Bot needs Docker Desktop to run on this computer.":
-    "Чтобы Learn-Bot работал на этом компьютере, нужен Docker Desktop.",
-  "Learn-Bot needs Docker to run on this computer.":
-    "Чтобы Learn-Bot работал на этом компьютере, нужен Docker.",
-  "Docker Desktop is a free app that runs Learn-Bot in the background. Install it and open it once.":
-    "Docker Desktop — бесплатное приложение, которое запускает Learn-Bot в фоне. Установите и один раз откройте его.",
+  "TutorBot needs Docker Desktop to run on this computer.":
+    "Чтобы TutorBot работал на этом компьютере, нужен Docker Desktop.",
+  "TutorBot needs Docker to run on this computer.":
+    "Чтобы TutorBot работал на этом компьютере, нужен Docker.",
+  "Docker Desktop is a free app that runs TutorBot in the background. Install it and open it once.":
+    "Docker Desktop — бесплатное приложение, которое запускает TutorBot в фоне. Установите и один раз откройте его.",
   "Install Docker Engine and start it.": "Установите Docker Engine и запустите его.",
   "Download Docker Desktop": "Скачать Docker Desktop",
   "Install Docker": "Установить Docker",
@@ -231,19 +231,19 @@ export const RU_MESSAGES: Record<string, string> = {
   "Starting {app}…": "Запуск {app}…",
   "Docker is installed but not running. Start the Docker service to continue.":
     "Docker установлен, но не запущен. Запустите службу Docker, чтобы продолжить.",
-  "Learn-Bot stopped unexpectedly.": "Learn-Bot неожиданно остановился.",
+  "TutorBot stopped unexpectedly.": "TutorBot неожиданно остановился.",
   Reload: "Перезагрузить",
   "Mac app control": "Управление приложениями Mac",
   "Set up Mac app control": "Настройка управления приложениями Mac",
-  "Commands already work. To use apps, allow Accessibility and Screen Recording for Learn-Bot in System Settings, then restart Rakazo.":
-    "Команды уже работают. Чтобы использовать приложения, разрешите Learn-Bot доступ к Универсальному доступу и Записи экрана в Системных настройках, затем перезапустите Rakazo.",
+  "Commands already work. To use apps, allow Accessibility and Screen Recording for TutorBot in System Settings, then restart TutorBot.":
+    "Команды уже работают. Чтобы использовать приложения, разрешите TutorBot доступ к Универсальному доступу и Записи экрана в Системных настройках, затем перезапустите TutorBot.",
   "Open System Settings": "Открыть Системные настройки",
-  "Restart Learn-Bot": "Перезапустить Learn-Bot",
+  "Restart TutorBot": "Перезапустить TutorBot",
   "Not Now": "Не сейчас",
-  "Restart Learn-Bot to finish setup": "Перезапустите Learn-Bot, чтобы завершить настройку",
+  "Restart TutorBot to finish setup": "Перезапустите TutorBot, чтобы завершить настройку",
   // Page apps
   "Keep on Top": "Поверх всех окон",
-  "Open in Learn-Bot": "Открыть в Learn-Bot",
+  "Open in TutorBot": "Открыть в TutorBot",
   "Uninstall…": "Удалить…",
   "Uninstall {name}?": "Удалить {name}?",
   Uninstall: "Удалить",

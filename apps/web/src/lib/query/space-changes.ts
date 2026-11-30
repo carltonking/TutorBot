@@ -39,6 +39,7 @@ const READS: Record<ReadChangeKind, readonly Procedure[]> = {
     ["meetings", "transcript"],
   ],
   artifacts: [["artifacts", "listSpace"]],
+  sources: [["sources", "list"]],
   pages: [
     ["pages", "get"],
     ["pages", "list"],

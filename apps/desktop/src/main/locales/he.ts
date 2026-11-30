@@ -3,7 +3,7 @@ export const HE_MESSAGES: Record<string, string> = {
   "Check for Updates…": "בדיקת עדכונים…",
   "Computer Access…": "גישה למחשב…",
   "Revoke Local Computer Access": "ביטול הגישה למחשב המקומי",
-  "Change Learn-Bot Server…": "החלפת שרת Learn-Bot…",
+  "Change TutorBot Server…": "החלפת שרת TutorBot…",
   "Hide {name}": "הסתרת {name}",
   "Hide Others": "הסתרת אחרים",
   "Show All": "הצגת הכל",
@@ -39,23 +39,23 @@ export const HE_MESSAGES: Record<string, string> = {
   "Checking for Updates…": "בודק עדכונים…",
   "Downloading Update…": "מוריד עדכון…",
   "Restart to Update…": "הפעלה מחדש לעדכון…",
-  "Downloading Learn-Bot {version}…": "מוריד את Learn-Bot {version}…",
-  "Learn-Bot {version} is ready to install.": "Learn-Bot {version} מוכן להתקנה.",
+  "Downloading TutorBot {version}…": "מוריד את TutorBot {version}…",
+  "TutorBot {version} is ready to install.": "TutorBot {version} מוכן להתקנה.",
   Restart: "הפעלה מחדש",
   Later: "אחר כך",
   "Could not install the update.": "לא ניתן היה להתקין את העדכון.",
   "Could not check for updates.": "לא ניתן היה לבדוק אם יש עדכונים.",
-  "Learn-Bot is up to date.": "Learn-Bot מעודכן.",
+  "TutorBot is up to date.": "TutorBot מעודכן.",
   "Version {version}": "גרסה {version}",
   "Automatic updates are turned off for this install.": "העדכונים האוטומטיים כבויים בהתקנה הזו.",
   "Automatic updates only run in an installed build.": "עדכונים אוטומטיים פועלים רק בגרסה מותקנת.",
   "No desktop releases are published for this build yet.":
     "עדיין לא פורסמו גרסאות שולחן עבודה עבור ה-build הזה.",
-  "Move Learn-Bot to Applications to install updates.":
-    "יש להעביר את Learn-Bot לתיקיית ״יישומים״ כדי להתקין עדכונים.",
+  "Move TutorBot to Applications to install updates.":
+    "יש להעביר את TutorBot לתיקיית ״יישומים״ כדי להתקין עדכונים.",
   "Free up disk space to install updates.": "יש לפנות מקום בדיסק כדי להתקין עדכונים.",
-  "This update could not be verified. Reinstall Learn-Bot from a trusted download.":
-    "לא ניתן היה לאמת את העדכון הזה. יש להתקין מחדש את Learn-Bot מהורדה מהימנה.",
+  "This update could not be verified. Reinstall TutorBot from a trusted download.":
+    "לא ניתן היה לאמת את העדכון הזה. יש להתקין מחדש את TutorBot מהורדה מהימנה.",
   "The update could not be completed. Try again later.":
     "לא ניתן היה להשלים את העדכון. כדאי לנסות שוב מאוחר יותר.",
   "Could not reach the update server.": "לא ניתן היה להתחבר לשרת העדכונים.",
@@ -74,13 +74,13 @@ export const HE_MESSAGES: Record<string, string> = {
     "כבר מתבצע ניסיון התחברות. יש לבטל אותו ולנסות שוב.",
   "Could not open browser sign-in. Close other sign-in attempts and retry.":
     "לא ניתן היה לפתוח התחברות בדפדפן. יש לסגור ניסיונות התחברות אחרים ולנסות שוב.",
-  "Sign-in callback rejected. Return to Learn-Bot to retry.":
-    "תגובת ההתחברות נדחתה. יש לחזור ל-Rakazo כדי לנסות שוב.",
-  "You can close this tab and return to Rakazo.": "אפשר לסגור את הכרטיסייה הזו ולחזור ל-Rakazo.",
-  "Set up Learn-Bot": "הגדרת Learn-Bot",
-  "Quit Learn-Bot": "יציאה מ-Rakazo",
-  "Welcome to Learn-Bot": "ברוכים הבאים ל-Rakazo",
-  "Choose where Learn-Bot runs.": "בחרו איפה Learn-Bot יפעל.",
+  "Sign-in callback rejected. Return to TutorBot to retry.":
+    "תגובת ההתחברות נדחתה. יש לחזור ל-TutorBot כדי לנסות שוב.",
+  "You can close this tab and return to TutorBot.": "אפשר לסגור את הכרטיסייה הזו ולחזור ל-TutorBot.",
+  "Set up TutorBot": "הגדרת TutorBot",
+  "Quit TutorBot": "יציאה מ-TutorBot",
+  "Welcome to TutorBot": "ברוכים הבאים ל-TutorBot",
+  "Choose where TutorBot runs.": "בחרו איפה TutorBot יפעל.",
   Instance: "מופע",
   "This computer": "המחשב הזה",
   "Existing instance": "מופע קיים",
@@ -93,15 +93,15 @@ export const HE_MESSAGES: Record<string, string> = {
   Continue: "המשך",
   Retry: "ניסיון חוזר",
   "Getting ready…": "מתכוננים…",
-  "Downloading Learn-Bot…": "מוריד את Learn-Bot…",
-  "Starting Learn-Bot…": "מפעיל את Learn-Bot…",
+  "Downloading TutorBot…": "מוריד את TutorBot…",
+  "Starting TutorBot…": "מפעיל את TutorBot…",
   "Almost ready…": "כמעט מוכן…",
-  "Learn-Bot is ready.": "Learn-Bot מוכן.",
+  "TutorBot is ready.": "TutorBot מוכן.",
   "{size} downloaded": "הורדו {size}",
   "{done} of {total}": "{done} מתוך {total}",
   "Connecting…": "מתחבר…",
   "Checking…": "בודק…",
-  "Learn-Bot answered at {url}.": "Learn-Bot הגיב בכתובת {url}.",
+  "TutorBot answered at {url}.": "TutorBot הגיב בכתובת {url}.",
   "Enter a server address first.": "יש להזין קודם כתובת שרת.",
   "Could not save that address.": "לא ניתן היה לשמור את הכתובת הזו.",
   "Could not save that address. Try again.": "לא ניתן היה לשמור את הכתובת הזו. כדאי לנסות שוב.",
@@ -111,16 +111,16 @@ export const HE_MESSAGES: Record<string, string> = {
     "לא ניתן היה להפעיל את ה-Stack המקומי. כדאי לנסות שוב.",
   "Could not run the connection check. Try again.": "לא ניתן היה לבדוק את החיבור. כדאי לנסות שוב.",
   "Setup bridge unavailable.": "גשר ההגדרה לא זמין.",
-  "Setup could not start. Quit Learn-Bot and try again.":
-    "לא ניתן היה להתחיל את ההגדרה. יש לצאת מ-Rakazo ולנסות שוב.",
+  "Setup could not start. Quit TutorBot and try again.":
+    "לא ניתן היה להתחיל את ההגדרה. יש לצאת מ-TutorBot ולנסות שוב.",
   "Enter a server address.": "יש להזין כתובת שרת.",
   "Enter a valid http:// or https:// address.": "יש להזין כתובת http:// או https:// תקינה.",
   "Enter a valid server address. Public servers require HTTPS; a new local instance must use localhost.":
     "יש להזין כתובת שרת תקינה. שרתים ציבוריים מחייבים HTTPS; מופע מקומי חדש חייב להשתמש ב-localhost.",
   "Invalid custom headers": "כותרות מותאמות אישית לא תקינות",
-  "That address redirects elsewhere. Enter the final Learn-Bot server address.":
-    "הכתובת הזו מפנה למקום אחר. יש להזין את הכתובת הסופית של שרת Rakazo.",
-  "That address did not respond like a Learn-Bot server.": "הכתובת הזו לא הגיבה כמו שרת Rakazo.",
+  "That address redirects elsewhere. Enter the final TutorBot server address.":
+    "הכתובת הזו מפנה למקום אחר. יש להזין את הכתובת הסופית של שרת TutorBot.",
+  "That address did not respond like a TutorBot server.": "הכתובת הזו לא הגיבה כמו שרת TutorBot.",
   "The server answered with HTTP {status}.": "השרת הגיב עם HTTP {status}.",
   "Timed out reaching that address.": "תם הזמן לחיבור לכתובת הזו.",
   "Nothing is listening at that address yet.": "עדיין אין שום דבר שמאזין בכתובת הזו.",
@@ -145,8 +145,8 @@ export const HE_MESSAGES: Record<string, string> = {
     "לא ניתן היה לשמור את ההגדרה. המופע הקודם שוחזר.",
   "Connected, but could not save setup for the next launch. Try Continue again.":
     "החיבור הצליח, אבל לא ניתן היה לשמור את ההגדרה להפעלה הבאה. יש ללחוץ שוב על ״המשך״.",
-  "The app-managed Learn-Bot services are not ready. Retry setup.":
-    "שירותי Learn-Bot שהאפליקציה מנהלת אינם מוכנים. יש לנסות את ההגדרה שוב.",
+  "The app-managed TutorBot services are not ready. Retry setup.":
+    "שירותי TutorBot שהאפליקציה מנהלת אינם מוכנים. יש לנסות את ההגדרה שוב.",
   "Docker is installed, but Docker Compose is missing. Install Docker Desktop or the docker-compose-plugin.":
     "Docker מותקן, אבל Docker Compose חסר. יש להתקין את Docker Desktop או את docker-compose-plugin.",
   "Could not check Docker Compose. Check the output below, then retry.":
@@ -166,10 +166,10 @@ export const HE_MESSAGES: Record<string, string> = {
     "Docker הפסיק להגיב. יש להפעיל את Docker ולנסות שוב.",
   "Docker Compose is missing. Install Docker Desktop or the docker-compose-plugin, then retry.":
     "Docker Compose חסר. יש להתקין את Docker Desktop או את docker-compose-plugin ולנסות שוב.",
-  "Downloading Learn-Bot images failed. Check the output below, then retry.":
-    "הורדת האימג׳ים של Learn-Bot נכשלה. יש לעיין בפלט שלמטה ולנסות שוב.",
-  "Learn-Bot services did not start. Check the output below, then retry.":
-    "שירותי Learn-Bot לא הופעלו. יש לעיין בפלט שלמטה ולנסות שוב.",
+  "Downloading TutorBot images failed. Check the output below, then retry.":
+    "הורדת האימג׳ים של TutorBot נכשלה. יש לעיין בפלט שלמטה ולנסות שוב.",
+  "TutorBot services did not start. Check the output below, then retry.":
+    "שירותי TutorBot לא הופעלו. יש לעיין בפלט שלמטה ולנסות שוב.",
   "The stack started but the web app did not answer. Retry, and check the output below.":
     "ה-Stack הופעל, אבל אפליקציית האינטרנט לא הגיבה. יש לנסות שוב ולעיין בפלט שלמטה.",
   "Could not prepare the local stack. Retry.":
@@ -193,15 +193,15 @@ export const HE_MESSAGES: Record<string, string> = {
   "Chat Details": "פרטי הצ׳אט",
   Help: "עזרה",
   "Keyboard Shortcuts": "קיצורי מקלדת",
-  "Downloading Learn-Bot failed. Check the internet connection, then retry.":
-    "ההורדה של Learn-Bot נכשלה. בדקו את החיבור לאינטרנט ונסו שוב.",
+  "Downloading TutorBot failed. Check the internet connection, then retry.":
+    "ההורדה של TutorBot נכשלה. בדקו את החיבור לאינטרנט ונסו שוב.",
   "Could not move your data from Docker. Check the output below, then retry.":
     "לא ניתן להעביר את הנתונים מ-Docker. בדקו את הפלט למטה ונסו שוב.",
   "The computer runtime already running is too old. Update or quit it, then retry.":
     "סביבת ההרצה של המחשבים שכבר פועלת ישנה מדי. עדכנו או סגרו אותה ונסו שוב.",
-  "Your Learn-Bot data is in a different computer runtime. Quit the one running, then retry.":
-    "הנתונים שלכם ב-Rakazo נמצאים בסביבת הרצה אחרת של המחשבים. סגרו את זו שפועלת ונסו שוב.",
-  "Run Learn-Bot without Docker?": "להפעיל את Learn-Bot בלי Docker?",
+  "Your TutorBot data is in a different computer runtime. Quit the one running, then retry.":
+    "הנתונים שלכם ב-TutorBot נמצאים בסביבת הרצה אחרת של המחשבים. סגרו את זו שפועלת ונסו שוב.",
+  "Run TutorBot without Docker?": "להפעיל את TutorBot בלי Docker?",
   "Your bots and data move over. Docker is stopped, not removed.":
     "הבוטים והנתונים שלכם יועברו. Docker ייעצר, לא יוסר.",
   Move: "העברה",
@@ -210,11 +210,11 @@ export const HE_MESSAGES: Record<string, string> = {
   "Your data stays on this computer.": "הנתונים שלכם נשארים במחשב הזה.",
   "Connect to a server you or your team already run.":
     "התחברות לשרת שאתם או הצוות שלכם כבר מפעילים.",
-  "Learn-Bot needs Docker Desktop to run on this computer.":
-    "Learn-Bot צריך את Docker Desktop כדי לפעול במחשב הזה.",
-  "Learn-Bot needs Docker to run on this computer.": "Learn-Bot צריך את Docker כדי לפעול במחשב הזה.",
-  "Docker Desktop is a free app that runs Learn-Bot in the background. Install it and open it once.":
-    "Docker Desktop היא אפליקציה חינמית שמפעילה את Learn-Bot ברקע. מתקינים ופותחים אותה פעם אחת.",
+  "TutorBot needs Docker Desktop to run on this computer.":
+    "TutorBot צריך את Docker Desktop כדי לפעול במחשב הזה.",
+  "TutorBot needs Docker to run on this computer.": "TutorBot צריך את Docker כדי לפעול במחשב הזה.",
+  "Docker Desktop is a free app that runs TutorBot in the background. Install it and open it once.":
+    "Docker Desktop היא אפליקציה חינמית שמפעילה את TutorBot ברקע. מתקינים ופותחים אותה פעם אחת.",
   "Install Docker Engine and start it.": "מתקינים את Docker Engine ומפעילים אותו.",
   "Download Docker Desktop": "הורדת Docker Desktop",
   "Install Docker": "התקנת Docker",
@@ -223,19 +223,19 @@ export const HE_MESSAGES: Record<string, string> = {
   "Starting {app}…": "{app} מופעל…",
   "Docker is installed but not running. Start the Docker service to continue.":
     "Docker מותקן אבל לא פועל. יש להפעיל את שירות Docker כדי להמשיך.",
-  "Learn-Bot stopped unexpectedly.": "Learn-Bot נעצר באופן בלתי צפוי.",
+  "TutorBot stopped unexpectedly.": "TutorBot נעצר באופן בלתי צפוי.",
   Reload: "טען מחדש",
   "Mac app control": "שליטה ביישומי Mac",
   "Set up Mac app control": "הגדרת שליטה ביישומי Mac",
-  "Commands already work. To use apps, allow Accessibility and Screen Recording for Learn-Bot in System Settings, then restart Rakazo.":
-    "פקודות כבר פועלות. כדי להשתמש ביישומים, אפשרו ל-Rakazo גישה לנגישות ולהקלטת מסך בהגדרות המערכת, ואז הפעילו מחדש את Rakazo.",
+  "Commands already work. To use apps, allow Accessibility and Screen Recording for TutorBot in System Settings, then restart TutorBot.":
+    "פקודות כבר פועלות. כדי להשתמש ביישומים, אפשרו ל-TutorBot גישה לנגישות ולהקלטת מסך בהגדרות המערכת, ואז הפעילו מחדש את TutorBot.",
   "Open System Settings": "פתיחת הגדרות המערכת",
-  "Restart Learn-Bot": "הפעלה מחדש של Learn-Bot",
+  "Restart TutorBot": "הפעלה מחדש של TutorBot",
   "Not Now": "לא עכשיו",
-  "Restart Learn-Bot to finish setup": "הפעילו מחדש את Learn-Bot כדי להשלים את ההגדרה",
+  "Restart TutorBot to finish setup": "הפעילו מחדש את TutorBot כדי להשלים את ההגדרה",
   // Page apps
   "Keep on Top": "השאר למעלה",
-  "Open in Learn-Bot": "פתח ב-Rakazo",
+  "Open in TutorBot": "פתח ב-TutorBot",
   "Uninstall…": "הסר התקנה…",
   "Uninstall {name}?": "להסיר את {name}?",
   Uninstall: "הסר התקנה",

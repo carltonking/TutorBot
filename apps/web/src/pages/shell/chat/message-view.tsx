@@ -22,6 +22,7 @@ import { ArtifactFileCard } from "../../../components/messages/ArtifactFileCard"
 import { AskCard } from "../../../components/messages/AskCard";
 import { CloudAgentCard } from "../../../components/messages/CloudAgentCard";
 import { McpAppCard } from "../../../components/messages/McpAppCard";
+import { hasMath } from "../../../components/messages/math-answer";
 import { OutgoingDraftCard } from "../../../components/messages/OutgoingDraftCard";
 import { SubagentCard } from "../../../components/messages/SubagentCard";
 import {
@@ -642,7 +643,11 @@ export const MessageView = memo(function MessageView({
                   )}
                   dir="auto"
                 >
-                  <LinkifiedText onOpenPage={openPage}>{block.text}</LinkifiedText>
+                  {hasMath(block.text) ? (
+                    <ChatMarkdown>{block.text}</ChatMarkdown>
+                  ) : (
+                    <LinkifiedText onOpenPage={openPage}>{block.text}</LinkifiedText>
+                  )}
                 </div>
                 {i === hoverAnchorIndex ? hoverActions : null}
               </div>

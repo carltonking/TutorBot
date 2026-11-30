@@ -1,0 +1,296 @@
+import type { PrismaClient } from "../database/client.js";
+import { Prisma } from "../database/client.js";
+import { runAsSystem } from "../database/row-security.js";
+
+const SNIPPET_CHARS = 400;
+const MAX_QUERY_TERMS = 12;
+/** Chunks written per statement, which keeps each insert well under the parameter limit. */
+const INSERT_BATCH = 500;
+const READ_LOOKAHEAD = 200;
+
+export interface BotSourceScope {
+  spaceId: string;
+  botId: string;
+}
+
+export interface BotSourceHit {
+  sourceId: string;
+  sourceName: string;
+  /** Counts from 1 across the source; pass it to a read to continue from there. */
+  chunk: number;
+  locator: string;
+  snippet: string;
+}
+
+export interface BotSourceChunkText {
+  chunk: number;
+  locator: string;
+  text: string;
+}
+
+/** The sources a bot teaches from, oldest first, with the size of each stored file. */
+export function listBotSources(prisma: PrismaClient, scope: BotSourceScope) {
+  return prisma.botSource.findMany({
+    where: { spaceId: scope.spaceId, botId: scope.botId, removedAt: null },
+    orderBy: { createdAt: "asc" },
+    include: { artifact: { select: { size: true } } },
+  });
+}
+
+export async function hasReadyBotSource(prisma: PrismaClient, scope: BotSourceScope) {
+  return (
+    (await prisma.botSource.count({
+      where: { spaceId: scope.spaceId, botId: scope.botId, status: "ready", removedAt: null },
+    })) > 0
+  );
+}
+
+export function sourceSearchTerms(query: string): string[] {
+  const words = query.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  return [...new Set(words)].slice(0, MAX_QUERY_TERMS);
+}
+
+/** About 400 characters of the text, starting just before the first query word in it. */
+export function snippetAround(text: string, terms: readonly string[]): string {
+  const lower = text.toLowerCase();
+  const first = terms
+    .map((term) => lower.indexOf(term))
+    .filter((index) => index >= 0)
+    .sort((a, b) => a - b)[0];
+  const start = Math.max(0, (first ?? 0) - 80);
+  const end = Math.min(text.length, start + SNIPPET_CHARS);
+  return `${start > 0 ? "…" : ""}${text.slice(start, end).trim()}${end < text.length ? "…" : ""}`;
+}
+
+type HitRow = {
+  sourceId: string;
+  sourceName: string;
+  ordinal: number;
+  locator: string;
+  text: string;
+};
+
+/**
+ * The chunks that best answer a query, best first. Every word must match; when nothing does,
+ * the chunks that match any word are returned, so a long question still finds something.
+ */
+export async function searchBotSources(
+  prisma: PrismaClient,
+  scope: BotSourceScope,
+  input: { query: string; sourceId?: string; limit: number },
+): Promise<BotSourceHit[]> {
+  const terms = sourceSearchTerms(input.query);
+  if (terms.length === 0) return [];
+  const find = (tsquery: Prisma.Sql) => prisma.$queryRaw<HitRow[]>`
+    SELECT c."sourceId", s."name" AS "sourceName", c."ordinal", c."locator", c."text"
+    FROM "bot_source_chunks" c
+    JOIN "bot_sources" s ON s."id" = c."sourceId"
+    WHERE c."spaceId" = ${scope.spaceId} AND c."botId" = ${scope.botId}
+      AND s."status" = 'ready' AND s."removedAt" IS NULL
+      ${input.sourceId ? Prisma.sql`AND c."sourceId" = ${input.sourceId}` : Prisma.empty}
+      AND to_tsvector('simple', c."text") @@ ${tsquery}
+    ORDER BY ts_rank_cd(to_tsvector('simple', c."text"), ${tsquery}) DESC, c."sourceId", c."ordinal"
+    LIMIT ${input.limit}`;
+  let rows = await find(Prisma.sql`plainto_tsquery('simple', ${terms.join(" ")})`);
+  if (rows.length === 0 && terms.length > 1) {
+    rows = await find(Prisma.sql`to_tsquery('simple', ${terms.join(" | ")})`);
+  }
+  return rows.map((row) => ({
+    sourceId: row.sourceId,
+    sourceName: row.sourceName,
+    chunk: row.ordinal + 1,
+    locator: row.locator,
+    snippet: snippetAround(row.text, terms),
+  }));
+}
+
+/**
+ * A source's text in order, from a position (page, slide or section) or a chunk number, up to
+ * `maxChars`. `next` is the chunk to continue from when more of the range is left.
+ */
+export async function readBotSourceChunks(
+  prisma: PrismaClient,
+  scope: BotSourceScope,
+  input: {
+    sourceId: string;
+    fromPosition?: number;
+    toPosition?: number;
+    fromChunk?: number;
+    maxChars: number;
+  },
+): Promise<{
+  source: { id: string; name: string } | null;
+  chunks: BotSourceChunkText[];
+  next?: number;
+}> {
+  const source = await prisma.botSource.findFirst({
+    where: {
+      id: input.sourceId,
+      spaceId: scope.spaceId,
+      botId: scope.botId,
+      status: "ready",
+      removedAt: null,
+    },
+    select: { id: true, name: true },
+  });
+  if (!source) return { source: null, chunks: [] };
+  const rows = await prisma.botSourceChunk.findMany({
+    where: {
+      sourceId: source.id,
+      ...(input.fromChunk === undefined ? {} : { ordinal: { gte: input.fromChunk - 1 } }),
+      position: {
+        ...(input.fromPosition === undefined || input.fromChunk !== undefined
+          ? {}
+          : { gte: input.fromPosition }),
+        ...(input.toPosition === undefined ? {} : { lte: input.toPosition }),
+      },
+    },
+    orderBy: { ordinal: "asc" },
+    take: READ_LOOKAHEAD + 1,
+    select: { ordinal: true, locator: true, text: true },
+  });
+  const chunks: BotSourceChunkText[] = [];
+  let used = 0;
+  let next: number | undefined;
+  for (const row of rows) {
+    // A chunk is never cut; the first one is returned even when it alone exceeds the cap.
+    if (
+      chunks.length > 0 &&
+      (used + row.text.length > input.maxChars || chunks.length >= READ_LOOKAHEAD)
+    ) {
+      next = row.ordinal + 1;
+      break;
+    }
+    used += row.text.length;
+    chunks.push({ chunk: row.ordinal + 1, locator: row.locator, text: row.text });
+  }
+  return { source, chunks, next };
+}
+
+/** Records a parsed source's chunks and marks it ready, or leaves it alone when it is gone. */
+export async function saveParsedBotSource(
+  prisma: PrismaClient,
+  sourceId: string,
+  parsed: {
+    chunks: ReadonlyArray<{ position: number; locator: string; text: string }>;
+    pageCount: number | null;
+    needsOcrPages: number;
+  },
+): Promise<boolean> {
+  return runAsSystem("save the parsed text of a bot source", () =>
+    prisma.$transaction(
+      async (tx) => {
+        const source = await tx.botSource.findUnique({
+          where: { id: sourceId },
+          select: { spaceId: true, botId: true },
+        });
+        if (!source) return false;
+        await tx.botSourceChunk.deleteMany({ where: { sourceId } });
+        for (let start = 0; start < parsed.chunks.length; start += INSERT_BATCH) {
+          await tx.botSourceChunk.createMany({
+            data: parsed.chunks.slice(start, start + INSERT_BATCH).map((chunk, index) => ({
+              ...chunk,
+              ordinal: start + index,
+              sourceId,
+              spaceId: source.spaceId,
+              botId: source.botId,
+            })),
+          });
+        }
+        const noText = parsed.chunks.length === 0;
+        await tx.botSource.update({
+          where: { id: sourceId },
+          data: {
+            status: noText ? "failed" : "ready",
+            error: noText
+              ? parsed.needsOcrPages > 0
+                ? "No text to read. Scanned pages and images need OCR, which is not available yet."
+                : "No text was found in this file."
+              : null,
+            pageCount: parsed.pageCount,
+            needsOcrPages: parsed.needsOcrPages,
+            chunkCount: parsed.chunks.length,
+          },
+        });
+        return true;
+      },
+      { timeout: 60_000 },
+    ),
+  );
+}
+
+export async function failBotSource(prisma: PrismaClient, sourceId: string, error: string) {
+  await runAsSystem("mark a bot source as failed", () =>
+    prisma.botSource.updateMany({ where: { id: sourceId }, data: { status: "failed", error } }),
+  );
+}
+
+/**
+ * Hides a source from the bot and the list at once and drops its text. A file the bot already
+ * reviewed (`reviewed`) stays as a row until the next review has dropped its notes; any other
+ * is not referenced by anything and can be deleted with its file. Null when it is not there
+ * or already removed. `reviewJob` runs in the same transaction so the notes cleanup is not lost.
+ */
+export async function removeBotSource(
+  prisma: PrismaClient,
+  scope: BotSourceScope,
+  input: { sourceId: string; reviewJob: (tx: Prisma.TransactionClient) => Promise<void> },
+): Promise<{ artifactId: string; reviewed: boolean } | null> {
+  return prisma.$transaction(async (tx) => {
+    // One statement, so a review claiming the file at the same moment sees it removed or not.
+    const [removed] = await tx.$queryRaw<
+      Array<{ artifactId: string; analyzedAt: Date | null; status: string }>
+    >`UPDATE "bot_sources" SET "removedAt" = now()
+      WHERE "id" = ${input.sourceId} AND "spaceId" = ${scope.spaceId} AND "botId" = ${scope.botId}
+        AND "removedAt" IS NULL
+      RETURNING "artifactId", "analyzedAt", "status"`;
+    if (!removed) return null;
+    await tx.botSourceChunk.deleteMany({ where: { sourceId: input.sourceId } });
+    const reviewed = removed.analyzedAt !== null && removed.status === "ready";
+    if (reviewed) await input.reviewJob(tx);
+    return { artifactId: removed.artifactId, reviewed };
+  });
+}
+
+export interface BotSourceReview {
+  /** Read since the last review. */
+  added: Array<{ id: string; name: string }>;
+  /** Removed after the bot reviewed them, so their notes should go. */
+  removed: Array<{ name: string }>;
+  /** Could not be read since the last review. */
+  failed: Array<{ name: string; error: string | null }>;
+}
+
+type ClaimedRow = { id: string; name: string; status: string; error: string | null };
+
+/**
+ * Takes the changes the bot has not reviewed yet and marks them reviewed, in one statement each so
+ * two reviews never take the same file. Nothing is taken, and nothing is marked, when no file was
+ * added or removed. A removed file's mark is cleared (it is no longer a reviewed file): what is
+ * left of it is a row waiting for its file to be deleted.
+ */
+export async function claimBotSourceReview(
+  tx: Prisma.TransactionClient,
+  scope: BotSourceScope,
+): Promise<BotSourceReview | null> {
+  const added = await tx.$queryRaw<ClaimedRow[]>`UPDATE "bot_sources" SET "analyzedAt" = now()
+    WHERE "spaceId" = ${scope.spaceId} AND "botId" = ${scope.botId}
+      AND "status" = 'ready' AND "analyzedAt" IS NULL AND "removedAt" IS NULL
+    RETURNING "id", "name", "status", "error"`;
+  const removed = await tx.$queryRaw<ClaimedRow[]>`UPDATE "bot_sources" SET "analyzedAt" = NULL
+    WHERE "spaceId" = ${scope.spaceId} AND "botId" = ${scope.botId}
+      AND "status" = 'ready' AND "analyzedAt" IS NOT NULL AND "removedAt" IS NOT NULL
+    RETURNING "id", "name", "status", "error"`;
+  if (added.length === 0 && removed.length === 0) return null;
+  const failed = await tx.$queryRaw<ClaimedRow[]>`UPDATE "bot_sources" SET "analyzedAt" = now()
+    WHERE "spaceId" = ${scope.spaceId} AND "botId" = ${scope.botId}
+      AND "status" = 'failed' AND "analyzedAt" IS NULL AND "removedAt" IS NULL
+    RETURNING "id", "name", "status", "error"`;
+  return {
+    added: added.map(({ id, name }) => ({ id, name })),
+    removed: removed.map(({ name }) => ({ name })),
+    failed: failed.map(({ name, error }) => ({ name, error })),
+  };
+}
+
+export type BotSourceRow = Awaited<ReturnType<typeof listBotSources>>[number];
