@@ -1,6 +1,6 @@
 import type { Actor } from "@rakazo/contracts";
 import { COLLEGE_COUNSELOR_SPAWN_KEY } from "@rakazo/contracts";
-import { COLLEGE_COUNSELOR_INSTRUCTIONS } from "@rakazo/core";
+import { COLLEGE_COUNSELOR_INSTRUCTIONS, collegeCounselorGreeting } from "@rakazo/core";
 import type { createRepos, PrismaClient } from "@rakazo/db";
 
 /** One counselor in the member's private default Space, keyed independently of older starter bots. */
@@ -29,6 +29,10 @@ export async function ensureCollegeCounselor(
   });
   if (existing) return existing.id;
 
+  const user = await prisma.user.findUnique({
+    where: { id: actor.userId },
+    select: { name: true },
+  });
   const counselor = await createBot(actor, {
     name: "Counselor",
     description: "College planning, deadlines, and campus resources",
@@ -39,7 +43,7 @@ export async function ensureCollegeCounselor(
     notifyOnFinish: true,
     initialMessage: {
       role: "bot",
-      blocks: [{ kind: "text", text: "Which college are you attending or planning to attend?" }],
+      blocks: [{ kind: "text", text: collegeCounselorGreeting(user?.name) }],
     },
   });
   return counselor.id;
