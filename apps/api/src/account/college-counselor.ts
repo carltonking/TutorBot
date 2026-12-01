@@ -1,6 +1,6 @@
 import type { Actor } from "@rakazo/contracts";
 import { COLLEGE_COUNSELOR_SPAWN_KEY } from "@rakazo/contracts";
-import { COLLEGE_COUNSELOR_INSTRUCTIONS, collegeCounselorGreeting } from "@rakazo/core";
+import { COLLEGE_COUNSELOR_INSTRUCTIONS } from "@rakazo/core";
 import type { createRepos, PrismaClient } from "@rakazo/db";
 
 /** One counselor in the member's private default Space, keyed independently of older starter bots. */
@@ -37,10 +37,6 @@ export async function ensureCollegeCounselor(
     pinned: true,
     fleetManagement: true,
     notifyOnFinish: true,
-    initialMessage: {
-      role: "bot",
-      blocks: [{ kind: "text", text: collegeCounselorGreeting() }],
-    },
   });
   return counselor.id;
 }

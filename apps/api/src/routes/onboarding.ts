@@ -1,6 +1,8 @@
 import { ORPCError } from "@orpc/server";
 import type { Actor } from "@rakazo/contracts";
 import { signupSurveyAsksTeamSize } from "@rakazo/contracts";
+import { collegeCounselorGreeting } from "@rakazo/core";
+import { getLogger } from "@rakazo/logging";
 import { ensureCollegeCounselor } from "../account/college-counselor.js";
 import { ensureFirstBot } from "../account/first-bot.js";
 import {
@@ -10,6 +12,8 @@ import {
   promptFocus,
   startOnboarding,
 } from "../account/onboarding.js";
+import { counselorIntroPrompt } from "../bots/hidden-turns.prompt.js";
+import { enqueueBotIntroRun } from "./bots.js";
 import type { RouterContext } from "./context.js";
 
 export function onboardingRoutes(ctx: RouterContext) {
@@ -48,7 +52,17 @@ export function onboardingRoutes(ctx: RouterContext) {
       }),
       firstBot: authed.onboarding.firstBot.handler(async ({ context }) => {
         const botId = await ensureCollegeCounselor(deps.prisma, context.actor, repos.createBot);
-        return botId ? { botId } : ensureFirstBot(firstBotDeps, context.actor);
+        if (!botId) return ensureFirstBot(firstBotDeps, context.actor);
+        // The Counselor opens with its introduction as a card the learner types their name into.
+        // A Counselor that already has a run has introduced itself, so this adds nothing then.
+        const counselor = await repos.getBotView(context.actor, botId);
+        await enqueueBotIntroRun(
+          deps,
+          context.actor,
+          counselor,
+          counselorIntroPrompt(collegeCounselorGreeting()),
+        ).catch((error) => getLogger().error("start counselor introduction", error));
+        return { botId };
       }),
       start: authed.onboarding.start.handler(async ({ context, input }) => {
         await startOnboarding(onboardingDeps, context.actor, input.botId);

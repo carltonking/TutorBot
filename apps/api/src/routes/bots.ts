@@ -284,7 +284,12 @@ function botSecretMetadataDto(
  * asks what the bot is for. The executor limits the "created" trigger to that question and the
  * bot's own profile, and answering resumes the run as the user's turn.
  */
-export async function enqueueBotIntroRun(deps: RouterDeps, actor: Actor, bot: Bot): Promise<void> {
+export async function enqueueBotIntroRun(
+  deps: RouterDeps,
+  actor: Actor,
+  bot: Bot,
+  introPrompt?: string,
+): Promise<void> {
   const threadId = bot.threadId;
   if (!threadId) return;
   // In the scripted test/eval runtime an automatic run would compete with the harness's next
@@ -298,11 +303,13 @@ export async function enqueueBotIntroRun(deps: RouterDeps, actor: Actor, bot: Bo
       select: { name: true, isDefault: true },
     }),
   ]);
-  const prompt = botIntroPrompt({
-    userName: displayName(user?.name, ""),
-    spaceName: space && !space.isDefault ? space.name.trim() || null : null,
-    disabledBuiltinTools: bot.disabledBuiltinTools ?? [],
-  });
+  const prompt =
+    introPrompt ??
+    botIntroPrompt({
+      userName: displayName(user?.name, ""),
+      spaceName: space && !space.isDefault ? space.name.trim() || null : null,
+      disabledBuiltinTools: bot.disabledBuiltinTools ?? [],
+    });
   const run = await deps.prisma.$transaction(async (tx) => {
     // An idempotent create (spawnKey) returns the bot it already made; it gets one intro.
     await tx.$queryRaw`SELECT id FROM threads WHERE id = ${threadId} FOR UPDATE`;

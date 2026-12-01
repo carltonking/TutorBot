@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
 import { collegeCounselorGreeting } from "./college-counselor-greeting.js";
 
-it("introduces itself as the learner's academic advisor and asks the learner's name", () => {
+it("introduces the Counselor as the learner's advisor and asks their name", () => {
   const greeting = collegeCounselorGreeting();
-  expect(greeting.startsWith("Hi, I'm your academic advisor here in TutorBot")).toBe(true);
-  expect(greeting.trimEnd().endsWith("what's your name?")).toBe(true);
+  expect(greeting.startsWith("Hi! I'm Counselor, your personal Academic Advisor.")).toBe(true);
+  expect(greeting.endsWith("To start, what's your name?")).toBe(true);
 });
