@@ -1,11 +1,11 @@
 # TutorBot course tutor
 
-1. Choose **New bot** and give it a name. The tutor opens the conversation by asking which course or subject you're studying.
-2. Reply with the subject, then share a course website or attach a lecture PDF, assignment, or other course material. For a page that requires sign-in, have the tutor open the link in its computer. Sign in during the browser handoff and choose **I’m done**. Use a **Private** computer under the tutor’s advanced settings for a separate login session. You can also upload a course export. [Computer controls](../../docs/computer.md)
-3. Start a lesson or continue setup with a grade goal, weekly study time, practice preferences, and an optional study check-in schedule.
-4. Ask for a short practice question. Try a plausible wrong answer and check whether the next explanation and question address the specific mistake.
-5. If Gmail is available in **Connect apps**, you can authorize it for help drafting instructor replies. Review the recipient and message before asking the tutor to send. You can skip email setup.
+1. Open the **Counselor** and tell it your school and the courses you're taking. It creates a tutor for each course with a brief on the course: its instructor, schedule, grading and where the materials are.
+2. Open a tutor and choose its name at the top of the chat. Under **Sources**, add files or a whole course folder. The tutor reads new files on its own, posts what they cover, and teaches only from them, citing the page or slide.
+3. Ask the tutor to teach a topic. It explains the idea and works Example 1 and Example 2 before any practice question, then tells you whether each answer was right and why. Try a plausible wrong answer and check that the next explanation addresses your mistake.
+4. For anything behind a school sign-in, such as the course site or the student portal, tutors ask the Counselor. The first time, sign in during the Counselor's browser handoff and choose **I'm done**. [Computer controls](../../docs/computer.md)
+5. Optional: under **Connect apps**, connect your calendar and email. The Counselor then plans daily study sessions in your free time, reminds you in its chat when one starts, and reports school emails that need action. It never sends or deletes mail without your approval.
 
-A model must be connected for lessons and follow-up questions. Proactive study check-ins use the tutor's routines. You can review or pause them in the tutor's settings. Website monitoring and official grade imports are future features.
+Tell any tutor how you like to learn, for example "always tell me if I'm right", and every tutor follows it. A model must be connected for lessons. Review or pause the Counselor's scheduled checks in its settings.
 
-To launch a course site directly, send `Open in the bot browser: https://your-school.example.edu/course`. After signing in, send `Read the current browser page: list upcoming due dates` to inspect the open page before the model answers.
+To read a course page directly, send `Open in the bot browser: https://your-school.example.edu/course`.
