@@ -1,15 +1,17 @@
 import type { ArtifactStore, JobPublisher } from "@rakazo/adapter-kit";
 import { createAdapterContext } from "@rakazo/adapter-kit";
 import type { PrismaClient, ThreadEvents } from "@rakazo/db";
-import { claimBotSourceReview, runAsSystem, spaceTakesWork } from "@rakazo/db";
+import { botSourceOutlines, claimBotSourceReview, runAsSystem, spaceTakesWork } from "@rakazo/db";
 import { wakeRun } from "../runs/wakeups/wake-run.js";
-import { sourceReviewPrompt } from "./source-review.prompt.js";
+import { outlineCharsPerSource, sourceReviewPrompt } from "./source-review.prompt.js";
 
 /**
  * How long after the last upload or removal the review waits. A folder of files lands within
  * this window, so it is reviewed once, not file by file.
  */
 const SOURCE_REVIEW_QUIET_MS = 20_000;
+/** Reading the outlines of a whole folder runs inside the claim's transaction. */
+const REVIEW_TRANSACTION_TIMEOUT_MS = 30_000;
 
 export function sourcesReviewJob(botId: string, delayMs = SOURCE_REVIEW_QUIET_MS) {
   return {
@@ -29,8 +31,8 @@ interface SourceReviewDeps {
 }
 
 /**
- * Has the bot read the files it has not reviewed and drop the notes of removed ones, in one run
- * of its main chat. Reviewed files are marked in the transaction that creates the run, so a job
+ * Has the bot skim the outlines of the files it has not reviewed, and drop the notes of removed
+ * ones, in one run of its main chat. It reads no whole file: that is for teaching time. Reviewed files are marked in the transaction that creates the run, so a job
  * that runs twice, or two processes at once, start one run. A removed file's stored file is
  * deleted after the run is on the queue, never before.
  */
@@ -58,33 +60,42 @@ export async function reviewBotSources(deps: SourceReviewDeps, botId: string): P
   if (!bot.archivedAt && bot.thread) {
     const threadId = bot.thread.id;
     const started = await runAsSystem("start the review of a bot's course files", () =>
-      deps.prisma.$transaction(async (tx) => {
-        if (!(await spaceTakesWork(tx, bot.spaceId))) return null;
-        const review = await claimBotSourceReview(tx, { spaceId: bot.spaceId, botId });
-        if (!review) return null;
-        const task = await tx.task.create({
-          data: {
-            spaceId: bot.spaceId,
-            botId,
-            threadId,
-            userId: bot.userId,
-            prompt: sourceReviewPrompt(review),
-            status: "queued",
-          },
-        });
-        const run = await tx.run.create({
-          data: {
-            spaceId: bot.spaceId,
-            botId,
-            threadId,
-            userId: bot.userId,
-            taskId: task.id,
-            status: "queued",
-            trigger: "sources",
-          },
-        });
-        return run.id;
-      }),
+      deps.prisma.$transaction(
+        async (tx) => {
+          if (!(await spaceTakesWork(tx, bot.spaceId))) return null;
+          const review = await claimBotSourceReview(tx, { spaceId: bot.spaceId, botId });
+          if (!review) return null;
+          const outlines = await botSourceOutlines(
+            tx,
+            { spaceId: bot.spaceId, botId },
+            review.added.map((file) => file.id),
+            outlineCharsPerSource(review.added.length),
+          );
+          const task = await tx.task.create({
+            data: {
+              spaceId: bot.spaceId,
+              botId,
+              threadId,
+              userId: bot.userId,
+              prompt: sourceReviewPrompt({ ...review, added: outlines }),
+              status: "queued",
+            },
+          });
+          const run = await tx.run.create({
+            data: {
+              spaceId: bot.spaceId,
+              botId,
+              threadId,
+              userId: bot.userId,
+              taskId: task.id,
+              status: "queued",
+              trigger: "sources",
+            },
+          });
+          return run.id;
+        },
+        { timeout: REVIEW_TRANSACTION_TIMEOUT_MS },
+      ),
     );
     if (started) {
       await wakeRun(deps.jobs, started);

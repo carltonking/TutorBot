@@ -11,7 +11,12 @@ import {
   SOURCES_SEARCH_MAX_LIMIT,
 } from "../../tools/builtin-sources.tool-definition.js";
 import { argsError } from "../turn/tool-args.js";
+import { refusal } from "../turn/tool-refusal.js";
 import type { ToolHandlers } from "./run-tool-gate.js";
+
+/** A review of new files works from their outlines: passages are read when teaching. */
+const REVIEW_TRIGGER = "sources";
+const REVIEW_SEARCHES_PER_RUN = 5;
 
 const SearchSchema = z
   .object({
@@ -49,6 +54,16 @@ export const sourcesTools: ToolHandlers = {
     });
   },
   async sources_search(ctx, call) {
+    if (ctx.run.trigger === REVIEW_TRIGGER) {
+      const used = (ctx.state.sourceSearches ?? 0) + 1;
+      ctx.state.sourceSearches = used;
+      if (used > REVIEW_SEARCHES_PER_RUN) {
+        return refusal(
+          "sources_review_search_limit",
+          "Review search limit reached. Work from the outlines; search when teaching.",
+        );
+      }
+    }
     const parsed = SearchSchema.safeParse(call.args);
     if (!parsed.success) return call.finish({ error: argsError(parsed.error) });
     const scope = { spaceId: ctx.bot.spaceId, botId: ctx.bot.id };
@@ -67,6 +82,12 @@ export const sourcesTools: ToolHandlers = {
     });
   },
   async sources_read(ctx, call) {
+    if (ctx.run.trigger === REVIEW_TRIGGER) {
+      return refusal(
+        "sources_review_read",
+        "During a review, work from the outlines; read passages when teaching.",
+      );
+    }
     const parsed = ReadSchema.safeParse(call.args);
     if (!parsed.success) return call.finish({ error: argsError(parsed.error) });
     const { source_id, from, to, from_chunk } = parsed.data;

@@ -167,6 +167,146 @@ export async function readBotSourceChunks(
   return { source, chunks, next };
 }
 
+export interface BotSourceOutline {
+  id: string;
+  name: string;
+  /** Pages or slides when the file has them, else the number of sections it was cut into. */
+  size: { count: number; unit: "pages" | "sections" };
+  /** One line per kept section: its locator and first meaningful line. */
+  text: string;
+  /** Sections the outline covers, and how many of them it leaves out to stay within its cap. */
+  total: number;
+  omitted: number;
+}
+
+const OUTLINE_LINE_CHARS = 80;
+const OUTLINE_PROBE_LINES = 3;
+/** The share of an outline's budget kept for the opening sections, where titles and contents sit. */
+const OUTLINE_HEAD_SHARE = 0.3;
+const OUTLINE_PREVIEW_CHARS = 400;
+
+function outlineLines(text: string): string[] {
+  const lines: string[] = [];
+  for (const raw of text.split("\n")) {
+    const line = raw.replace(/\s+/g, " ").trim();
+    // A bare page number or bullet is not a title.
+    if (!/\p{L}{2}/u.test(line)) continue;
+    lines.push(
+      line.length > OUTLINE_LINE_CHARS ? `${line.slice(0, OUTLINE_LINE_CHARS - 1)}…` : line,
+    );
+    if (lines.length === OUTLINE_PROBE_LINES) break;
+  }
+  return lines;
+}
+
+/** The entries of a source's outline in order, one per section that has a title-like line. */
+function outlineEntries(chunks: ReadonlyArray<{ locator: string; text: string }>): string[] {
+  const entries: string[] = [];
+  let previousLocator: string | undefined;
+  let previousLine: string | undefined;
+  for (const chunk of chunks) {
+    // The pieces of one long page or section share a locator and are one entry.
+    if (chunk.locator === previousLocator) continue;
+    const candidates = outlineLines(chunk.text);
+    // A running header repeated on every page says nothing: look for the next line instead.
+    const line = candidates.find((candidate) => candidate !== previousLine);
+    if (line === undefined) continue;
+    previousLocator = chunk.locator;
+    previousLine = line;
+    // A heading section starts with its heading, which is already the locator.
+    entries.push(line === chunk.locator ? line : `${chunk.locator}: ${line}`);
+  }
+  return entries;
+}
+
+/**
+ * A compact outline of a source from its chunks in order. When it would exceed `maxChars`, the
+ * opening sections stay (a share of the budget) and the rest is sampled evenly across the file.
+ */
+export function buildSourceOutline(
+  chunks: ReadonlyArray<{ locator: string; text: string }>,
+  maxChars: number,
+): { text: string; total: number; omitted: number } {
+  const entries = outlineEntries(chunks);
+  const total = entries.length;
+  const cost = (entry: string) => entry.length + 1;
+  const sum = (list: readonly string[]) => list.reduce((acc, entry) => acc + cost(entry), 0);
+  if (sum(entries) <= maxChars) return { text: entries.join("\n"), total, omitted: 0 };
+
+  const note = (shown: number) =>
+    `(${total - shown} of ${total} sections omitted; sampled evenly after the opening ones)`;
+  const budget = maxChars - note(0).length - 1;
+  const head: string[] = [];
+  let headUsed = 0;
+  for (const entry of entries) {
+    if (head.length > 0 && headUsed + cost(entry) > budget * OUTLINE_HEAD_SHARE) break;
+    head.push(entry);
+    headUsed += cost(entry);
+  }
+  const rest = entries.slice(head.length);
+  const restBudget = budget - headUsed;
+  let picks = Math.min(rest.length, Math.floor(restBudget / (sum(rest) / rest.length)));
+  let sampled: string[] = [];
+  for (; picks >= 0; picks -= 1) {
+    sampled = Array.from({ length: picks }, (_, i) => rest[Math.floor((i * rest.length) / picks)]!);
+    if (sum(sampled) <= restBudget) break;
+  }
+  const kept = [...head, ...sampled];
+  return { text: [...kept, note(kept.length)].join("\n"), total, omitted: total - kept.length };
+}
+
+/**
+ * Compact outlines of ready sources, built from their stored text: nothing is read by the model
+ * and nothing is parsed again. Sources come back in the order asked for.
+ */
+export async function botSourceOutlines(
+  prisma: Prisma.TransactionClient,
+  scope: BotSourceScope,
+  sourceIds: readonly string[],
+  maxChars: number,
+): Promise<BotSourceOutline[]> {
+  if (sourceIds.length === 0) return [];
+  const sources = await prisma.botSource.findMany({
+    where: {
+      id: { in: [...sourceIds] },
+      spaceId: scope.spaceId,
+      botId: scope.botId,
+      status: "ready",
+      removedAt: null,
+    },
+    select: { id: true, name: true, pageCount: true, chunkCount: true },
+  });
+  const rows = await prisma.$queryRaw<Array<{ sourceId: string; locator: string; text: string }>>`
+    SELECT c."sourceId", c."locator", left(c."text", ${OUTLINE_PREVIEW_CHARS}) AS "text"
+    FROM "bot_source_chunks" c
+    WHERE c."spaceId" = ${scope.spaceId} AND c."botId" = ${scope.botId}
+      AND c."sourceId" IN (${Prisma.join([...sourceIds])})
+    ORDER BY c."sourceId", c."ordinal"`;
+  const chunksBySource = new Map<string, typeof rows>();
+  for (const row of rows) {
+    const chunks = chunksBySource.get(row.sourceId) ?? [];
+    chunks.push(row);
+    chunksBySource.set(row.sourceId, chunks);
+  }
+  const byId = new Map(sources.map((source) => [source.id, source]));
+  return sourceIds.flatMap((id) => {
+    const source = byId.get(id);
+    if (!source) return [];
+    const outline = buildSourceOutline(chunksBySource.get(id) ?? [], maxChars);
+    return [
+      {
+        id,
+        name: source.name,
+        size:
+          source.pageCount === null
+            ? { count: source.chunkCount, unit: "sections" as const }
+            : { count: source.pageCount, unit: "pages" as const },
+        ...outline,
+      },
+    ];
+  });
+}
+
 /** Records a parsed source's chunks and marks it ready, or leaves it alone when it is gone. */
 export async function saveParsedBotSource(
   prisma: PrismaClient,

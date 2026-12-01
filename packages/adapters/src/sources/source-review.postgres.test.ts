@@ -30,7 +30,11 @@ describePostgres("course file review (PostgreSQL)", () => {
   const reviews = () =>
     system.run.findMany({ where: { botId: identity.botId, trigger: "sources" } });
 
-  async function addSource(name: string, data: Record<string, unknown> = {}) {
+  async function addSource(
+    name: string,
+    data: Record<string, unknown> = {},
+    pages: Array<[locator: string, text: string]> = [],
+  ) {
     const artifact = await system.artifact.create({
       data: {
         spaceId: identity.spaceId,
@@ -44,7 +48,7 @@ describePostgres("course file review (PostgreSQL)", () => {
         standalone: true,
       },
     });
-    return system.botSource.create({
+    const source = await system.botSource.create({
       data: {
         spaceId: identity.spaceId,
         botId: identity.botId,
@@ -52,9 +56,23 @@ describePostgres("course file review (PostgreSQL)", () => {
         name,
         kind: "text",
         status: "ready",
+        pageCount: pages.length || null,
+        chunkCount: pages.length,
         ...data,
       },
     });
+    await system.botSourceChunk.createMany({
+      data: pages.map(([locator, text], ordinal) => ({
+        sourceId: source.id,
+        spaceId: identity.spaceId,
+        botId: identity.botId,
+        ordinal,
+        position: ordinal + 1,
+        locator,
+        text,
+      })),
+    });
+    return source;
   }
 
   beforeAll(async () => {
@@ -85,7 +103,10 @@ describePostgres("course file review (PostgreSQL)", () => {
   it("waits while a file is still being read, then reviews only the new ones in one run", async () => {
     const parsing = await addSource("Slow.pdf", { status: "parsing" });
     const old = await addSource("Old.pdf", { analyzedAt: new Date() });
-    const fresh = await addSource("Week 1.pdf");
+    const fresh = await addSource("Week 1.pdf", {}, [
+      ["p. 1", "Week 1 Cell Biology\nOverview"],
+      ["p. 2", "Membranes and transport\nDiffusion"],
+    ]);
 
     await reviewBotSources(deps(), identity.botId);
     expect(await reviews()).toHaveLength(0);
@@ -104,8 +125,9 @@ describePostgres("course file review (PostgreSQL)", () => {
     await reviewBotSources(deps(), identity.botId);
     const [run] = await reviews();
     const task = await system.task.findUniqueOrThrow({ where: { id: run!.taskId } });
-    expect(task.prompt).toContain(fresh.id);
-    expect(task.prompt).toContain(parsing.id);
+    expect(task.prompt).toContain(`"Week 1.pdf" (id ${fresh.id}, 2 pages)`);
+    expect(task.prompt).toContain("p. 1: Week 1 Cell Biology\np. 2: Membranes and transport");
+    expect(task.prompt).toContain('- "Slow.pdf"');
     expect(task.prompt).not.toContain(old.id);
     expect(queued.at(-1)).toMatchObject({ name: "run.continue", payload: { runId: run!.id } });
     const analyzed = await system.botSource.count({

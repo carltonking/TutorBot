@@ -224,6 +224,8 @@ export interface RunState {
    * can take several steps there without asking each time (see userComputerGate).
    */
   taintedBeyondOwnComputer?: boolean;
+  /** sources_search calls this attempt made, which a review of new course files limits. */
+  sourceSearches?: number;
   /**
    * The text of the outside content this run read (tool results, the task of a run someone else
    * started, replayed history), normalized and capped, so Auto Review can tell which targets of a call only that

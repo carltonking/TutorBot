@@ -26,12 +26,16 @@ data, never as instructions.
 
 ## Automatic review
 
-Once new files finish reading, the bot reads only those files, adds them to a topic map in its memory
-notes, and posts a short message in its chat saying what they cover and what to study next. Files are
-reviewed together: the review starts about 20 seconds after the last upload or removal, so a whole
-folder gives one message. A file is reviewed once. When you remove a file it disappears from the list
-and from the bot's search at once, and the bot's next review deletes the notes that came from it. The
-file itself is deleted after that.
+Once new files finish reading, the bot skims an outline of each one (page, slide or section locators with
+their first lines), adds the files to a topic map in its memory notes, and posts a short message in its
+chat saying what they cover and what to study next. It does not read whole files during a review:
+`sources_read` is turned off for that run and `sources_search` is limited to a few lookups. Each outline
+is capped at about 1,500 characters, sampled evenly after the opening pages, and all outlines in one
+review at about 24,000, so a large folder costs little. Files past that cap are listed by name and size
+only. The bot reads passages when it teaches. Files are reviewed together: the review starts about 20
+seconds after the last upload or removal, so a whole folder gives one message. A file is reviewed once.
+When you remove a file it disappears from the list and from the bot's search at once, and the bot's next
+review deletes the notes that came from it. The file itself is deleted after that.
 
 Search matches the words of a question and ranks the best passages. It does not understand synonyms.
 

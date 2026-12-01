@@ -4,6 +4,7 @@ import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PrismaClient } from "../database/client.js";
 import {
+  botSourceOutlines,
   claimBotSourceReview,
   hasReadyBotSource,
   readBotSourceChunks,
@@ -28,7 +29,7 @@ postgres("bot sources (PostgreSQL)", () => {
     await pool.query(`
       CREATE TEMP TABLE bot_sources (id text PRIMARY KEY, "spaceId" text, "botId" text, name text,
         status text, error text, "analyzedAt" timestamptz, "removedAt" timestamptz,
-        "createdAt" timestamptz DEFAULT now());
+        "createdAt" timestamptz DEFAULT now(), "pageCount" integer, "chunkCount" integer DEFAULT 0);
       CREATE TEMP TABLE bot_source_chunks (id text PRIMARY KEY, "spaceId" text, "botId" text,
         "sourceId" text, ordinal integer, position integer, locator text, text text);
       ${searchIndex}
@@ -59,6 +60,42 @@ postgres("bot sources (PostgreSQL)", () => {
   afterAll(async () => {
     await prisma?.$disconnect();
     await pool?.end();
+  });
+
+  it("outlines ready sources in the order asked, from their own bot only", async () => {
+    await pool.query(
+      `UPDATE bot_sources SET "pageCount" = 2, "chunkCount" = 3 WHERE id = 's1';
+       UPDATE bot_sources SET "chunkCount" = 1 WHERE id = 's2'`,
+    );
+    const outlines = await botSourceOutlines(prisma, scope, ["s2", "s1", "s3", "s4"], 1_500);
+    expect(
+      outlines.map(({ id, name, size, text, total, omitted }) => ({
+        id,
+        name,
+        size,
+        text,
+        total,
+        omitted,
+      })),
+    ).toEqual([
+      {
+        id: "s2",
+        name: "Chemistry.pptx",
+        size: { count: 1, unit: "sections" },
+        text: "slide 4: ATP is the energy currency in a reaction.",
+        total: 1,
+        omitted: 0,
+      },
+      {
+        id: "s1",
+        name: "Biology.pdf",
+        size: { count: 2, unit: "pages" },
+        text: "p. 1: Mitochondria produce ATP through cellular respiration.\np. 2: Chloroplasts run photosynthesis and make glucose.",
+        total: 2,
+        omitted: 0,
+      },
+    ]);
+    expect(await botSourceOutlines(prisma, scope, [], 1_500)).toEqual([]);
   });
 
   it("finds ranked chunks with their source and location, only in this bot's ready sources", async () => {
