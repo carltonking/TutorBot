@@ -29,10 +29,6 @@ export async function ensureCollegeCounselor(
   });
   if (existing) return existing.id;
 
-  const user = await prisma.user.findUnique({
-    where: { id: actor.userId },
-    select: { name: true },
-  });
   const counselor = await createBot(actor, {
     name: "Counselor",
     description: "College planning, deadlines, and campus resources",
@@ -43,7 +39,7 @@ export async function ensureCollegeCounselor(
     notifyOnFinish: true,
     initialMessage: {
       role: "bot",
-      blocks: [{ kind: "text", text: collegeCounselorGreeting(user?.name) }],
+      blocks: [{ kind: "text", text: collegeCounselorGreeting() }],
     },
   });
   return counselor.id;
