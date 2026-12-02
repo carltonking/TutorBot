@@ -63,6 +63,7 @@ export function snippetAround(text: string, terms: readonly string[]): string {
 }
 
 type HitRow = {
+  id: string;
   sourceId: string;
   sourceName: string;
   ordinal: number;
@@ -70,30 +71,72 @@ type HitRow = {
   text: string;
 };
 
+/** Keyword matches a search fuses with the chunks nearest in meaning. */
+const FUSED_KEYWORD_CANDIDATES = 40;
+/** Reciprocal rank fusion's damping: a hit's weight in each list is 1 / (k + rank). */
+const RRF_K = 60;
+
+/**
+ * Ids from several rankings, best first by reciprocal rank fusion: each list adds
+ * 1 / (k + rank) to an id, so one found high in either list, or fairly high in both, comes
+ * first. Ties keep the order of the earlier list.
+ */
+export function fuseRankings(rankings: ReadonlyArray<readonly string[]>, k = RRF_K): string[] {
+  const scores = new Map<string, number>();
+  for (const ranking of rankings) {
+    ranking.forEach((id, index) => {
+      scores.set(id, (scores.get(id) ?? 0) + 1 / (k + index + 1));
+    });
+  }
+  return [...scores].sort((a, b) => b[1] - a[1]).map(([id]) => id);
+}
+
 /**
  * The chunks that best answer a query, best first. Every word must match; when nothing does,
  * the chunks that match any word are returned, so a long question still finds something.
+ * `nearest` (chunk ids closest in meaning, best first) is fused with the keyword matches, so a
+ * passage that says the same thing in other words is found too.
  */
 export async function searchBotSources(
   prisma: PrismaClient,
   scope: BotSourceScope,
-  input: { query: string; sourceId?: string; limit: number },
+  input: { query: string; sourceId?: string; limit: number; nearest?: readonly string[] },
 ): Promise<BotSourceHit[]> {
   const terms = sourceSearchTerms(input.query);
-  if (terms.length === 0) return [];
+  const nearest = input.nearest ?? [];
+  if (terms.length === 0 && nearest.length === 0) return [];
+  const scoped = Prisma.sql`c."spaceId" = ${scope.spaceId} AND c."botId" = ${scope.botId}
+      AND s."status" = 'ready' AND s."removedAt" IS NULL
+      ${input.sourceId ? Prisma.sql`AND c."sourceId" = ${input.sourceId}` : Prisma.empty}`;
+  const take = nearest.length > 0 ? Math.max(input.limit, FUSED_KEYWORD_CANDIDATES) : input.limit;
   const find = (tsquery: Prisma.Sql) => prisma.$queryRaw<HitRow[]>`
-    SELECT c."sourceId", s."name" AS "sourceName", c."ordinal", c."locator", c."text"
+    SELECT c."id", c."sourceId", s."name" AS "sourceName", c."ordinal", c."locator", c."text"
     FROM "bot_source_chunks" c
     JOIN "bot_sources" s ON s."id" = c."sourceId"
-    WHERE c."spaceId" = ${scope.spaceId} AND c."botId" = ${scope.botId}
-      AND s."status" = 'ready' AND s."removedAt" IS NULL
-      ${input.sourceId ? Prisma.sql`AND c."sourceId" = ${input.sourceId}` : Prisma.empty}
+    WHERE ${scoped}
       AND to_tsvector('simple', c."text") @@ ${tsquery}
     ORDER BY ts_rank_cd(to_tsvector('simple', c."text"), ${tsquery}) DESC, c."sourceId", c."ordinal"
-    LIMIT ${input.limit}`;
-  let rows = await find(Prisma.sql`plainto_tsquery('simple', ${terms.join(" ")})`);
-  if (rows.length === 0 && terms.length > 1) {
-    rows = await find(Prisma.sql`to_tsquery('simple', ${terms.join(" | ")})`);
+    LIMIT ${take}`;
+  let rows: HitRow[] = [];
+  if (terms.length > 0) {
+    rows = await find(Prisma.sql`plainto_tsquery('simple', ${terms.join(" ")})`);
+    if (rows.length === 0 && terms.length > 1) {
+      rows = await find(Prisma.sql`to_tsquery('simple', ${terms.join(" | ")})`);
+    }
+  }
+  if (nearest.length > 0) {
+    const order = fuseRankings([rows.map((row) => row.id), nearest]);
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    const missing = order.filter((id) => !byId.has(id));
+    if (missing.length > 0) {
+      const found = await prisma.$queryRaw<HitRow[]>`
+        SELECT c."id", c."sourceId", s."name" AS "sourceName", c."ordinal", c."locator", c."text"
+        FROM "bot_source_chunks" c
+        JOIN "bot_sources" s ON s."id" = c."sourceId"
+        WHERE ${scoped} AND c."id" IN (${Prisma.join(missing)})`;
+      for (const row of found) byId.set(row.id, row);
+    }
+    rows = order.flatMap((id) => byId.get(id) ?? []).slice(0, input.limit);
   }
   return rows.map((row) => ({
     sourceId: row.sourceId,
@@ -307,7 +350,10 @@ export async function botSourceOutlines(
   });
 }
 
-/** Records a parsed source's chunks and marks it ready, or leaves it alone when it is gone. */
+/**
+ * Records a parsed source's chunks and marks it ready, or leaves it alone when it is gone.
+ * `onText` runs in the same transaction when the source has text, to queue work on it.
+ */
 export async function saveParsedBotSource(
   prisma: PrismaClient,
   sourceId: string,
@@ -316,6 +362,7 @@ export async function saveParsedBotSource(
     pageCount: number | null;
     needsOcrPages: number;
   },
+  onText?: (tx: Prisma.TransactionClient, source: { id: string; botId: string }) => Promise<void>,
 ): Promise<boolean> {
   return runAsSystem("save the parsed text of a bot source", () =>
     prisma.$transaction(
@@ -352,6 +399,7 @@ export async function saveParsedBotSource(
             chunkCount: parsed.chunks.length,
           },
         });
+        if (!noText) await onText?.(tx, { id: sourceId, botId: source.botId });
         return true;
       },
       { timeout: 60_000 },

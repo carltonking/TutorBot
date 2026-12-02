@@ -60,6 +60,7 @@ function handlers(): BackgroundJobHandlers {
     "page.app-unused": vi.fn(async () => undefined),
     "source.parse": vi.fn(async () => undefined),
     "sources.review": vi.fn(async () => undefined),
+    "sources.embed": vi.fn(async () => undefined),
     "meeting.work": vi.fn(async () => undefined),
     "purchase.poll": vi.fn(async () => undefined),
     "media.poll": vi.fn(async () => undefined),

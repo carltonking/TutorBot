@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSourceOutline } from "./bot-sources.js";
+import { buildSourceOutline, fuseRankings } from "./bot-sources.js";
 
 const page = (n: number, text: string) => ({ locator: `p. ${n}`, text });
 
@@ -84,5 +84,20 @@ describe("buildSourceOutline", () => {
       total: 0,
       omitted: 0,
     });
+  });
+});
+
+describe("fuseRankings", () => {
+  it("puts an id found fairly high in both lists above one found first in only one", () => {
+    expect(
+      fuseRankings([
+        ["a", "both"],
+        ["b", "both"],
+      ]),
+    ).toEqual(["both", "a", "b"]);
+  });
+
+  it("keeps the earlier list's order on ties", () => {
+    expect(fuseRankings([["keyword"], ["meaning"]])).toEqual(["keyword", "meaning"]);
   });
 });

@@ -21,6 +21,7 @@ const payloadSchemas = {
   "page.app-unused": z.object({ appId: z.string().min(1) }),
   "source.parse": z.object({ sourceId: z.string().min(1) }),
   "sources.review": z.object({ botId: z.string().min(1) }),
+  "sources.embed": z.object({ sourceId: z.string().min(1) }),
   "run.continue": z.object({ runId: z.string().min(1) }),
   "routine.wakeup": z.object({
     routineId: z.string().min(1),

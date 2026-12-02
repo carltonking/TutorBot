@@ -4,6 +4,7 @@ import {
   readBotSourceChunks,
   searchBotSources,
 } from "@rakazo/db";
+import { bestEffort } from "@rakazo/logging";
 import { z } from "zod";
 import {
   SOURCES_READ_MAX_CHARS,
@@ -67,10 +68,19 @@ export const sourcesTools: ToolHandlers = {
     const parsed = SearchSchema.safeParse(call.args);
     if (!parsed.success) return call.finish({ error: argsError(parsed.error) });
     const scope = { spaceId: ctx.bot.spaceId, botId: ctx.bot.id };
+    const { query, source_id: sourceId } = parsed.data;
+    // Without vectors (embeddings off, none stored yet, or the model failing) search is by keyword.
+    const nearest = ctx.deps.sourceEmbeddings
+      ? await bestEffort(
+          "search course documents by meaning",
+          ctx.deps.sourceEmbeddings.nearestChunks(ctx.deps.prisma, scope, query, sourceId),
+        )
+      : undefined;
     const hits = await searchBotSources(ctx.deps.prisma, scope, {
-      query: parsed.data.query,
-      sourceId: parsed.data.source_id,
+      query,
+      sourceId,
       limit: parsed.data.limit ?? SOURCES_SEARCH_DEFAULT_LIMIT,
+      nearest,
     });
     if (hits.length === 0 && !(await hasReadyBotSource(ctx.deps.prisma, scope))) {
       return call.finish({ error: "No course documents are ready yet." });

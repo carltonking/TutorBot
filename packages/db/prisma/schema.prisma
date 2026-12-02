@@ -1984,20 +1984,24 @@ model BotSource {
 /// A piece of a source with where it came from. Plaintext on purpose: it is searched by a
 /// full-text index (bot_source_chunks_search_idx, raw SQL). The file itself is encrypted at rest.
 model BotSourceChunk {
-  id       String    @id @default(cuid())
-  spaceId  String
-  space    Space     @relation(fields: [spaceId], references: [id], onDelete: Cascade)
-  botId    String
-  bot      Bot       @relation(fields: [botId], references: [id], onDelete: Cascade)
-  sourceId String
-  source   BotSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
-  ordinal  Int
+  id             String    @id @default(cuid())
+  spaceId        String
+  space          Space     @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  botId          String
+  bot            Bot       @relation(fields: [botId], references: [id], onDelete: Cascade)
+  sourceId       String
+  source         BotSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  ordinal        Int
   /// Page or slide number, or the number of the heading section or text part, counted from 1.
   /// Pieces of one long page share it.
-  position Int
+  position       Int
   /// Human-readable place, such as "p. 12", "slide 4" or a heading.
-  locator  String
-  text     String
+  locator        String
+  text           String
+  /// The text's meaning as a unit-length vector of little-endian float32s, compared in memory.
+  embedding      Bytes?
+  /// The model `embedding` came from; vectors of different models are never compared.
+  embeddingModel String?
 
   @@unique([sourceId, ordinal])
   @@index([botId])

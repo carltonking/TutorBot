@@ -1076,6 +1076,8 @@ export interface BackgroundJobPayloads {
   "source.parse": { sourceId: string };
   /** Has a bot read the course files it has not reviewed and drop the notes of removed ones. */
   "sources.review": { botId: string };
+  /** Stores the meaning of a source's text for search, a batch per run; due again while some is left. */
+  "sources.embed": { sourceId: string };
   "routine.wakeup": { routineId: string; scheduledFor: string };
   /** Run a failed routine run once more; the payload names the failed run. */
   "routine.retry": { runId: string };

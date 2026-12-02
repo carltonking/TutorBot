@@ -98,6 +98,8 @@ allowBuilds:
   core-js: false
   cpu-features: false
   dtrace-provider: false
+  # CPU binaries ship in the package; the script only fetches optional GPU (CUDA) binaries.
+  onnxruntime-node: false
   protobufjs: false
   react-native-enriched-markdown: false
   ssh2: false

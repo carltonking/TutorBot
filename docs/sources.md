@@ -37,7 +37,22 @@ seconds after the last upload or removal, so a whole folder gives one message. A
 When you remove a file it disappears from the list and from the bot's search at once, and the bot's next
 review deletes the notes that came from it. The file itself is deleted after that.
 
-Search matches the words of a question and ranks the best passages. It does not understand synonyms.
+## Search
+
+Search matches meaning as well as words, so a question finds a passage that says the same thing in
+other words (a search for "rate of change" finds "the derivative measures how fast f changes"). It
+ranks the passages that best match by keyword and the ones closest in meaning together, and falls
+back to keywords alone when meaning is unavailable.
+
+Meaning is computed on your computer by a small English model (BGE small, about 34 MB) that runs in
+the server process on the CPU. No API key or hosted service is involved and nothing is sent anywhere.
+The first file read, or first search, downloads the model once into `DATA_DIR/models`. A new file is
+searchable by keyword as soon as it is ready and by meaning a little later, once its passages are
+embedded in the background. Files added before this feature are embedded automatically when the
+worker starts.
+
+Set `EMBEDDING_PROVIDER=off` on machines short on memory or CPU: search then matches words only, and
+the model is never downloaded or loaded.
 
 ## Limits
 
@@ -51,4 +66,5 @@ Search matches the words of a question and ranks the best passages. It does not 
 
 The original file is stored with your other files, encrypted at rest when
 [content encryption](./content-encryption.md) is on. The text read from it is stored in plain text so
-that it can be searched. Removing a source deletes the file and its text, and the bot's notes from it.
+that it can be searched, along with the vectors that describe its meaning. Removing a source deletes
+the file, its text and vectors, and the bot's notes from it.

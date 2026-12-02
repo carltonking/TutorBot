@@ -31,6 +31,7 @@ import type { MemoryProviderResolver } from "../../memory/memory-provider-factor
 import type { MessagingDelivery } from "../../messaging/messaging-delivery.js";
 import type { RoutineMcpEvents } from "../../routines/routine-mcp-watch.js";
 import type { CodexLiveCatalog } from "../../runtime/pi/models/pi-codex-catalog.js";
+import type { SourceEmbeddings } from "../../sources/source-embeddings.js";
 import type { TicketChangeNotifier } from "../../tasks/ticket-changes.js";
 
 export interface ExecutorDeps {
@@ -86,6 +87,8 @@ export interface ExecutorDeps {
   ) => Promise<{ slugs: string[]; refs?: string[]; refsFailed?: boolean }>;
   /** Builtin web_search / web_fetch. Defaults to keyless HTTP when omitted. */
   web?: WebProvider;
+  /** Lets sources_search match meaning as well as words; absent searches by keyword only. */
+  sourceEmbeddings?: SourceEmbeddings | null;
   mediaGeneration?: MediaGenerationProvider;
   paidServices?: PaidServiceProvider;
   /** Page browser (DOM refs) on the bot computer. Defaults to the sandbox live browser when supported. */

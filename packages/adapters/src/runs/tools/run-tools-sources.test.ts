@@ -14,9 +14,9 @@ vi.mock("@rakazo/db", async (importOriginal) => ({
 import { refusalCode } from "../turn/tool-refusal.js";
 import { sourcesTools } from "./run-tools-sources.js";
 
-function runWith(trigger: string) {
+function runWith(trigger: string, sourceEmbeddings?: { nearestChunks: () => Promise<string[]> }) {
   const ctx = {
-    deps: { prisma: {} },
+    deps: { prisma: {}, sourceEmbeddings },
     bot: { id: "bot-1", spaceId: "space-1" },
     run: { trigger },
     state: {},
@@ -55,5 +55,41 @@ describe("sources tools during a review of new files", () => {
       expect(await call("sources_search", { query: "atp" })).toMatchObject({ untrusted: true });
     }
     expect(await call("sources_read", { source_id: "s1" })).toMatchObject({ source: "Week 1.pdf" });
+  });
+});
+
+describe("sources_search by meaning", () => {
+  it("fuses the chunks nearest in meaning into the search", async () => {
+    const nearestChunks = vi.fn(async () => ["c2", "c1"]);
+    await runWith("user", { nearestChunks }).call("sources_search", {
+      query: "how fast f changes",
+      source_id: "s1",
+    });
+    expect(nearestChunks).toHaveBeenCalledWith(
+      {},
+      { spaceId: "space-1", botId: "bot-1" },
+      "how fast f changes",
+      "s1",
+    );
+    expect(searchBotSources).toHaveBeenCalledWith(
+      {},
+      { spaceId: "space-1", botId: "bot-1" },
+      expect.objectContaining({ nearest: ["c2", "c1"] }),
+    );
+  });
+
+  it("searches by keyword when the meaning search fails", async () => {
+    const nearestChunks = vi.fn(async () => {
+      throw new Error("model unavailable");
+    });
+    const result = await runWith("user", { nearestChunks }).call("sources_search", {
+      query: "atp",
+    });
+    expect(result).toMatchObject({ untrusted: true });
+    expect(searchBotSources).toHaveBeenCalledWith(
+      {},
+      { spaceId: "space-1", botId: "bot-1" },
+      expect.objectContaining({ query: "atp", nearest: undefined }),
+    );
   });
 });

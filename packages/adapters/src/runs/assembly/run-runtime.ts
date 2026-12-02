@@ -32,6 +32,10 @@ import { cliModelRuntime } from "../../cli-models/runtime.js";
 import { reconcileCloudAgents } from "../../cloud-agents/cloud-agent-service.js";
 import { createIdleComputerSweeper } from "../../computers/computer-idle.js";
 import { reconcileComputerUpdates } from "../../computers/computer-update.js";
+import {
+  configuredTextEmbeddingModel,
+  createTextEmbeddingProvider,
+} from "../../embeddings/text-embedding-factory.js";
 import { createConnectorStack } from "../../integrations/connector-registry.js";
 import type { RemoteConnectorDependencies } from "../../integrations/installed-connectors.js";
 import { InstalledConnectorProvider } from "../../integrations/installed-connectors.js";
@@ -71,6 +75,7 @@ import { createStrategicInitiativeReconciler } from "../../routines/strategic-in
 import { localModelsApiKey } from "../../runtime/pi/models/pi-local-provider-id.js";
 import type { SecretCleanupDeps } from "../../secrets/secret-cleanup.js";
 import { webOriginFromEnv } from "../../server/server-foundation.js";
+import { createSourceEmbeddingSweep, SourceEmbeddings } from "../../sources/source-embeddings.js";
 import { workspaceSaveLimits } from "../../storage/workspace-save-policy.js";
 import { taskCallbackRootKey } from "../../tasks/task-callbacks.js";
 import { createWebProvider } from "../../web/web-provider-factory.js";
@@ -263,7 +268,8 @@ type SetByRunRuntime =
   | "maxUploadSizeBytes"
   | "maxAttachmentsPerMessage"
   | "messaging"
-  | "messagingDelivery";
+  | "messagingDelivery"
+  | "sourceEmbeddings";
 
 /** The run executor and the background job handlers that drive it. */
 export function createRunRuntime(
@@ -293,6 +299,8 @@ export function createRunRuntime(
     ...executorDeps
   } = deps;
   const runtime = cliModelRuntime(env, deps.runtime, deps);
+  const embeddingProvider = createTextEmbeddingProvider(env.dataDir);
+  const sourceEmbeddings = embeddingProvider ? new SourceEmbeddings(embeddingProvider) : null;
   const messagingDelivery = messaging
     ? new MessagingDelivery({
         prisma: deps.prisma,
@@ -364,6 +372,7 @@ export function createRunRuntime(
       : undefined,
     messagingDelivery,
     web: executorDeps.web ?? createWebProvider(),
+    sourceEmbeddings,
   });
   const pageRevisions = createPageRevisions({
     prisma: deps.prisma,
@@ -401,6 +410,7 @@ export function createRunRuntime(
     meetingWork,
     meetingCalendarSync,
     taskCallbackRootKey: taskCallbackRootKey(env.encryptionKey),
+    sourceEmbeddings,
   });
   return { runtime, executor, jobHandlers, messagingDelivery, teamChat, pageRevisions };
 }
@@ -432,6 +442,7 @@ export function createRunReconciler(
   const { prisma, jobs, cloudAgent, paymentWallet, mediaGeneration } = deps;
   const { messagingDelivery, teamChat } = chat;
   const chatHistoryDays = chatHistoryRetentionDays();
+  const embeddingModel = configuredTextEmbeddingModel();
   return createJobReconciler({
     prisma,
     jobs,
@@ -474,5 +485,8 @@ export function createRunReconciler(
     ),
     reconcileIdleComputers: createIdleComputerSweeper({ prisma, jobs }),
     reconcileEndedRoutines: () => deleteStrandedEndedRoutines({ prisma, events: deps.events }),
+    reconcileSourceEmbeddings: embeddingModel
+      ? createSourceEmbeddingSweep({ prisma, jobs, model: embeddingModel })
+      : undefined,
   });
 }

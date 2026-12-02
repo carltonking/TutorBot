@@ -5,6 +5,7 @@ import type { PrismaClient, ThreadEvents } from "@rakazo/db";
 import { failBotSource, runAsSystem, saveParsedBotSource } from "@rakazo/db";
 import { parseSource } from "./parse-source.js";
 import { SourceParseError } from "./source-chunking.js";
+import { sourcesEmbedJob } from "./source-embeddings.js";
 import { sourcesReviewJob } from "./source-review.js";
 
 /** Longest a parse may take before its backup job runs it again in another process. */
@@ -40,7 +41,7 @@ export async function parseStoredSource(
   deps: {
     prisma: PrismaClient;
     artifacts: ArtifactStore;
-    jobs: Pick<JobPublisher, "cancel" | "enqueue">;
+    jobs: Pick<JobPublisher, "cancel" | "enqueue" | "enqueueIn">;
     events?: Pick<ThreadEvents, "publishSpaceChange">;
   },
   sourceId: string,
@@ -69,7 +70,10 @@ export async function parseStoredSource(
       const parsed = await parseSource(BotSourceKindSchema.parse(source.kind), bytes);
       // Queued before the source settles, so a failure here is retried with the parse itself.
       await deps.jobs.enqueue(sourcesReviewJob(source.botId));
-      await saveParsedBotSource(deps.prisma, sourceId, parsed);
+      // Embedding is its own job, so a large file never holds up the parse or the review.
+      await saveParsedBotSource(deps.prisma, sourceId, parsed, (tx, ready) =>
+        deps.jobs.enqueueIn(tx, sourcesEmbedJob(ready)),
+      );
       await deps.events?.publishSpaceChange?.(source.spaceId, "sources");
     } catch (error) {
       if (error instanceof SourceParseError) {

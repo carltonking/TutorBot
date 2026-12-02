@@ -834,6 +834,23 @@ export interface WebProvider extends WebSearchProvider, WebFetchProvider {
 }
 
 /**
+ * Turns text into vectors whose cosine similarity follows meaning, so a search finds passages
+ * that say the same thing in other words.
+ */
+export interface TextEmbeddingProvider {
+  /** Names the model and its settings: vectors made under different ids are never compared. */
+  readonly model: string;
+  readonly dimensions: number;
+  /** The most characters of one text the model reads; callers cut longer texts to this. */
+  readonly maxChars: number;
+  /**
+   * One unit-length vector per text, in order. A query and the passages it should find may be
+   * embedded differently, so say which these are.
+   */
+  embed(texts: readonly string[], kind: "query" | "passage"): Promise<Float32Array[]>;
+}
+
+/**
  * Provider-neutral page browser on the bot computer, not a hosted browser product. Prefer it
  * for web pages; use computer_act when the page tool cannot operate or the task needs the desktop.
  */

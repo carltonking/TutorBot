@@ -45,6 +45,8 @@ if (!process.env.VERIFY_PROVIDERS) {
   process.env.MEDIA_GENERATION_PROVIDER = "disabled";
   delete process.env.MEDIA_GENERATION_API_KEY;
   process.env.PAID_SERVICES_PROVIDER = "disabled";
+  // Never download or run the local embedding model; its tests stand in a fake.
+  process.env.EMBEDDING_PROVIDER = "off";
   delete process.env.PAID_SERVICES_API_KEY;
   delete process.env.CURSOR_API_KEY;
   process.env.WAKEUP_DRIVER = "memory";

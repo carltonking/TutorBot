@@ -61,6 +61,8 @@ import { pollPurchase } from "../../payments/purchase-poll.js";
 import { compactHistory } from "../../runtime/context/history-compaction.js";
 import { expireRunSecrets } from "../../secrets/run-secrets-expiry.js";
 import { retrySecretCleanup } from "../../secrets/secret-cleanup.js";
+import type { SourceEmbeddings } from "../../sources/source-embeddings.js";
+import { sourcesEmbedJob } from "../../sources/source-embeddings.js";
 import { parseStoredSource } from "../../sources/source-ingest.js";
 import { reviewBotSources } from "../../sources/source-review.js";
 import { deliverTaskCallback } from "../../tasks/task-callbacks.js";
@@ -130,6 +132,8 @@ export function createBackgroundJobHandlers(deps: {
   lifecycleEmail?: (job: BackgroundJobPayloads["email.lifecycle"]) => Promise<void>;
   /** Derives each task callback's signing secret; see `taskCallbackRootKey`. Absent sends none. */
   taskCallbackRootKey?: string;
+  /** Embeds course text for search by meaning; absent where embeddings are off. */
+  sourceEmbeddings?: SourceEmbeddings | null;
 }): BackgroundJobHandlers {
   const delivery = deps.messagingDelivery;
   const cleanupDeps = { prisma: deps.prisma, secrets: deps.secretStore };
@@ -187,6 +191,10 @@ export function createBackgroundJobHandlers(deps: {
         { prisma: deps.prisma, artifacts: deps.artifacts, jobs: deps.jobs, events: deps.events },
         botId,
       );
+    },
+    "sources.embed": async ({ sourceId }) => {
+      const more = await deps.sourceEmbeddings?.embedNext(deps.prisma, sourceId);
+      if (more) await deps.jobs.enqueue(sourcesEmbedJob(more));
     },
     "run.continue": asOwner(run, async (payload, execution, { spaceId }) => {
       try {

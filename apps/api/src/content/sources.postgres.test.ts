@@ -105,6 +105,7 @@ describePostgres("bot sources (PostgreSQL)", () => {
     await vi.waitFor(async () => expect(await statusOf(source.id)).toBe("ready"));
     expect(queued.has(`source-parse:${source.id}`)).toBe(false);
     expect(queued.has(`sources-review:${botId}`)).toBe(true);
+    expect(queued.has(`sources-embed:${source.id}`)).toBe(true);
 
     const hits = await runAsTenant(actor, () =>
       searchBotSources(prisma, { spaceId, botId }, { query: "membrane", limit: 5 }),
