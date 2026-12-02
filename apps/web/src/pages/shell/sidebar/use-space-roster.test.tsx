@@ -240,6 +240,7 @@ async function openApp(
             <Route path="/app" element={<ShellPage />} />
             <Route path="/app/:botId" element={<ShellPage />} />
             <Route path="/onboarding" element={<Onboarding />} />
+            <Route path="/onboarding/model" element={<Onboarding />} />
             <Route path="/app/artifacts" element={<Artifacts />} />
           </Routes>
         </Suspense>
@@ -515,6 +516,24 @@ describe("a first load that sends an empty space to onboarding", () => {
       await vi.advanceTimersByTimeAsync(0);
     });
     expect(window.location.pathname).toBe("/onboarding");
+    expect(pageShown).toBe("onboarding");
+  });
+});
+
+describe("an account that has no model yet", () => {
+  beforeEach(() => {
+    const { me } = bootstrapOf("personal");
+    state.take.mockImplementationOnce(async (botId?: string, groupId?: string) => ({
+      ...bootstrapOf("personal", botId, groupId),
+      me: { ...me, needsModel: true },
+    }));
+  });
+
+  it("goes to the model step even though the space already has a bot", async () => {
+    await openApp("/app/home?plans=pro&interval=month");
+    expect(window.location.pathname + window.location.search).toBe(
+      "/onboarding/model?plans=pro&interval=month",
+    );
     expect(pageShown).toBe("onboarding");
   });
 });

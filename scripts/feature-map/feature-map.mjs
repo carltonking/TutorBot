@@ -586,7 +586,7 @@ export const areas = [
         id: "preferences",
         name: "Appearance, language and chat preferences",
         web: ["settings:general"],
-        mobile: ["(settings)/general", "(settings)/language", "(settings)/app-icon"],
+        mobile: ["(settings)/general", "(settings)/language"],
         exact: ["pane:appearance"],
         status: "partial",
         gap: "Light, dark or system. No language, timezone, sounds or chat preferences.",

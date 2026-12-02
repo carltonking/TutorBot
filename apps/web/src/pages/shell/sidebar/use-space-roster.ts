@@ -53,6 +53,11 @@ function routeChatListed(route: ChatRoute, bots: readonly Bot[], groups: readonl
     : bots.some((bot) => bot.id === route.botId);
 }
 
+/** Bots made for an account before it has a model would never answer, so the model comes first. */
+function modelStepPath() {
+  return `/onboarding/model${linkedPlanSearch(window.location.search)}`;
+}
+
 /** Start a revisited Space with its last roster while fresh bootstrap data loads. */
 export function useSpaceRosterSeed(
   userId: string | null,
@@ -157,6 +162,9 @@ export function useSpaceRoster({
             meMissingRef.current = false;
             applyAccountCapabilities(me);
             setBootstrapMe((previous) => previous ?? me);
+            if (me.needsModel && liveRoute()) {
+              navigate(modelStepPath(), { replace: true });
+            }
           },
           () => {},
         );
@@ -467,6 +475,10 @@ export function useSpaceBootstrap({
         const route = liveRoute();
         // A switch begun meanwhile is taking the user elsewhere, and moving the route cancels it.
         if (!route || switchingSpace.current?.()) return;
+        if (bootstrap.me.needsModel) {
+          navigate(modelStepPath(), { replace: true });
+          return;
+        }
         // Checked before the roster gate: a refresh that landed first may already have moved away.
         // The server placed the chat this load asked about, so the route must still name it.
         const linked =

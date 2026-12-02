@@ -43,11 +43,13 @@ export function appConnectedPrompt(name: string): string {
   return `The user just connected ${JSON.stringify(name)} from the chat card. Continue any unfinished work that was waiting for this app. If none remains, briefly confirm the connection.`;
 }
 
-/** The Counselor's first turn: its fixed introduction as a card the learner types their name into. */
+/**
+ * The Counselor's first turn: its fixed introduction as a card. Answering it turns the run into the
+ * learner's own turn, so the Counselor's instructions carry the introduction on from there.
+ */
 export function counselorIntroPrompt(greeting: string): string {
   return [
     "You were just created as the learner's Counselor.",
     `Call ask_user right away, with no text before it and no options, and with exactly this question: ${JSON.stringify(greeting)}`,
-    "When they answer, greet them by that name in one short line, then ask which college they attend and what classes they are taking this term.",
   ].join("\n");
 }

@@ -53,14 +53,20 @@ export function onboardingRoutes(ctx: RouterContext) {
       firstBot: authed.onboarding.firstBot.handler(async ({ context }) => {
         const botId = await ensureCollegeCounselor(deps.prisma, context.actor, repos.createBot);
         if (!botId) return ensureFirstBot(firstBotDeps, context.actor);
-        // The Counselor opens with its introduction as a card the learner types their name into.
+        // The Counselor opens with its introduction, greeting the learner by their account name.
         // A Counselor that already has a run has introduced itself, so this adds nothing then.
-        const counselor = await repos.getBotView(context.actor, botId);
+        const [counselor, user] = await Promise.all([
+          repos.getBotView(context.actor, botId),
+          deps.prisma.user.findUnique({
+            where: { id: context.actor.userId },
+            select: { name: true },
+          }),
+        ]);
         await enqueueBotIntroRun(
           deps,
           context.actor,
           counselor,
-          counselorIntroPrompt(collegeCounselorGreeting()),
+          counselorIntroPrompt(collegeCounselorGreeting(user?.name)),
         ).catch((error) => getLogger().error("start counselor introduction", error));
         return { botId };
       }),
