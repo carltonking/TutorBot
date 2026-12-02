@@ -210,6 +210,8 @@ export const NL_MESSAGES: Record<string, string> = {
     "De computerruntime die al draait is te oud. Werk hem bij of sluit hem af en probeer het opnieuw.",
   "Your TutorBot data is in a different computer runtime. Quit the one running, then retry.":
     "Je TutorBot-gegevens staan in een andere computerruntime. Sluit de runtime die draait af en probeer het opnieuw.",
+  "This copy of TutorBot cannot open your data on this Mac. Install the latest TutorBot, then retry.":
+    "Deze kopie van TutorBot kan je gegevens op deze Mac niet openen. Installeer de nieuwste TutorBot en probeer het opnieuw.",
   "Run TutorBot without Docker?": "TutorBot zonder Docker gebruiken?",
   "Your bots and data move over. Docker is stopped, not removed.":
     "Je bots en gegevens gaan mee. Docker wordt gestopt, niet verwijderd.",

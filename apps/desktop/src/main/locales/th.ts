@@ -194,6 +194,8 @@ export const TH_MESSAGES: Record<string, string> = {
     "รันไทม์ของคอมพิวเตอร์ที่ทำงานอยู่เก่าเกินไป ให้อัปเดตหรือออกจากตัวนั้นแล้วลองอีกครั้ง",
   "Your TutorBot data is in a different computer runtime. Quit the one running, then retry.":
     "ข้อมูล TutorBot ของคุณอยู่ในรันไทม์ของคอมพิวเตอร์อื่น ให้ออกจากตัวที่ทำงานอยู่แล้วลองอีกครั้ง",
+  "This copy of TutorBot cannot open your data on this Mac. Install the latest TutorBot, then retry.":
+    "TutorBot ชุดนี้เปิดข้อมูลของคุณบน Mac เครื่องนี้ไม่ได้ ติดตั้ง TutorBot เวอร์ชันล่าสุด แล้วลองอีกครั้ง",
   "Run TutorBot without Docker?": "จะรัน TutorBot โดยไม่ใช้ Docker ไหม",
   "Your bots and data move over. Docker is stopped, not removed.":
     "บอทและข้อมูลของคุณจะย้ายมาด้วย โดย Docker จะถูกหยุด ไม่ได้ลบออก",

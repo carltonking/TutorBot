@@ -203,6 +203,8 @@ export const KO_MESSAGES: Record<string, string> = {
     "이미 실행 중인 컴퓨터 런타임이 너무 오래되었습니다. 업데이트하거나 종료한 다음 다시 시도하세요.",
   "Your TutorBot data is in a different computer runtime. Quit the one running, then retry.":
     "TutorBot 데이터가 다른 컴퓨터 런타임에 있습니다. 실행 중인 런타임을 종료한 다음 다시 시도하세요.",
+  "This copy of TutorBot cannot open your data on this Mac. Install the latest TutorBot, then retry.":
+    "이 TutorBot 사본은 이 Mac에서 데이터를 열 수 없습니다. 최신 TutorBot을 설치한 다음 다시 시도하세요.",
   "Run TutorBot without Docker?": "Docker 없이 TutorBot를 실행할까요?",
   "Your bots and data move over. Docker is stopped, not removed.":
     "봇과 데이터가 함께 옮겨집니다. Docker는 삭제되지 않고 중지됩니다.",

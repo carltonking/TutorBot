@@ -208,6 +208,8 @@ export const RU_MESSAGES: Record<string, string> = {
     "Уже запущенная среда выполнения компьютеров слишком старая. Обновите или закройте её, затем повторите попытку.",
   "Your TutorBot data is in a different computer runtime. Quit the one running, then retry.":
     "Ваши данные TutorBot находятся в другой среде выполнения компьютеров. Закройте запущенную среду, затем повторите попытку.",
+  "This copy of TutorBot cannot open your data on this Mac. Install the latest TutorBot, then retry.":
+    "Эта копия TutorBot не может открыть ваши данные на этом Mac. Установите последнюю версию TutorBot и повторите попытку.",
   "Run TutorBot without Docker?": "Запускать TutorBot без Docker?",
   "Your bots and data move over. Docker is stopped, not removed.":
     "Ваши боты и данные будут перенесены. Docker будет остановлен, но не удалён.",

@@ -202,6 +202,8 @@ export const TR_MESSAGES: Record<string, string> = {
     "Zaten çalışan bilgisayar çalışma ortamı çok eski. Güncelleyin veya kapatın, ardından yeniden deneyin.",
   "Your TutorBot data is in a different computer runtime. Quit the one running, then retry.":
     "TutorBot verileriniz farklı bir bilgisayar çalışma ortamında. Çalışanı kapatın, ardından yeniden deneyin.",
+  "This copy of TutorBot cannot open your data on this Mac. Install the latest TutorBot, then retry.":
+    "TutorBot'un bu kopyası bu Mac'teki verilerinizi açamıyor. En son TutorBot'u yükleyin, ardından yeniden deneyin.",
   "Run TutorBot without Docker?": "TutorBot Docker olmadan çalıştırılsın mı?",
   "Your bots and data move over. Docker is stopped, not removed.":
     "Botlarınız ve verileriniz taşınır. Docker durdurulur, kaldırılmaz.",

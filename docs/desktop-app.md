@@ -54,7 +54,8 @@ Either way, the app asks **Allow bots to use this computer?** before access is g
 
 The app checks for updates and downloads them in the background. When one is ready, an
 **Install update** button appears at the bottom of the sidebar, or choose **Restart** when asked.
-**Check for Updates…** in the app menu checks now.
+**Check for Updates…** in the app menu checks now. Updates, including installing a newer copy by
+hand, keep your account and data on This computer.
 
 ## Dictation
 

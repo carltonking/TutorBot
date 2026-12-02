@@ -189,6 +189,8 @@ export const ZH_CN_MESSAGES: Record<string, string> = {
     "已在运行的电脑运行时版本过旧。请更新或退出它，然后重试。",
   "Your TutorBot data is in a different computer runtime. Quit the one running, then retry.":
     "你的 TutorBot 数据在另一个电脑运行时中。请退出正在运行的那个，然后重试。",
+  "This copy of TutorBot cannot open your data on this Mac. Install the latest TutorBot, then retry.":
+    "此 TutorBot 副本无法在这台 Mac 上打开你的数据。请安装最新版 TutorBot，然后重试。",
   "Run TutorBot without Docker?": "不使用 Docker 运行 TutorBot？",
   "Your bots and data move over. Docker is stopped, not removed.":
     "你的机器人和数据会一并迁移。Docker 只会被停止，不会被删除。",

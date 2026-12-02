@@ -25,6 +25,7 @@ import {
   ensureStackEnv,
   ensureStackToken,
   initialStackState,
+  NATIVE_PORTS_FILE,
   parseStackEnv,
   portFreeOnLoopback,
   readStackToken,
@@ -56,7 +57,6 @@ import {
 
 /** Phases between `up-start` and a stop or failure, while the stack runs or restarts. */
 const ACTIVE_PHASES = new Set<DesktopLocalStackPhase>(["starting", "waiting-healthy", "ready"]);
-export const NATIVE_PORTS_FILE = ".native-ports";
 /** The database VM, its network and its volume; computers are `rakazo-<uuid>` with a bot label. */
 export const DATABASE_CONTAINER = "rakazo-postgres";
 /** The image and digest Compose runs, so both stacks run the same database. */

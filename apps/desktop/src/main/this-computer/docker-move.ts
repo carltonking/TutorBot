@@ -6,9 +6,13 @@ import path from "node:path";
 import { readPrivateFile, writePrivateFile } from "../setup/setup-store.js";
 import type { RunDocker } from "./docker-cli.js";
 import { dockerSpawnEnv, resolveDockerBinary } from "./docker-cli.js";
-import { STACK_COMPOSE_FILE, STACK_ENV_FILE, STACK_PROJECT_NAME } from "./local-stack.js";
+import {
+  NATIVE_PORTS_FILE,
+  STACK_COMPOSE_FILE,
+  STACK_ENV_FILE,
+  STACK_PROJECT_NAME,
+} from "./local-stack.js";
 import type { DockerImportTarget } from "./native-stack.js";
-import { NATIVE_PORTS_FILE } from "./native-stack.js";
 
 export const STACK_CHOICE_FILE = ".desktop-stack-choice";
 export type StackChoice = "native" | "docker";

@@ -222,6 +222,8 @@ export const ES_MESSAGES: Record<string, string> = {
     "El entorno de ejecución de computadoras que ya está en marcha es demasiado antiguo. Actualízalo o ciérralo y vuelve a intentarlo.",
   "Your TutorBot data is in a different computer runtime. Quit the one running, then retry.":
     "Tus datos de TutorBot están en otro entorno de ejecución de computadoras. Cierra el que está en marcha y vuelve a intentarlo.",
+  "This copy of TutorBot cannot open your data on this Mac. Install the latest TutorBot, then retry.":
+    "Esta copia de TutorBot no puede abrir tus datos en este Mac. Instala la última versión de TutorBot y vuelve a intentarlo.",
   "Run TutorBot without Docker?": "¿Usar TutorBot sin Docker?",
   "Your bots and data move over. Docker is stopped, not removed.":
     "Tus bots y datos se trasladan. Docker se detiene, no se elimina.",

@@ -21,6 +21,8 @@ export const STACK_ENV_FILE = ".env";
 export const STACK_WEB_URL_FILE = ".desktop-web-url";
 export const STACK_HOST_CONFIG_FILE = ".desktop-host-config";
 export const STACK_TOKEN_FILE = ".desktop-stack-token";
+/** Written by the stack that runs without Docker before it creates its database. */
+export const NATIVE_PORTS_FILE = ".native-ports";
 export const STACK_OUTPUT_LINES = 20;
 export const STACK_HEALTH_TIMEOUT_MS = 120_000;
 export const COMPOSE_WAIT_TIMEOUT_S = 300;
@@ -611,6 +613,20 @@ export class LocalStackController extends StackLifecycle {
   protected async attempt(signal: AbortSignal) {
     this.push({ type: "check-start" });
     await mkdir(this.deps.stackDir, { recursive: true, mode: 0o700 });
+    // The account lives in the stack without Docker. A build that cannot run that stack (no server
+    // bundle, or started under Rosetta) must not open an empty Docker stack in its place.
+    if (
+      this.deps.exists(path.join(this.deps.stackDir, NATIVE_PORTS_FILE)) &&
+      !this.deps.exists(path.join(this.deps.stackDir, STACK_COMPOSE_FILE))
+    ) {
+      this.push({
+        type: "failed",
+        message: t(
+          "This copy of TutorBot cannot open your data on this Mac. Install the latest TutorBot, then retry.",
+        ),
+      });
+      return;
+    }
 
     const binary = resolveDockerBinary(this.deps.platform, this.deps.env, this.deps.exists);
     if (binary === null) {

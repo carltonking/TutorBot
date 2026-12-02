@@ -209,6 +209,8 @@ export const JA_MESSAGES: Record<string, string> = {
     "すでに実行中のコンピューターランタイムが古すぎます。更新するか終了してから、もう一度お試しください。",
   "Your TutorBot data is in a different computer runtime. Quit the one running, then retry.":
     "TutorBotのデータは別のコンピューターランタイムにあります。実行中のものを終了してから、もう一度お試しください。",
+  "This copy of TutorBot cannot open your data on this Mac. Install the latest TutorBot, then retry.":
+    "このTutorBotではこのMac上のデータを開けません。最新のTutorBotをインストールしてから、もう一度お試しください。",
   "Run TutorBot without Docker?": "DockerなしでTutorBotを実行しますか？",
   "Your bots and data move over. Docker is stopped, not removed.":
     "ボットとデータは引き継がれます。Dockerは停止されますが、削除はされません。",

@@ -201,6 +201,8 @@ export const HE_MESSAGES: Record<string, string> = {
     "סביבת ההרצה של המחשבים שכבר פועלת ישנה מדי. עדכנו או סגרו אותה ונסו שוב.",
   "Your TutorBot data is in a different computer runtime. Quit the one running, then retry.":
     "הנתונים שלכם ב-TutorBot נמצאים בסביבת הרצה אחרת של המחשבים. סגרו את זו שפועלת ונסו שוב.",
+  "This copy of TutorBot cannot open your data on this Mac. Install the latest TutorBot, then retry.":
+    "עותק זה של TutorBot לא יכול לפתוח את הנתונים שלך ב-Mac הזה. התקינו את הגרסה העדכנית של TutorBot ונסו שוב.",
   "Run TutorBot without Docker?": "להפעיל את TutorBot בלי Docker?",
   "Your bots and data move over. Docker is stopped, not removed.":
     "הבוטים והנתונים שלכם יועברו. Docker ייעצר, לא יוסר.",

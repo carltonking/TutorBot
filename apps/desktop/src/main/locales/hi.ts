@@ -200,6 +200,8 @@ export const HI_MESSAGES: Record<string, string> = {
     "पहले से चल रहा कंप्यूटर रनटाइम बहुत पुराना है। इसे अपडेट करें या बंद करें, फिर दोबारा कोशिश करें।",
   "Your TutorBot data is in a different computer runtime. Quit the one running, then retry.":
     "आपका TutorBot डेटा किसी दूसरे कंप्यूटर रनटाइम में है। चल रहे रनटाइम को बंद करें, फिर दोबारा कोशिश करें।",
+  "This copy of TutorBot cannot open your data on this Mac. Install the latest TutorBot, then retry.":
+    "TutorBot की यह कॉपी इस Mac पर आपका डेटा नहीं खोल सकती। TutorBot का नवीनतम संस्करण इंस्टॉल करें, फिर दोबारा कोशिश करें।",
   "Run TutorBot without Docker?": "TutorBot को Docker के बिना चलाएँ?",
   "Your bots and data move over. Docker is stopped, not removed.":
     "आपके बॉट और डेटा साथ आ जाएँगे। Docker रोका जाएगा, हटाया नहीं जाएगा।",

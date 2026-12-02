@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -13,6 +14,7 @@ import {
   ensureStackToken,
   initialStackState,
   LocalStackController,
+  NATIVE_PORTS_FILE,
   parseStackEnv,
   readStackToken,
   reduceStackState,
@@ -1001,6 +1003,17 @@ describe("LocalStackController", () => {
     });
     expect(calls).toEqual([]);
     await expect(stat(path.join(root, "stack", STACK_ENV_FILE))).rejects.toThrow();
+  });
+
+  it("never opens an empty Docker stack where the stack without Docker keeps the account", async () => {
+    const dir = path.join(root, "stack");
+    await mkdir(dir, { recursive: true });
+    await writeFile(path.join(dir, NATIVE_PORTS_FILE), '{"database":"ours"}');
+    const stack = controller({ exists: (file) => file === "/usr/bin/docker" || existsSync(file) });
+    expect(await stack.start()).toMatchObject({ phase: "failed" });
+    expect(calls).toEqual([]);
+    await expect(stat(path.join(dir, STACK_COMPOSE_FILE))).rejects.toThrow();
+    await expect(stat(path.join(dir, STACK_ENV_FILE))).rejects.toThrow();
   });
 
   it("reports a missing Compose plugin as a failure, not a missing Docker", async () => {

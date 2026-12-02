@@ -10,13 +10,12 @@ import { PassThrough } from "node:stream";
 import { deferred } from "@rakazo/core/test-async";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RunDocker } from "./docker-cli.js";
-import { STACK_ENV_TEMPLATE, STACK_WEB_URL_FILE } from "./local-stack.js";
+import { NATIVE_PORTS_FILE, STACK_ENV_TEMPLATE, STACK_WEB_URL_FILE } from "./local-stack.js";
 import { DownloadError } from "./mac-runtime.js";
 import type { NativeStackDeps, SpawnProcess } from "./native-stack.js";
 import {
   choosePort,
   DATABASE_CONTAINER,
-  NATIVE_PORTS_FILE,
   NativeStackController,
   POSTGRES_IMAGE,
   postgresAnswers,
@@ -397,6 +396,37 @@ describe("NativeStackController", () => {
       second.runs.some((call) => call.args[1] === "pull" && call.args.at(-1) === POSTGRES_IMAGE),
     ).toBe(false);
     await again.stop();
+  });
+
+  it("keeps the account's database and secrets when an update starts from another app path", async () => {
+    const first = harness();
+    const before = new NativeStackController(first.deps);
+    await before.start();
+    await before.stop();
+    const env = await readFile(path.join(stackDir, ".env"), "utf8");
+    const ports = await readFile(path.join(stackDir, NATIVE_PORTS_FILE), "utf8");
+
+    const update = harness(
+      {
+        imageTag: "v1.1.0",
+        serverBundle: { version: "1.1.0", file: "/bundle-1.1.0.tar.xz" },
+        nodeBinary: "/Volumes/TutorBot/TutorBot.app/Contents/MacOS/TutorBot",
+        probe: async () => "v1.1.0",
+        randomHex: (bytes) => "ef".repeat(bytes),
+      },
+      first.runtime,
+    );
+    const after = new NativeStackController(update.deps);
+    expect((await after.start()).phase).toBe("ready");
+    expect(await readFile(path.join(stackDir, ".env"), "utf8")).toBe(env);
+    expect(await readFile(path.join(stackDir, NATIVE_PORTS_FILE), "utf8")).toBe(ports);
+    expect(update.commands()).not.toContain("create --name");
+    expect(update.commands()).not.toContain("volume create");
+    const migrate = update.runs.find((call) => call.args[0]?.endsWith("migrate-database.js"));
+    expect(migrate?.env.DATABASE_MIGRATION_URL).toBe(
+      `postgres://rakazo:${"cd".repeat(16)}@127.0.0.1:40000/rakazo`,
+    );
+    await after.stop();
   });
 
   it("keeps the running runtime copy when it reports its path resolved", async () => {
