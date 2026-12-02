@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.2] - 2026-12-02
+
+### Fixed
+
+- A new account is asked to connect an AI model first, so the Counselor can start talking right away.
+
+### Changed
+
+- The Counselor greets you by name, asks which school you go to and which websites to connect, then finds your classes, assignments and announcements on its own.
+- The app keeps a single icon; the icon picker is gone.
+
 ## [0.17.1] - 2026-12-02
 
 ### Changed
