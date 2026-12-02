@@ -1,10 +1,18 @@
 # TutorBot
 
-TutorBot is an independent class project for college students: a separate AI tutor for each course, plus a Counselor that manages them. Tutors teach from your own course materials, cite the page or slide they used, and check your understanding as you go.
-
 ## Download and install
 
-Get the desktop app for macOS, Windows or Linux from the [Releases page](https://github.com/carltonking/TutorBot/releases). The [install guide](docs/install.md) covers opening the unsigned beta, Docker, and connecting a model.
+Download the desktop app (beta v0.17.0):
+
+| Computer                     | Download                                                                                                                         |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Mac (Apple silicon or Intel) | [TutorBot-0.17.0-universal.dmg](https://github.com/carltonking/TutorBot/releases/download/v0.17.0/TutorBot-0.17.0-universal.dmg) |
+| Windows 10 or newer          | [TutorBot-Setup-0.17.0.exe](https://github.com/carltonking/TutorBot/releases/download/v0.17.0/TutorBot-Setup-0.17.0.exe)         |
+| Linux                        | [TutorBot-0.17.0.AppImage](https://github.com/carltonking/TutorBot/releases/download/v0.17.0/TutorBot-0.17.0.AppImage)           |
+
+Then follow the [install guide](docs/install.md): opening the unsigned beta, Docker, and connecting a model. Other versions are on the [Releases page](https://github.com/carltonking/TutorBot/releases).
+
+TutorBot is an independent class project for college students: a separate AI tutor for each course, plus a Counselor that manages them. Tutors teach from your own course materials, cite the page or slide they used, and check your understanding as you go.
 
 ## What it does
 
