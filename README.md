@@ -2,13 +2,13 @@
 
 ## Download and install
 
-Download the desktop app (beta v0.17.0):
+Download the desktop app (beta v0.17.1):
 
 | Computer                     | Download                                                                                                                         |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Mac (Apple silicon or Intel) | [TutorBot-0.17.0-universal.dmg](https://github.com/carltonking/TutorBot/releases/download/v0.17.0/TutorBot-0.17.0-universal.dmg) |
-| Windows 10 or newer          | [TutorBot-Setup-0.17.0.exe](https://github.com/carltonking/TutorBot/releases/download/v0.17.0/TutorBot-Setup-0.17.0.exe)         |
-| Linux                        | [TutorBot-0.17.0.AppImage](https://github.com/carltonking/TutorBot/releases/download/v0.17.0/TutorBot-0.17.0.AppImage)           |
+| Mac (Apple silicon or Intel) | [TutorBot-0.17.1-universal.dmg](https://github.com/carltonking/TutorBot/releases/download/v0.17.1/TutorBot-0.17.1-universal.dmg) |
+| Windows 10 or newer          | [TutorBot-Setup-0.17.1.exe](https://github.com/carltonking/TutorBot/releases/download/v0.17.0/TutorBot-Setup-0.17.1.exe)         |
+| Linux                        | [TutorBot-0.17.1.AppImage](https://github.com/carltonking/TutorBot/releases/download/v0.17.1/TutorBot-0.17.1.AppImage)           |
 
 Then follow the [install guide](docs/install.md): opening the unsigned beta, Docker, and connecting a model. Other versions are on the [Releases page](https://github.com/carltonking/TutorBot/releases).
 

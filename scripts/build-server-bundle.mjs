@@ -3,7 +3,7 @@
 // on Electron's binary with ELECTRON_RUN_AS_NODE=1, for hosts that run TutorBot without containers.
 // Usage: build-server-bundle.mjs <out-dir> [download-base-url]
 // Needs `pnpm db:generate` and `pnpm --filter @rakazo/web build` first. Writes
-// rakazo-server-<platform>-<arch>-<version>.tar.xz and server-bundle.json { url, sha256, size,
+// tutorbot-server-<platform>-<arch>-<version>.tar.xz and server-bundle.json { url, sha256, size,
 // version } to <out-dir>; the url is the base joined with the archive's name.
 //
 // The archive holds one folder, rakazo-server/, laid out like the repository so the paths
@@ -53,7 +53,7 @@ for (const required of ["apps/web/dist/index.html", "packages/db/src/generated"]
 const version = JSON.parse(
   fs.readFileSync(path.join(repo, "apps/desktop/package.json"), "utf8"),
 ).version;
-const name = `rakazo-server-${process.platform}-${process.arch}-${version}`;
+const name = `tutorbot-server-${process.platform}-${process.arch}-${version}`;
 const work = fs.mkdtempSync(path.join(tmpdir(), "rakazo-server-bundle-"));
 const stage = path.join(work, "rakazo-server");
 const staged = (file) => path.join(stage, path.relative(repo, file));

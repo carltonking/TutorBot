@@ -293,7 +293,7 @@ jobs:
           RELEASE_VERSION: ${{ needs.validate.outputs.version }}
         run: |
           set -euo pipefail
-          bundle="$RUNNER_TEMP/server-bundle/rakazo-server-darwin-arm64-$RELEASE_VERSION.tar.xz"
+          bundle="$RUNNER_TEMP/server-bundle/tutorbot-server-darwin-arm64-$RELEASE_VERSION.tar.xz"
           cmp "$RUNNER_TEMP/server-bundle/server-bundle.json" \
             "apps/desktop/out/mac-universal/TutorBot.app/Contents/Resources/server-bundle.json"
           node -e '
@@ -485,7 +485,7 @@ jobs:
             apps/desktop/out/*.exe
             apps/desktop/out/latest*.yml
             apps/desktop/out/*.zip
-            apps/desktop/out/rakazo-server-*.tar.xz
+            apps/desktop/out/tutorbot-server-*.tar.xz
             apps/desktop/out/server-bundle.json
           if-no-files-found: error
           compression-level: 0
@@ -532,7 +532,7 @@ jobs:
           while IFS= read -r platform; do
             case "$platform" in
               macos)
-                test -s "release-artifacts/rakazo-server-darwin-arm64-$RELEASE_VERSION.tar.xz"
+                test -s "release-artifacts/tutorbot-server-darwin-arm64-$RELEASE_VERSION.tar.xz"
                 test -s release-artifacts/server-bundle.json
                 test -f release-artifacts/latest-mac.yml
                 compgen -G 'release-artifacts/*.dmg' >/dev/null

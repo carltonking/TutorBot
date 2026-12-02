@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.1] - 2026-12-02
+
+### Changed
+
+- Tutors find passages in your course files by meaning as well as by words, so a question worded differently from your notes still finds the right page. It runs on your own computer with a small open model and costs nothing extra.
+- After you add files, a tutor builds its topic map from a short outline of each file instead of reading every page, which uses far less of your AI usage.
+
 ## [0.17.0] - 2026-12-01
 
 ### Added
