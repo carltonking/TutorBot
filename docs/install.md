@@ -21,14 +21,18 @@ Download the file for your computer (beta v0.17.1):
 
 Newer versions appear on the [Releases page](https://github.com/carltonking/TutorBot/releases), at the bottom of each release under **Assets**.
 
-Early versions are marked **Pre-release**. They are not code-signed, so your computer warns you the first time you open them. The steps below are expected, not a sign something is wrong.
+Early versions are not code-signed, so your computer warns you the first time you open them. The steps below are expected, not a sign something is wrong.
 
 ## 2. Open it the first time
 
-**macOS.** Open the `.dmg` and drag TutorBot into Applications. Then either:
+**macOS.** Open the `.dmg` and drag TutorBot into Applications, then open it. macOS shows **"TutorBot" Not Opened** because this beta is not notarized by Apple:
 
-- Right-click (or Control-click) TutorBot in Applications, choose **Open**, then **Open** again; or
-- Try to open it normally, then go to **System Settings > Privacy & Security**, scroll down and click **Open Anyway** next to the TutorBot message.
+1. Click **Done** (not Move to Trash).
+2. Open **System Settings > Privacy & Security** and scroll down to **Security**.
+3. Next to **"TutorBot" was blocked to protect your Mac**, click **Open Anyway**.
+4. Enter your Mac password or use Touch ID, then click **Open**.
+
+On macOS 14 or older, right-clicking TutorBot in Applications and choosing **Open** also works. If you are comfortable with Terminal, `xattr -dr com.apple.quarantine /Applications/TutorBot.app` does the same.
 
 You only do this once.
 
