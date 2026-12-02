@@ -52,6 +52,16 @@ export function releasePlatforms(macOnly) {
   throw new Error("DESKTOP_RELEASE_MAC_ONLY must be true or false.");
 }
 
+/** An unsigned beta is chosen by the DESKTOP_RELEASE_UNSIGNED variable or the manual run's input. */
+export function releaseIsUnsigned(variable, input) {
+  for (const value of [variable, input]) {
+    if (!["", "true", "false"].includes(value)) {
+      throw new Error("DESKTOP_RELEASE_UNSIGNED must be true or false.");
+    }
+  }
+  return variable === "true" || input === "true";
+}
+
 export function releaseNotes(changelog, version) {
   const heading = `## [${version}] - `;
   const lines = changelog.split("\n");
@@ -86,6 +96,7 @@ const commands = {
     checkNewerThanPublished(tag, readFileSync(0, "utf8").split("\n"));
     return undefined;
   },
+  mode: ([variable = "", input = ""]) => String(releaseIsUnsigned(variable, input)),
   platforms: ([macOnly = ""]) => JSON.stringify(releasePlatforms(macOnly)),
   notes: ([version]) =>
     releaseNotes(readFileSync(path.join(repoRoot, "CHANGELOG.md"), "utf8"), version),

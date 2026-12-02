@@ -2,6 +2,10 @@
 
 TutorBot is an independent class project for college students: a separate AI tutor for each course, plus a Counselor that manages them. Tutors teach from your own course materials, cite the page or slide they used, and check your understanding as you go.
 
+## Download and install
+
+Get the desktop app for macOS, Windows or Linux from the [Releases page](https://github.com/carltonking/TutorBot/releases). The [install guide](docs/install.md) covers opening the unsigned beta, Docker, and connecting a model.
+
 ## What it does
 
 - **Counselor.** Your academic advisor. It sets up a tutor for each class with a brief on the course, signs in to school portals on the tutors' behalf, tracks deadlines and grades, plans daily study sessions from your calendar, and watches connected email for anything school related.

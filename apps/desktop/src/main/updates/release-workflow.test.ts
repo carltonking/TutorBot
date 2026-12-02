@@ -60,15 +60,16 @@ describe("desktop release workflow", () => {
     );
   });
 
-  it("always signs Windows with Azure Artifact Signing and has no unsigned fallback", () => {
+  it("signs Windows with Azure Artifact Signing unless an unsigned beta is chosen explicitly", () => {
     expect(workflow).toContain('test -n "$AZURE_CLIENT_ID"');
-    expect(workflow).not.toMatch(/windows_signed|WINDOWS_SIGNING|unsigned/i);
+    expect(workflow).not.toMatch(/windows_signed|WINDOWS_SIGNING/i);
     expect(workflow).not.toContain("AZURE_CLIENT_SECRET");
     expect(workflow).toContain("environment: desktop-release");
     expect(workflow).toContain("id-token: write");
     expect(workflow).toContain("azure/login@");
     expect(workflow).toContain("TimeStamperCertificate");
-    expect(workflow.match(/--win --x64/g)).toHaveLength(1);
+    // One signed package step and one unsigned beta step.
+    expect(workflow.match(/--win --x64/g)).toHaveLength(2);
     for (const option of [
       "endpoint",
       "codeSigningAccountName",
@@ -100,7 +101,7 @@ describe("desktop release workflow", () => {
     expect(workflow).toContain('chmod 600 "$key"');
     expect(workflow).toContain("pnpm exec tsx apps/desktop/scripts/sign-linux-update.ts");
     expect(workflow).toContain("apps/desktop/out/*.AppImage.sig");
-    expect(workflow).toContain('if [[ ! -s "$image.sig" ]]; then');
+    expect(workflow).toContain('"$RELEASE_UNSIGNED" != "true" && ! -s "$image.sig" ]]; then');
   });
 
   it("pins every platform update feed to the official GitHub owner and repo", () => {
@@ -165,5 +166,51 @@ describe("desktop release workflow", () => {
     );
     expect(workflow).toContain("CHANGELOG.md has no [$version] section");
     expect(workflow).toContain("--draft=false --latest");
+  });
+
+  it("skips every signing, notarization and signature check only in an unsigned beta", () => {
+    const gate = "needs.validate.outputs.unsigned";
+    const stepNames = [
+      "Require macOS signing and notarization credentials",
+      "Prepare system passkey association",
+      "Package signed and notarized universal macOS app",
+      "Verify macOS signature, notarization ticket, and update feed",
+      "Require Windows signing credentials",
+      "Log in to Azure for Windows signing",
+      "Package signed x64 Windows app",
+      "Verify Windows Authenticode signature and publisher-bound update feed",
+      "Sign Linux AppImage updates",
+    ];
+    for (const name of stepNames) {
+      const step = workflow.slice(workflow.indexOf(`- name: ${name}\n`)).split("\n      - ")[0];
+      expect(step, name).toContain(`${gate} != 'true'`);
+    }
+    for (const name of [
+      "Package unsigned universal macOS app",
+      "Package unsigned x64 Windows app",
+      "Verify unsigned macOS app and update feed",
+    ]) {
+      const step = workflow.slice(workflow.indexOf(`- name: ${name}\n`)).split("\n      - ")[0];
+      expect(step, name).toContain(`${gate} == 'true'`);
+    }
+    expect(workflow).toContain(
+      "-c.mac.identity=- -c.mac.hardenedRuntime=false -c.mac.notarize=false",
+    );
+    expect(workflow).toContain("vars.DESKTOP_RELEASE_UNSIGNED");
+    expect(workflow).toContain("--draft=false --prerelease --latest=false");
+    expect(workflow).toContain("flags=(--prerelease)");
+  });
+
+  it("builds an unsigned beta that never checks for updates", () => {
+    const build = readFileSync(
+      path.resolve(import.meta.dirname, "../../../scripts/build.mjs"),
+      "utf8",
+    );
+    const updates = readFileSync(path.resolve(import.meta.dirname, "auto-update.ts"), "utf8");
+    expect(workflow).toContain(
+      `RAKAZO_DESKTOP_UNSIGNED: ${expression("needs.validate.outputs.unsigned == 'true' && '1' || ''")}`,
+    );
+    expect(build).toContain('"process.env.RAKAZO_DESKTOP_UNSIGNED"');
+    expect(updates).toContain('process.env.RAKAZO_DESKTOP_UNSIGNED === "1"');
   });
 });

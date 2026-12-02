@@ -61,6 +61,14 @@ describe("updaterSupport", () => {
     expect(updaterSupport({ ...packaged, disabled: true }).supported).toBe(false);
   });
 
+  it("never updates an unsigned beta build", () => {
+    vi.stubEnv("RAKAZO_DESKTOP_UNSIGNED", "1");
+    expect(updaterSupport(packaged).supported).toBe(false);
+    expect(initialUpdateState(packaged).phase).toBe("unsupported");
+    vi.unstubAllEnvs();
+    expect(updaterSupport(packaged).supported).toBe(true);
+  });
+
   it("starts unsupported builds in a state that explains itself", () => {
     const state = initialUpdateState({ packaged: false, version: "0.1.0" });
     expect(state).toMatchObject({ phase: "unsupported", currentVersion: "0.1.0" });

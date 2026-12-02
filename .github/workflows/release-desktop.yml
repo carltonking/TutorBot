@@ -4,6 +4,11 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      unsigned:
+        description: Publish an unsigned beta pre-release, as DESKTOP_RELEASE_UNSIGNED=true does.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -22,6 +27,7 @@ jobs:
       tag: ${{ steps.release.outputs.tag }}
       version: ${{ steps.release.outputs.version }}
       sha: ${{ steps.release.outputs.sha }}
+      unsigned: ${{ steps.mode.outputs.unsigned }}
       platforms: ${{ steps.platforms.outputs.include }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -65,6 +71,19 @@ jobs:
           echo "tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "sha=$tag_sha" >> "$GITHUB_OUTPUT"
+      - name: Choose signed or unsigned beta release
+        id: mode
+        shell: bash
+        env:
+          UNSIGNED_VARIABLE: ${{ vars.DESKTOP_RELEASE_UNSIGNED }}
+          UNSIGNED_INPUT: ${{ inputs.unsigned }}
+        run: |
+          set -euo pipefail
+          unsigned="$(node scripts/release/desktop-release.mjs mode "$UNSIGNED_VARIABLE" "$UNSIGNED_INPUT")"
+          echo "unsigned=$unsigned" >> "$GITHUB_OUTPUT"
+          if [[ "$unsigned" == "true" ]]; then
+            echo "::warning::Unsigned beta release: macOS and Windows installers are not signed, and the release is published as a pre-release."
+          fi
       - name: Choose release platforms
         id: platforms
         shell: bash
@@ -108,6 +127,8 @@ jobs:
         env:
           RAKAZO_ALLOW_DEV_SECRETS: "1"
           RAKAZO_DESKTOP_RELEASE: "1"
+          # Unsigned builds cannot verify or apply their own updates, so they never check for them.
+          RAKAZO_DESKTOP_UNSIGNED: ${{ needs.validate.outputs.unsigned == 'true' && '1' || '' }}
       - name: Build the server bundle This computer downloads on Apple silicon
         if: runner.os == 'macOS'
         shell: bash
@@ -127,7 +148,7 @@ jobs:
         run: node apps/desktop/scripts/release-feed.mjs apps/desktop/package.json
 
       - name: Require macOS signing and notarization credentials
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && needs.validate.outputs.unsigned != 'true'
         shell: bash
         env:
           CSC_LINK: ${{ secrets.DESKTOP_MAC_CSC_LINK }}
@@ -148,7 +169,7 @@ jobs:
           chmod 600 "$APPLE_API_KEY"
       - name: Prepare system passkey association
         id: passkeys
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && needs.validate.outputs.unsigned != 'true'
         shell: bash
         env:
           # Optional: without it the release still ships and hides passkeys on macOS.
@@ -182,7 +203,7 @@ jobs:
           echo "profile=$PROFILE_PATH" >> "$GITHUB_OUTPUT"
           echo "entitlements=$ENTITLEMENTS_PATH" >> "$GITHUB_OUTPUT"
       - name: Package signed and notarized universal macOS app
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && needs.validate.outputs.unsigned != 'true'
         shell: bash
         env:
           CSC_LINK: ${{ secrets.DESKTOP_MAC_CSC_LINK }}
@@ -201,6 +222,16 @@ jobs:
           fi
           pnpm --filter @rakazo/desktop exec electron-builder \
             --mac --universal --publish never -c.forceCodeSigning=true "${passkeys[@]}"
+      - name: Package unsigned universal macOS app
+        if: runner.os == 'macOS' && needs.validate.outputs.unsigned == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Apple silicon will not run a binary with no signature at all, so the app gets an ad-hoc
+          # one. That is not a developer identity: Gatekeeper still asks the user to open it manually.
+          pnpm --filter @rakazo/desktop exec electron-builder \
+            --mac --universal --publish never \
+            -c.mac.identity=- -c.mac.hardenedRuntime=false -c.mac.notarize=false
       - name: Remove the App Store Connect API key from the runner
         if: always() && runner.os == 'macOS'
         shell: bash
@@ -208,7 +239,7 @@ jobs:
           APPLE_API_KEY: ${{ runner.temp }}/apple-api-key.p8
         run: rm -f "$APPLE_API_KEY"
       - name: Verify macOS signature, notarization ticket, and update feed
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && needs.validate.outputs.unsigned != 'true'
         shell: bash
         env:
           PASSKEY_ENTITLEMENTS: ${{ steps.passkeys.outputs.entitlements }}
@@ -245,6 +276,16 @@ jobs:
           spctl --assess --type execute --verbose=2 "$app"
           node apps/desktop/scripts/release-feed.mjs --verify "$app/Contents/Resources/app-update.yml"
 
+      - name: Verify unsigned macOS app and update feed
+        if: runner.os == 'macOS' && needs.validate.outputs.unsigned == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="apps/desktop/out/mac-universal/TutorBot.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          lipo "$app/Contents/MacOS/TutorBot" -verify_arch x86_64 arm64
+          node apps/desktop/scripts/release-feed.mjs --verify "$app/Contents/Resources/app-update.yml"
+
       - name: Verify and retain the server bundle the app names
         if: runner.os == 'macOS'
         shell: bash
@@ -268,6 +309,8 @@ jobs:
       - name: Verify packaged native dependencies
         if: runner.os == 'macOS'
         shell: bash
+        env:
+          RELEASE_UNSIGNED: ${{ needs.validate.outputs.unsigned }}
         run: |
           app="apps/desktop/out/mac-universal/TutorBot.app"
           native="$app/Contents/Resources/app.asar.unpacked/node_modules"
@@ -278,10 +321,12 @@ jobs:
           # Dictation's system recognizer captures audio itself, so it needs the microphone entitlement too.
           speech="$app/Contents/Resources/speech/rakazo-speech"
           lipo "$speech" -verify_arch x86_64 arm64
-          entitlements="$(mktemp)"
-          codesign -d --entitlements :- "$speech" > "$entitlements" 2>/dev/null
-          test "$(/usr/libexec/PlistBuddy -c "Print :com.apple.security.device.audio-input" "$entitlements")" = true
-          rm -f "$entitlements"
+          if [[ "$RELEASE_UNSIGNED" != "true" ]]; then
+            entitlements="$(mktemp)"
+            codesign -d --entitlements :- "$speech" > "$entitlements" 2>/dev/null
+            test "$(/usr/libexec/PlistBuddy -c "Print :com.apple.security.device.audio-input" "$entitlements")" = true
+            rm -f "$entitlements"
+          fi
           "$speech" xx < /dev/null | grep -Fq '"language-not-supported"'
           ELECTRON_RUN_AS_NODE=1 "$app/Contents/MacOS/TutorBot" -e '
             const { createRequire } = require("node:module");
@@ -298,7 +343,7 @@ jobs:
           ' "$PWD/$app"
 
       - name: Require Windows signing credentials
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && needs.validate.outputs.unsigned != 'true'
         shell: bash
         env:
           AZURE_CLIENT_ID: ${{ secrets.DESKTOP_WIN_AZURE_CLIENT_ID }}
@@ -316,14 +361,14 @@ jobs:
           test -n "$SIGNING_PROFILE"
           test -n "$SIGNING_PUBLISHER"
       - name: Log in to Azure for Windows signing
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && needs.validate.outputs.unsigned != 'true'
         uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         with:
           client-id: ${{ secrets.DESKTOP_WIN_AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.DESKTOP_WIN_AZURE_TENANT_ID }}
           allow-no-subscriptions: true
       - name: Package signed x64 Windows app
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && needs.validate.outputs.unsigned != 'true'
         shell: bash
         env:
           SIGNING_ENDPOINT: ${{ vars.DESKTOP_WIN_SIGNING_ENDPOINT }}
@@ -338,8 +383,16 @@ jobs:
             "-c.win.azureSignOptions.codeSigningAccountName=$SIGNING_ACCOUNT" \
             "-c.win.azureSignOptions.certificateProfileName=$SIGNING_PROFILE" \
             "-c.win.azureSignOptions.publisherName=$SIGNING_PUBLISHER"
+      - name: Package unsigned x64 Windows app
+        if: runner.os == 'Windows' && needs.validate.outputs.unsigned == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm --filter @rakazo/desktop exec electron-builder \
+            --win --x64 --publish never -c.win.verifyUpdateCodeSignature=false
+          compgen -G 'apps/desktop/out/*.exe' >/dev/null
       - name: Verify Windows Authenticode signature and publisher-bound update feed
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && needs.validate.outputs.unsigned != 'true'
         shell: pwsh
         env:
           SIGNING_PUBLISHER: ${{ vars.DESKTOP_WIN_PUBLISHER }}
@@ -395,7 +448,7 @@ jobs:
           test -f apps/desktop/out/latest-linux.yml
           grep -Fqx "version: $RELEASE_VERSION" apps/desktop/out/latest-linux.yml
       - name: Sign Linux AppImage updates
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && needs.validate.outputs.unsigned != 'true'
         shell: bash
         env:
           SIGNING_KEY: ${{ secrets.DESKTOP_LINUX_UPDATE_SIGNING_KEY }}
@@ -465,6 +518,7 @@ jobs:
           RELEASE_TAG: ${{ needs.validate.outputs.tag }}
           RELEASE_VERSION: ${{ needs.validate.outputs.version }}
           RELEASE_PLATFORMS: ${{ needs.validate.outputs.platforms }}
+          RELEASE_UNSIGNED: ${{ needs.validate.outputs.unsigned }}
         shell: bash
         run: |
           set -euo pipefail
@@ -489,7 +543,8 @@ jobs:
                 test -f release-artifacts/latest-linux.yml
                 compgen -G 'release-artifacts/*.AppImage' >/dev/null
                 for image in release-artifacts/*.AppImage; do
-                  if [[ ! -s "$image.sig" ]]; then
+                  # Unsigned betas never update themselves, so they carry no update signature.
+                  if [[ "$RELEASE_UNSIGNED" != "true" && ! -s "$image.sig" ]]; then
                     echo "$image has no update signature." >&2
                     exit 1
                   fi
@@ -538,19 +593,39 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ needs.validate.outputs.tag }}
           RELEASE_VERSION: ${{ needs.validate.outputs.version }}
+          RELEASE_UNSIGNED: ${{ needs.validate.outputs.unsigned }}
         shell: bash
         run: |
           set -euo pipefail
           # The curated changelog section leads; GitHub appends the merged pull requests.
           node scripts/release/desktop-release.mjs notes "$RELEASE_VERSION" > "$RUNNER_TEMP/release-notes.md"
+          flags=()
+          if [[ "$RELEASE_UNSIGNED" == "true" ]]; then
+            flags=(--prerelease)
+            {
+              echo "Unsigned beta. macOS and Windows warn before the first launch; the [install guide](https://github.com/${GITHUB_REPOSITORY}/blob/${RELEASE_TAG}/docs/install.md) shows how to open it. This build does not update itself: download new versions from this page."
+              echo
+              cat "$RUNNER_TEMP/release-notes.md"
+            } > "$RUNNER_TEMP/release-notes-beta.md"
+            mv "$RUNNER_TEMP/release-notes-beta.md" "$RUNNER_TEMP/release-notes.md"
+          fi
           gh release create "$RELEASE_TAG" release-artifacts/* \
             --draft --notes-file "$RUNNER_TEMP/release-notes.md" --generate-notes \
-            --title "TutorBot $RELEASE_TAG" --verify-tag
+            --title "TutorBot $RELEASE_TAG" --verify-tag "${flags[@]}"
       - name: Publish the completed release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ needs.validate.outputs.tag }}
-        run: gh release edit "$RELEASE_TAG" --draft=false --latest
+          RELEASE_UNSIGNED: ${{ needs.validate.outputs.unsigned }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$RELEASE_UNSIGNED" == "true" ]]; then
+            # A pre-release never becomes the latest release a signed update feed follows.
+            gh release edit "$RELEASE_TAG" --draft=false --prerelease --latest=false
+          else
+            gh release edit "$RELEASE_TAG" --draft=false --latest
+          fi
       - name: Remove an incomplete draft
         if: failure() && steps.create_release.outcome != 'skipped'
         env:

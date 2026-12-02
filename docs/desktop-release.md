@@ -54,6 +54,24 @@ base64 -i devid.p12 | gh secret set DESKTOP_MAC_CSC_LINK
 gh secret set APPLE_API_KEY_P8 < AuthKey_XXXXXXXXXX.p8
 ```
 
+## Unsigned beta releases
+
+A fork with no signing certificates can publish an unsigned beta. Set the repository variable
+`DESKTOP_RELEASE_UNSIGNED` to `true` (or tick **unsigned** when running the workflow by hand) and none of
+the secrets above are needed. The workflow then:
+
+- skips macOS signing, notarization and the provisioning profile, Windows Azure signing, and the signature
+  checks, and builds an ad-hoc signed universal `.dmg` and `.zip` for Apple silicon and Intel, an unsigned
+  Windows installer and a Linux AppImage;
+- publishes a GitHub pre-release that is never marked latest;
+- bakes in `RAKAZO_DESKTOP_UNSIGNED=1`, so the app never checks for updates. Users download new versions from
+  the Releases page ([install guide](install.md)).
+
+Tag, version and changelog validation are unchanged. The images This computer pulls come from
+`publish-server-image`, which the same tag triggers: `ghcr.io/<owner>/<repo>/app`, `updater` and `computer`,
+tagged `vX.Y.Z` and `latest`, matching the version the desktop app pins. A new GHCR package starts private,
+so set each of the three packages to public in the package settings or students cannot pull them.
+
 ## Cut a release
 
 Follow `.agents/skills/release/SKILL.md`: one release PR writes the

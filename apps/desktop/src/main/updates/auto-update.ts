@@ -24,7 +24,8 @@ export interface UpdaterEnvironment {
 export const INSTALL_BEFORE_QUIT_TIMEOUT_MS = 30_000;
 
 export function updaterSupport(env: UpdaterEnvironment): { supported: boolean; reason: string } {
-  if (env.disabled === true) {
+  // Baked in at build time: unsigned beta builds cannot verify or install their own updates.
+  if (env.disabled === true || process.env.RAKAZO_DESKTOP_UNSIGNED === "1") {
     return { supported: false, reason: t("Automatic updates are turned off for this install.") };
   }
   if (!env.packaged) {

@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import {
   checkNewerThanPublished,
   checkReleaseTag,
+  releaseIsUnsigned,
   releaseNotes,
   releasePlatforms,
 } from "./desktop-release.mjs";
@@ -58,6 +59,14 @@ test("platforms build every desktop target unless the release is macOS only", ()
   assert.equal(JSON.stringify(releasePlatforms("false")), all);
   assert.equal(JSON.stringify(releasePlatforms("true")), '[{"os":"macos-26","artifact":"macos"}]');
   assert.throws(() => releasePlatforms("yes"), /must be true or false/);
+});
+
+test("an unsigned beta needs the variable or the manual input to say true", () => {
+  assert.equal(releaseIsUnsigned("", ""), false);
+  assert.equal(releaseIsUnsigned("false", "false"), false);
+  assert.equal(releaseIsUnsigned("true", ""), true);
+  assert.equal(releaseIsUnsigned("", "true"), true);
+  assert.throws(() => releaseIsUnsigned("yes", ""), /must be true or false/);
 });
 
 test("release notes are the version's changelog section without its heading", () => {

@@ -36,6 +36,10 @@ const result = await build({
   // Only the release workflow's builds report errors; local and agent builds never do.
   define: {
     "process.env.RAKAZO_DESKTOP_RELEASE": JSON.stringify(process.env.RAKAZO_DESKTOP_RELEASE ?? ""),
+    // Unsigned beta builds cannot verify or install updates, so they never check (see auto-update.ts).
+    "process.env.RAKAZO_DESKTOP_UNSIGNED": JSON.stringify(
+      process.env.RAKAZO_DESKTOP_UNSIGNED ?? "",
+    ),
     // Self-hosted builds associated with their own passkey domain (see src/main/auth/passkeys.ts).
     "process.env.RAKAZO_PASSKEY_RP_ID": JSON.stringify(process.env.RAKAZO_PASSKEY_RP_ID ?? ""),
   },

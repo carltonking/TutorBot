@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-01
+
+### Added
+
+- First TutorBot beta for macOS (Apple silicon and Intel), Windows and Linux, with a Counselor that sets up an AI tutor for each of your classes.
+- Everything runs on your own computer: pick **This computer**, create an account that stays on your machine, and connect an AI model with your own API key ([install guide](docs/install.md)).
+- This beta is unsigned, so macOS and Windows ask you to confirm the first launch, and it does not update itself. Download new versions from GitHub Releases.
+
 ## [0.16.0] - 2026-11-24
 
 ### Security
