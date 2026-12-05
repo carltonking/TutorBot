@@ -8,7 +8,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../
 const STABLE_TAG = /^v(\d+)\.(\d+)\.(\d+)$/;
 
 const ALL_PLATFORMS = [
-  { os: "macos-15", artifact: "macos" },
+  { os: "macos-26", artifact: "macos" },
   { os: "ubuntu-24.04", artifact: "linux" },
   { os: "windows-2022", artifact: "windows" },
 ];

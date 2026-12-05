@@ -54,10 +54,10 @@ test("a release must be newer than every published stable release", () => {
 
 test("platforms build every desktop target unless the release is macOS only", () => {
   const all =
-    '[{"os":"macos-15","artifact":"macos"},{"os":"ubuntu-24.04","artifact":"linux"},{"os":"windows-2022","artifact":"windows"}]';
+    '[{"os":"macos-26","artifact":"macos"},{"os":"ubuntu-24.04","artifact":"linux"},{"os":"windows-2022","artifact":"windows"}]';
   assert.equal(JSON.stringify(releasePlatforms("")), all);
   assert.equal(JSON.stringify(releasePlatforms("false")), all);
-  assert.equal(JSON.stringify(releasePlatforms("true")), '[{"os":"macos-15","artifact":"macos"}]');
+  assert.equal(JSON.stringify(releasePlatforms("true")), '[{"os":"macos-26","artifact":"macos"}]');
   assert.throws(() => releasePlatforms("yes"), /must be true or false/);
 });
 
@@ -98,7 +98,7 @@ test("release notes are the version's changelog section without its heading", ()
 test("the command line reports failures on stderr with a failing exit code", (t) => {
   assert.equal(
     execFileSync("node", [script, "platforms", "true"], { encoding: "utf8" }),
-    '[{"os":"macos-15","artifact":"macos"}]\n',
+    '[{"os":"macos-26","artifact":"macos"}]\n',
   );
   const dir = mkdtempSync(path.join(tmpdir(), "desktop-release-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
