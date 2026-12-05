@@ -16,6 +16,29 @@ export interface DeploymentConfig {
 /** Written single-quoted into the stack's `.env`, where Compose takes a quoted value literally. */
 const ENV_SAFE = /^[^'\\\r\n]+$/;
 
+/**
+ * The SMTP secret as people tend to paste it: an unencoded "@" in the address, the spaces Google
+ * shows inside an app password, or no port. Rewritten into one URL with both parts encoded.
+ */
+export function normalizeSmtpUrl(value: string): string {
+  const match = /^(smtps?):\/\/(.+)@([^@/]+?)(?::(\d+))?\/?$/i.exec(value.trim());
+  if (!match) return value;
+  const [, scheme = "", credentials = "", host = "", port] = match;
+  const split = credentials.indexOf(":");
+  if (split < 1) return value;
+  let user: string;
+  let password: string;
+  try {
+    user = decodeURIComponent(credentials.slice(0, split)).trim();
+    password = decodeURIComponent(credentials.slice(split + 1)).replace(/\s+/g, "");
+  } catch {
+    // A broken escape is left for the check below to refuse, rather than guessed at.
+    return value;
+  }
+  const secure = scheme.toLowerCase() === "smtps";
+  return `${scheme.toLowerCase()}://${encodeURIComponent(user)}:${encodeURIComponent(password)}@${host}:${port ?? (secure ? "465" : "587")}`;
+}
+
 function usableSmtpUrl(value: string): boolean {
   if (!URL.canParse(value)) return false;
   const url = new URL(value);
@@ -31,7 +54,8 @@ export function releaseDeploymentConfig(env: Record<string, string | undefined>)
     return value;
   };
   const config: DeploymentConfig = {};
-  const smtpUrl = read("DESKTOP_SMTP_URL");
+  const pasted = read("DESKTOP_SMTP_URL");
+  const smtpUrl = pasted === undefined ? undefined : normalizeSmtpUrl(pasted);
   if (smtpUrl !== undefined) {
     const user = usableSmtpUrl(smtpUrl) ? safeDecode(new URL(smtpUrl).username) : undefined;
     if (!user?.includes("@") || !ENV_SAFE.test(user) || /[<>\s]/.test(user))

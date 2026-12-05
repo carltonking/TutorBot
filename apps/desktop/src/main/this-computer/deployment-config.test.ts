@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   deploymentEnv,
   deploymentMasks,
+  normalizeSmtpUrl,
   parseDeploymentFile,
   releaseDeploymentConfig,
 } from "./deployment-config.js";
@@ -59,6 +60,17 @@ describe("releaseDeploymentConfig", () => {
         DESKTOP_GOOGLE_CLIENT_SECRET: "it's",
       }),
     ).toThrow("DESKTOP_GOOGLE_CLIENT_SECRET");
+  });
+});
+
+describe("normalizeSmtpUrl", () => {
+  it("accepts a plain @ in the address, a spaced app password and a missing port", () => {
+    expect(
+      normalizeSmtpUrl("smtps://tutor.bot@example.com:abcd efgh ijkl mnop@smtp.example.com"),
+    ).toBe("smtps://tutor.bot%40example.com:abcdefghijklmnop@smtp.example.com:465");
+    expect(normalizeSmtpUrl("smtps://tutor.bot%40example.com:abcd@smtp.example.com:465")).toBe(
+      "smtps://tutor.bot%40example.com:abcd@smtp.example.com:465",
+    );
   });
 });
 
