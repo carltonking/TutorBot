@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.4] - 2026-12-04
+
+### Added
+
+- Forgot your password? TutorBot can email you a reset code. New accounts confirm their email with a code.
+- Sign in with Google, when the release includes a Google client.
+
+### Fixed
+
+- TutorBot no longer starts an empty server over your existing data on a Mac where it falls back to Docker.
+
 ## [0.17.3] - 2026-12-02
 
 ### Fixed
