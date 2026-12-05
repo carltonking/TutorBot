@@ -279,6 +279,10 @@ export interface DockerImportTarget {
 export interface NativeStackDeps {
   stackDir: string;
   resourceDir: string;
+  /** TutorBot's lifecycle email copy, read in place by the api and worker. */
+  emailCopyDir?: string;
+  /** Release-provided server settings (deployment-config.ts); they win over the `.env`. */
+  deploymentEnv?: Record<string, string>;
   localWebUrl: string;
   imageTag: string;
   serverBundle: ServerBundle;
@@ -660,6 +664,8 @@ export class NativeStackController extends StackLifecycle {
 
     const computerImage = `${stackEnv.get("RAKAZO_COMPUTER_IMAGE") || COMPUTER_IMAGE}:${this.deps.imageTag}`;
     const appEnv = this.appEnv(stackEnv, {
+      ...this.deps.deploymentEnv,
+      ...(this.deps.emailCopyDir ? { EMAIL_COPY_DIR: this.deps.emailCopyDir } : {}),
       DATABASE_URL: databaseUrl,
       LOCAL_VM_CLI: runtime.cli,
       LOCAL_VM_COMPUTER_IMAGE: computerImage,

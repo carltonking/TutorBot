@@ -47,6 +47,37 @@ builds carry no publisher in their update config, so they accept the first
 signed update; from then on updates must match the publisher. The release is
 only published when every platform produced its installer and update feed.
 
+Account email and Google sign-in (optional; each install's local server uses them):
+
+| Secret                         | Value                                                                                  |
+| ------------------------------ | -------------------------------------------------------------------------------------- |
+| `DESKTOP_SMTP_URL`             | `smtps://<user>%40gmail.com:<app-password>@smtp.gmail.com:465` for a dedicated account |
+| `DESKTOP_GOOGLE_CLIENT_ID`     | Client ID of a Google OAuth client of type **Desktop app**                             |
+| `DESKTOP_GOOGLE_CLIENT_SECRET` | That client's secret                                                                   |
+
+Every platform job runs `apps/desktop/scripts/deployment-config.ts` before packaging. It writes
+`apps/desktop/build/deployment.json` (git-ignored), which the app ships as
+`stack/deployment.json`; the sender is `TutorBot <the SMTP user>`. At every start of This computer
+the app copies these settings into the local server's environment (the stack's `.env` for Docker,
+the process environment without Docker), and the api and worker read TutorBot's email wording from
+`infra/email-copy/tutorbot`, shipped as `stack/email-copy`. A secret that is unset leaves its
+feature off: no password reset or verification email without `DESKTOP_SMTP_URL`, no **Continue
+with Google** without both Google secrets. Setting only one Google secret fails the build. Google
+desktop clients accept the local server's loopback callback,
+`http://127.0.0.1:<port>/api/auth/callback/google`, on any port, so no redirect URI is
+registered. Anyone with the app can read these values from its resources, so use a throwaway
+mailbox and rotate the secrets if they leak.
+
+For a local build, export the same variables before packaging and run the script yourself; it
+prints which features are on, never a value:
+
+```sh
+read -rs DESKTOP_SMTP_URL && export DESKTOP_SMTP_URL
+read -rs DESKTOP_GOOGLE_CLIENT_ID && export DESKTOP_GOOGLE_CLIENT_ID
+read -rs DESKTOP_GOOGLE_CLIENT_SECRET && export DESKTOP_GOOGLE_CLIENT_SECRET
+pnpm exec tsx apps/desktop/scripts/deployment-config.ts
+```
+
 Set a secret from a file without echoing it:
 
 ```sh

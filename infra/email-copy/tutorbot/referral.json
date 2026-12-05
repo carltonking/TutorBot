@@ -1,0 +1,107 @@
+{
+  "en": {
+    "subject": "Invite a friend to TutorBot",
+    "body": "Friends you invite get {weeks} weeks free.",
+    "link": "Copy your invite link",
+    "afterLink": "and send it to a friend.",
+    "signature": "The TutorBot team"
+  },
+  "de": {
+    "subject": "Lade Freunde zu TutorBot ein",
+    "body": "Freunde, die du einlädst, nutzen TutorBot {weeks} Wochen kostenlos.",
+    "link": "Kopiere deinen Einladungslink",
+    "afterLink": "und schick ihn an Freunde.",
+    "signature": "Das TutorBot-Team"
+  },
+  "es": {
+    "subject": "Invita a un amigo a TutorBot",
+    "body": "Tus invitados reciben {weeks} semanas gratis.",
+    "link": "Copia tu enlace de invitación",
+    "afterLink": "y envíaselo a un amigo.",
+    "signature": "El equipo de TutorBot"
+  },
+  "fr": {
+    "subject": "Invitez un ami sur TutorBot",
+    "body": "Les personnes que vous invitez profitent de {weeks} semaines gratuites.",
+    "link": "Copiez votre lien d'invitation",
+    "afterLink": "et envoyez-le à un ami.",
+    "signature": "L'équipe TutorBot"
+  },
+  "he": {
+    "subject": "הזמינו חבר ל-TutorBot",
+    "body": "חברים שתזמינו יקבלו {weeks} שבועות בחינם.",
+    "link": "העתיקו את קישור ההזמנה",
+    "afterLink": "ושלחו אותו לחבר.",
+    "signature": "צוות TutorBot"
+  },
+  "hi": {
+    "subject": "किसी दोस्त को TutorBot पर बुलाएं",
+    "body": "आपके बुलाए दोस्तों को {weeks} हफ़्ते मुफ़्त मिलते हैं।",
+    "link": "अपना आमंत्रण लिंक कॉपी करें",
+    "afterLink": "और किसी दोस्त को भेजें।",
+    "signature": "TutorBot टीम"
+  },
+  "ja": {
+    "subject": "友だちを TutorBot に招待しましょう",
+    "body": "招待した友だちは {weeks} 週間無料で使えます。",
+    "link": "招待リンクをコピー",
+    "afterLink": "して友だちに送りましょう。",
+    "signature": "TutorBot チーム"
+  },
+  "ko": {
+    "subject": "친구를 TutorBot에 초대하세요",
+    "body": "초대받은 친구는 {weeks}주 동안 무료로 사용할 수 있습니다.",
+    "link": "초대 링크를 복사해",
+    "afterLink": "친구에게 보내 보세요.",
+    "signature": "TutorBot 팀"
+  },
+  "nl": {
+    "subject": "Nodig een vriend uit voor TutorBot",
+    "body": "Vrienden die je uitnodigt krijgen {weeks} weken gratis.",
+    "link": "Kopieer je uitnodigingslink",
+    "afterLink": "en stuur hem naar een vriend.",
+    "signature": "Het TutorBot-team"
+  },
+  "pl": {
+    "subject": "Zaproś znajomego do TutorBot",
+    "body": "Zaproszeni znajomi dostają {weeks} tyg. za darmo.",
+    "link": "Skopiuj swój link z zaproszeniem",
+    "afterLink": "i wyślij go znajomemu.",
+    "signature": "Zespół TutorBot"
+  },
+  "pt-BR": {
+    "subject": "Convide um amigo para o TutorBot",
+    "body": "Quem você convidar ganha {weeks} semanas grátis.",
+    "link": "Copie seu link de convite",
+    "afterLink": "e envie para um amigo.",
+    "signature": "Equipe TutorBot"
+  },
+  "ru": {
+    "subject": "Пригласите друга в TutorBot",
+    "body": "Приглашённые друзья получают {weeks} нед. бесплатно.",
+    "link": "Скопируйте ссылку-приглашение",
+    "afterLink": "и отправьте её другу.",
+    "signature": "Команда TutorBot"
+  },
+  "tr": {
+    "subject": "Bir arkadaşınızı TutorBot'a davet edin",
+    "body": "Davet ettiğiniz arkadaşlar {weeks} hafta ücretsiz kullanır.",
+    "link": "Davet bağlantınızı kopyalayın",
+    "afterLink": "ve bir arkadaşınıza gönderin.",
+    "signature": "TutorBot ekibi"
+  },
+  "zh-CN": {
+    "subject": "邀请朋友使用 TutorBot",
+    "body": "你邀请的朋友可免费使用 {weeks} 周。",
+    "link": "复制你的邀请链接",
+    "afterLink": "并发送给朋友。",
+    "signature": "TutorBot 团队"
+  },
+  "zh-TW": {
+    "subject": "邀請朋友使用 TutorBot",
+    "body": "你邀請的朋友可免費使用 {weeks} 週。",
+    "link": "複製你的邀請連結",
+    "afterLink": "並傳送給朋友。",
+    "signature": "TutorBot 團隊"
+  }
+}

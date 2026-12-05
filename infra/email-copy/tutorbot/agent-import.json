@@ -1,0 +1,92 @@
+{
+  "en": {
+    "subject": "Bring your assistant to TutorBot",
+    "intro": "Already using {assistants}? Import it into TutorBot in a few steps.",
+    "other": "Using something else? You can set up TutorBot by hand.",
+    "button": "Import an assistant"
+  },
+  "de": {
+    "subject": "Bring deinen Assistenten zu TutorBot",
+    "intro": "Du nutzt schon {assistants}? Importiere ihn in wenigen Schritten in TutorBot.",
+    "other": "Du nutzt etwas anderes? Du kannst TutorBot auch selbst einrichten.",
+    "button": "Assistenten importieren"
+  },
+  "es": {
+    "subject": "Trae tu asistente a TutorBot",
+    "intro": "¿Ya usas {assistants}? Impórtalo a TutorBot en unos pasos.",
+    "other": "¿Usas otra cosa? Puedes configurar TutorBot a mano.",
+    "button": "Importar un asistente"
+  },
+  "fr": {
+    "subject": "Amenez votre assistant sur TutorBot",
+    "intro": "Vous utilisez déjà {assistants} ? Importez-le dans TutorBot en quelques étapes.",
+    "other": "Vous utilisez autre chose ? Vous pouvez configurer TutorBot vous-même.",
+    "button": "Importer un assistant"
+  },
+  "he": {
+    "subject": "הביאו את העוזר שלכם ל-TutorBot",
+    "intro": "כבר משתמשים ב-{assistants}? אפשר לייבא אותו ל-TutorBot בכמה צעדים.",
+    "other": "משתמשים במשהו אחר? אפשר להגדיר את TutorBot ידנית.",
+    "button": "ייבוא עוזר"
+  },
+  "hi": {
+    "subject": "अपना असिस्टेंट TutorBot पर लाएं",
+    "intro": "पहले से {assistants} इस्तेमाल करते हैं? कुछ ही चरणों में उसे TutorBot में इंपोर्ट करें।",
+    "other": "कुछ और इस्तेमाल करते हैं? आप TutorBot को खुद सेट कर सकते हैं।",
+    "button": "असिस्टेंट इंपोर्ट करें"
+  },
+  "ja": {
+    "subject": "アシスタントを TutorBot に移行しましょう",
+    "intro": "{assistants} をお使いですか? 数ステップで TutorBot にインポートできます。",
+    "other": "ほかのものをお使いの場合は、TutorBot を手動で設定できます。",
+    "button": "アシスタントをインポート"
+  },
+  "ko": {
+    "subject": "사용하던 어시스턴트를 TutorBot으로 옮기세요",
+    "intro": "이미 {assistants}을(를) 사용 중인가요? 몇 단계만에 TutorBot으로 가져올 수 있습니다.",
+    "other": "다른 것을 사용 중이라면 TutorBot을 직접 설정할 수 있습니다.",
+    "button": "어시스턴트 가져오기"
+  },
+  "nl": {
+    "subject": "Neem je assistent mee naar TutorBot",
+    "intro": "Gebruik je al {assistants}? Importeer hem in een paar stappen in TutorBot.",
+    "other": "Gebruik je iets anders? Je kunt TutorBot ook zelf instellen.",
+    "button": "Assistent importeren"
+  },
+  "pl": {
+    "subject": "Przenieś swojego asystenta do TutorBot",
+    "intro": "Używasz już {assistants}? Zaimportuj go do TutorBot w kilku krokach.",
+    "other": "Używasz czegoś innego? Możesz skonfigurować TutorBot ręcznie.",
+    "button": "Importuj asystenta"
+  },
+  "pt-BR": {
+    "subject": "Traga seu assistente para o TutorBot",
+    "intro": "Já usa {assistants}? Importe para o TutorBot em poucos passos.",
+    "other": "Usa outra coisa? Você pode configurar o TutorBot manualmente.",
+    "button": "Importar um assistente"
+  },
+  "ru": {
+    "subject": "Перенесите своего ассистента в TutorBot",
+    "intro": "Уже пользуетесь {assistants}? Импортируйте его в TutorBot за несколько шагов.",
+    "other": "Пользуетесь чем-то другим? TutorBot можно настроить вручную.",
+    "button": "Импортировать ассистента"
+  },
+  "tr": {
+    "subject": "Asistanınızı TutorBot'a taşıyın",
+    "intro": "{assistants} mı kullanıyorsunuz? Birkaç adımda TutorBot'a aktarın.",
+    "other": "Başka bir şey mi kullanıyorsunuz? TutorBot'u elle kurabilirsiniz.",
+    "button": "Asistan içe aktar"
+  },
+  "zh-CN": {
+    "subject": "把你的助手带到 TutorBot",
+    "intro": "已经在用 {assistants}？只需几步即可导入 TutorBot。",
+    "other": "在用其他工具？你也可以手动设置 TutorBot。",
+    "button": "导入助手"
+  },
+  "zh-TW": {
+    "subject": "把你的助理帶到 TutorBot",
+    "intro": "已經在用 {assistants}？只要幾個步驟就能匯入 TutorBot。",
+    "other": "在用其他工具？你也可以手動設定 TutorBot。",
+    "button": "匯入助理"
+  }
+}

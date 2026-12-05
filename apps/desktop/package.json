@@ -71,6 +71,18 @@
       {
         "from": "../../infra/compose/.env.images.example",
         "to": "stack/.env.images.example"
+      },
+      {
+        "from": "../../infra/compose/docker-compose.desktop.yml",
+        "to": "stack/docker-compose.desktop.yml"
+      },
+      {
+        "from": "../../infra/email-copy/tutorbot",
+        "to": "stack/email-copy"
+      },
+      {
+        "from": "build/deployment.json",
+        "to": "stack/deployment.json"
       }
     ],
     "extraMetadata": {

@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
-import { copyFile, lstat, mkdir, readFile } from "node:fs/promises";
+import { copyFile, cp, lstat, mkdir, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:net";
 import path from "node:path";
 import type { DesktopLocalStackState } from "@rakazo/contracts";
 import { t } from "../i18n.js";
 import { readPrivateFile, writePrivateFile } from "../setup/setup-store.js";
+import { DEPLOYMENT_FILE, parseDeploymentFile } from "./deployment-config.js";
 import type { DockerFailureKind, RunDocker, RunDockerResult } from "./docker-cli.js";
 import {
   classifyDockerFailure,
@@ -16,6 +17,11 @@ import {
 export const STACK_DIR_NAME = "stack";
 export const STACK_PROJECT_NAME = "rakazo-desktop";
 export const STACK_COMPOSE_FILE = "docker-compose.images.yml";
+/** This computer's additions to the shared Compose file: TutorBot's email copy, mounted. */
+export const STACK_DESKTOP_COMPOSE_FILE = "docker-compose.desktop.yml";
+export const STACK_EMAIL_COPY_DIR = "email-copy";
+/** Where the api and worker images read email copy, and where the desktop file mounts it. */
+const CONTAINER_EMAIL_COPY_DIR = "/app/email-copy";
 export const STACK_ENV_TEMPLATE = ".env.images.example";
 export const STACK_ENV_FILE = ".env";
 export const STACK_WEB_URL_FILE = ".desktop-web-url";
@@ -88,6 +94,29 @@ export function stackResourceDir(input: {
 }): string {
   if (input.packaged) return path.join(input.resourcesPath, STACK_DIR_NAME);
   return path.resolve(input.appPath, "..", "..", "infra", "compose");
+}
+
+/**
+ * What the release ships for the local server: the Compose resources, TutorBot's email copy and
+ * the deployment settings the release build baked in. A development run reads the repository's
+ * copy and `apps/desktop/build/deployment.json` when a local build wrote one.
+ */
+export async function stackResources(input: {
+  packaged: boolean;
+  resourcesPath: string;
+  appPath: string;
+}): Promise<{ resourceDir: string; emailCopyDir: string; deploymentEnv: Record<string, string> }> {
+  const resourceDir = stackResourceDir(input);
+  const deploymentFile = input.packaged
+    ? path.join(resourceDir, DEPLOYMENT_FILE)
+    : path.join(input.appPath, "build", DEPLOYMENT_FILE);
+  return {
+    resourceDir,
+    emailCopyDir: input.packaged
+      ? path.join(resourceDir, STACK_EMAIL_COPY_DIR)
+      : path.resolve(input.appPath, "..", "..", "infra", "email-copy", "tutorbot"),
+    deploymentEnv: parseDeploymentFile(await readPrivateFile(deploymentFile, 64 * 1024)),
+  };
 }
 
 const STABLE_VERSION = /^\d+\.\d+\.\d+$/;
@@ -189,6 +218,51 @@ export async function ensureStackEnv(
   // Missing files (and a final symlink) are created below.
   await writePrivateFile(destination, renderStackEnv(template, randomHex));
   return "created";
+}
+
+const ASSIGNMENT = /^[\t ]*(?:export[\t ]+)?([^\s=#]+)[\t ]*=/;
+
+/**
+ * Sets each of `values` in a `.env`: its first assignment is replaced, later ones dropped and a
+ * missing one appended, and every other line stays as it was. Values hold no quote, backslash or
+ * line break (deployment-config.ts), so single quotes keep them literal for Compose. When the
+ * rewrite would change how any other line reads (a quoted value spanning lines), the assignments
+ * are appended instead, since the last one wins.
+ */
+export function setStackEnvValues(env: string, values: Record<string, string>): string {
+  const names = Object.keys(values);
+  if (names.length === 0) return env;
+  const line = (name: string) => `${name}='${values[name]}'`;
+  const written = new Set<string>();
+  const lines: string[] = [];
+  for (const current of env.split("\n")) {
+    const name = ASSIGNMENT.exec(current)?.[1];
+    if (name === undefined || !Object.hasOwn(values, name)) lines.push(current);
+    else if (!written.has(name)) {
+      written.add(name);
+      lines.push(line(name));
+    }
+  }
+  if (lines.at(-1) === "") lines.pop();
+  lines.push(...names.filter((name) => !written.has(name)).map(line));
+  const rewritten = `${lines.join("\n")}\n`;
+  const before = parseStackEnv(env);
+  const after = parseStackEnv(rewritten);
+  const faithful =
+    [...before].every(
+      ([name, value]) => Object.hasOwn(values, name) || after.get(name) === value,
+    ) && names.every((name) => after.get(name) === values[name]);
+  if (faithful) return rewritten;
+  const separator = env === "" || env.endsWith("\n") ? "" : "\n";
+  return `${env}${separator}${names.map(line).join("\n")}\n`;
+}
+
+/** Writes the release's settings into the stack's `.env` (already created), only when they changed. */
+export async function updateStackEnv(dir: string, values: Record<string, string>): Promise<void> {
+  const destination = path.join(dir, STACK_ENV_FILE);
+  const current = await readFile(destination, "utf8");
+  const next = setStackEnvValues(current, values);
+  if (next !== current) await writePrivateFile(destination, next);
 }
 
 const STACK_TOKEN = /^[a-f0-9]{64}$/;
@@ -374,6 +448,10 @@ export interface LocalStackDeps {
   now?: () => number;
   stackDir: string;
   resourceDir: string;
+  /** TutorBot's lifecycle email copy, copied beside the Compose file and mounted for the api and worker. */
+  emailCopyDir?: string;
+  /** Release-provided server settings (deployment-config.ts), set in the `.env` on every start. */
+  deploymentEnv?: Record<string, string>;
   localWebUrl: string;
   allocatePort?: () => Promise<number>;
   imageTag: string;
@@ -703,12 +781,17 @@ export class LocalStackController extends StackLifecycle {
     this.dockerAppLaunch = undefined;
 
     this.push({ type: "prepare" });
-    await copyFile(
-      path.join(this.deps.resourceDir, STACK_COMPOSE_FILE),
-      path.join(this.deps.stackDir, STACK_COMPOSE_FILE),
-    );
+    for (const file of [STACK_COMPOSE_FILE, STACK_DESKTOP_COMPOSE_FILE]) {
+      await copyFile(path.join(this.deps.resourceDir, file), path.join(this.deps.stackDir, file));
+    }
+    // Replaced whole so copy a newer release dropped does not linger; Compose mounts it read-only.
+    const emailCopy = path.join(this.deps.stackDir, STACK_EMAIL_COPY_DIR);
+    await rm(emailCopy, { recursive: true, force: true });
+    if (this.deps.emailCopyDir) await cp(this.deps.emailCopyDir, emailCopy, { recursive: true });
+    else await mkdir(emailCopy, { mode: 0o700 });
     const template = await readFile(path.join(this.deps.resourceDir, STACK_ENV_TEMPLATE), "utf8");
     await ensureStackEnv(this.deps.stackDir, template, this.deps.randomHex);
+    await updateStackEnv(this.deps.stackDir, this.deps.deploymentEnv ?? {});
     const stackToken = await ensureStackToken(this.deps.stackDir, this.deps.randomHex);
     this.currentStackToken = stackToken;
 
@@ -827,6 +910,7 @@ export class LocalStackController extends StackLifecycle {
         CONTENT_ENCRYPTION: "off",
         // Only this computer can reach the stack, so its own model and tool servers are fair game.
         MCP_ALLOW_PRIVATE_ENDPOINT: "true",
+        EMAIL_COPY_DIR: CONTAINER_EMAIL_COPY_DIR,
         ...(this.currentStackToken === null
           ? {}
           : { RAKAZO_DESKTOP_STACK_TOKEN: this.currentStackToken }),
@@ -853,6 +937,10 @@ export class LocalStackController extends StackLifecycle {
         STACK_ENV_FILE,
         "-f",
         STACK_COMPOSE_FILE,
+        // A stack an older release set up has none until its next start copies it in.
+        ...(this.deps.exists(path.join(this.deps.stackDir, STACK_DESKTOP_COMPOSE_FILE))
+          ? ["-f", STACK_DESKTOP_COMPOSE_FILE]
+          : []),
         "--project-name",
         STACK_PROJECT_NAME,
         ...args,

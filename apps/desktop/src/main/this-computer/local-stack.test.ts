@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Deferred } from "@rakazo/core/test-async";
@@ -21,15 +21,19 @@ import {
   renderStackEnv,
   resolveImageTag,
   STACK_COMPOSE_FILE,
+  STACK_DESKTOP_COMPOSE_FILE,
+  STACK_EMAIL_COPY_DIR,
   STACK_ENV_FILE,
   STACK_ENV_TEMPLATE,
   STACK_OUTPUT_LINES,
   STACK_PROJECT_NAME,
   STACK_TOKEN_FILE,
   STACK_WEB_URL_FILE,
+  setStackEnvValues,
   stackDir,
   stackFailureMessage,
   stackResourceDir,
+  stackResources,
 } from "./local-stack.js";
 
 const COMPOSE_DIR = path.resolve(
@@ -92,6 +96,80 @@ describe("stack locations", () => {
     expect(
       stackResourceDir({ packaged: false, resourcesPath: "/x", appPath: "/repo/apps/desktop" }),
     ).toBe(path.resolve("/repo/infra/compose"));
+  });
+});
+
+describe("stackResources", () => {
+  let root: string;
+  beforeEach(async () => {
+    root = await mkdtemp(path.join(tmpdir(), "rakazo-resources-"));
+    await mkdir(path.join(root, "stack"));
+  });
+  afterEach(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
+  const packaged = () => stackResources({ packaged: true, resourcesPath: root, appPath: "/x" });
+
+  it("reads the release's settings and email copy from the bundle's stack resources", async () => {
+    await writeFile(
+      path.join(root, "stack", "deployment.json"),
+      JSON.stringify({ googleClientId: "client", googleClientSecret: "secret" }),
+    );
+    await expect(packaged()).resolves.toEqual({
+      resourceDir: path.join(root, "stack"),
+      emailCopyDir: path.join(root, "stack", STACK_EMAIL_COPY_DIR),
+      deploymentEnv: { GOOGLE_CLIENT_ID: "client", GOOGLE_CLIENT_SECRET: "secret" },
+    });
+  });
+
+  it("starts with no release settings when the file is missing or unreadable", async () => {
+    expect((await packaged()).deploymentEnv).toEqual({});
+    await writeFile(path.join(root, "stack", "deployment.json"), '{"smtpUrl": "smtps://u:p@h');
+    expect((await packaged()).deploymentEnv).toEqual({});
+  });
+
+  it("uses the repository's email copy in development", async () => {
+    const resources = await stackResources({
+      packaged: false,
+      resourcesPath: "/x",
+      appPath: path.join(root, "apps", "desktop"),
+    });
+    expect(resources.emailCopyDir).toBe(path.join(root, "infra", "email-copy", "tutorbot"));
+    expect(resources.deploymentEnv).toEqual({});
+  });
+});
+
+describe("setStackEnvValues", () => {
+  it("replaces only the named keys, keeping every other line, and appends missing ones", () => {
+    const env = "# Mail\nSMTP_URL=\nBETTER_AUTH_SECRET=keep\nSMTP_URL=old\nEMAIL_FROM=x\n";
+    const next = setStackEnvValues(env, {
+      SMTP_URL: "smtps://a%40b:p@h:465",
+      EMAIL_FROM: "TutorBot <a@b>",
+      GOOGLE_CLIENT_ID: "id",
+    });
+    expect(next).toBe(
+      "# Mail\nSMTP_URL='smtps://a%40b:p@h:465'\nBETTER_AUTH_SECRET=keep\n" +
+        "EMAIL_FROM='TutorBot <a@b>'\nGOOGLE_CLIENT_ID='id'\n",
+    );
+    expect(Object.fromEntries(parseStackEnv(next))).toEqual({
+      SMTP_URL: "smtps://a%40b:p@h:465",
+      BETTER_AUTH_SECRET: "keep",
+      EMAIL_FROM: "TutorBot <a@b>",
+      GOOGLE_CLIENT_ID: "id",
+    });
+    expect(setStackEnvValues(next, { SMTP_URL: "smtps://a%40b:p@h:465" })).toBe(next);
+  });
+
+  it("leaves the file as it is with no values", () => {
+    expect(setStackEnvValues("A=1", {})).toBe("A=1");
+  });
+
+  it("appends instead when a rewrite would change a quoted value spanning lines", () => {
+    const env = 'NOTE="first\nSMTP_URL=inside"\n';
+    const next = setStackEnvValues(env, { SMTP_URL: "smtps://new" });
+    expect(next).toBe(`${env}SMTP_URL='smtps://new'\n`);
+    expect(parseStackEnv(next).get("NOTE")).toBe("first\nSMTP_URL=inside");
+    expect(parseStackEnv(next).get("SMTP_URL")).toBe("smtps://new");
   });
 });
 
@@ -591,6 +669,60 @@ describe("LocalStackController", () => {
       expect((await stat(path.join(stackPath, STACK_ENV_FILE))).mode & 0o777).toBe(0o600);
       expect((await stat(stackPath)).mode & 0o777).toBe(0o700);
     }
+  });
+
+  it("mounts TutorBot's email copy and sets the release's settings in .env on every start", async () => {
+    const dir = path.join(root, "stack");
+    await mkdir(path.join(dir, STACK_EMAIL_COPY_DIR), { recursive: true });
+    await writeFile(path.join(dir, STACK_EMAIL_COPY_DIR, "stale.json"), "{}");
+    await writeFile(
+      path.join(dir, STACK_ENV_FILE),
+      `POSTGRES_APP_PASSWORD=keep\nSMTP_URL=smtps://old\nOPENROUTER_API_KEY=mine\n`,
+    );
+    const emailCopyDir = path.join(root, "copy");
+    await mkdir(emailCopyDir);
+    await writeFile(path.join(emailCopyDir, "welcome.json"), '{"en":{}}');
+    const deploymentEnv = {
+      EMAIL_PROVIDER: "smtp",
+      SMTP_URL: "smtps://new",
+      EMAIL_FROM: "T <a@b>",
+    };
+    const stack = controller(
+      {
+        exists: (file) => file === "/usr/bin/docker" || existsSync(file),
+        emailCopyDir,
+        deploymentEnv,
+      },
+      // The extra file shifts each subcommand two places past where `ok` reads it.
+      (args) => ok(args[5] === "-f" ? [...args.slice(0, 5), ...args.slice(7)] : args),
+    );
+    expect((await stack.start()).phase).toBe("ready");
+
+    await expect(readFile(path.join(dir, STACK_ENV_FILE), "utf8")).resolves.toBe(
+      "POSTGRES_APP_PASSWORD=keep\nSMTP_URL='smtps://new'\nOPENROUTER_API_KEY=mine\n" +
+        "EMAIL_PROVIDER='smtp'\nEMAIL_FROM='T <a@b>'\n",
+    );
+    await expect(readdir(path.join(dir, STACK_EMAIL_COPY_DIR))).resolves.toEqual(["welcome.json"]);
+    await expect(readFile(path.join(dir, STACK_DESKTOP_COMPOSE_FILE), "utf8")).resolves.toContain(
+      `./${STACK_EMAIL_COPY_DIR}:/app/email-copy:ro`,
+    );
+    const up = calls.find((call) => call.args.includes("up"));
+    expect(up?.args.slice(3, 7)).toEqual([
+      "-f",
+      STACK_COMPOSE_FILE,
+      "-f",
+      STACK_DESKTOP_COMPOSE_FILE,
+    ]);
+    expect(up?.env.EMAIL_COPY_DIR).toBe("/app/email-copy");
+  });
+
+  it("leaves .env untouched when the release ships no settings", async () => {
+    const dir = path.join(root, "stack");
+    await mkdir(dir, { recursive: true });
+    const env = `POSTGRES_APP_PASSWORD=keep\nSMTP_URL=\nGOOGLE_CLIENT_ID=\n`;
+    await writeFile(path.join(dir, STACK_ENV_FILE), env);
+    expect((await controller({ deploymentEnv: {} }).start()).phase).toBe("ready");
+    await expect(readFile(path.join(dir, STACK_ENV_FILE), "utf8")).resolves.toBe(env);
   });
 
   it("keeps lifecycle commands off the standalone project despite environment overrides", async () => {

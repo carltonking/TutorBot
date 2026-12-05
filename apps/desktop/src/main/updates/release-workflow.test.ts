@@ -201,6 +201,24 @@ describe("desktop release workflow", () => {
     expect(workflow).toContain("flags=(--prerelease)");
   });
 
+  it("writes the shipped deployment settings once, ungated, before any package step", () => {
+    const name = "Write the deployment settings the app ships";
+    const at = workflow.indexOf(`- name: ${name}\n`);
+    const step = workflow.slice(at).split("\n      - ")[0];
+    expect(step).not.toContain("if:");
+    expect(step).toContain("pnpm exec tsx apps/desktop/scripts/deployment-config.ts");
+    for (const secret of [
+      "DESKTOP_SMTP_URL",
+      "DESKTOP_GOOGLE_CLIENT_ID",
+      "DESKTOP_GOOGLE_CLIENT_SECRET",
+    ]) {
+      expect(step).toContain(`${secret}: ${expression(`secrets.${secret}`)}`);
+      expect(workflow.split(`secrets.${secret}`)).toHaveLength(2);
+    }
+    expect(at).toBeGreaterThan(0);
+    expect(at).toBeLessThan(workflow.indexOf("electron-builder"));
+  });
+
   it("builds an unsigned beta that never checks for updates", () => {
     const build = readFileSync(
       path.resolve(import.meta.dirname, "../../../scripts/build.mjs"),

@@ -112,7 +112,7 @@ import {
   readStackWebUrl,
   resolveImageTag,
   stackDir,
-  stackResourceDir,
+  stackResources,
 } from "./this-computer/local-stack.js";
 import type { ServerBundle } from "./this-computer/mac-runtime.js";
 import { nativeStackEligible, readServerBundle } from "./this-computer/mac-runtime.js";
@@ -691,7 +691,7 @@ app.whenReady().then(async () => {
   });
   desktop.currentSetup = await readSetup(userDataDir);
   const userStackDir = stackDir(userDataDir);
-  const resourceDir = stackResourceDir({
+  const resources = await stackResources({
     packaged: app.isPackaged,
     resourcesPath: process.resourcesPath,
     appPath: app.getAppPath(),
@@ -748,7 +748,7 @@ app.whenReady().then(async () => {
   };
   const stackDeps = {
     stackDir: userStackDir,
-    resourceDir,
+    ...resources,
     localWebUrl,
     imageTag,
     run: runDocker,

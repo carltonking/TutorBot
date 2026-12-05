@@ -1,0 +1,92 @@
+{
+  "en": {
+    "subject": "Connect a model to start chatting",
+    "intro": "TutorBot needs an AI model before it can answer you.",
+    "connect": "Sign in with your {subscriptions} subscription, or add an API key.",
+    "button": "Connect a model"
+  },
+  "de": {
+    "subject": "Verbinde ein Modell, um loszulegen",
+    "intro": "TutorBot braucht ein KI-Modell, bevor es dir antworten kann.",
+    "connect": "Melde dich mit deinem {subscriptions}-Abo an oder füge einen API-Schlüssel hinzu.",
+    "button": "Modell verbinden"
+  },
+  "es": {
+    "subject": "Conecta un modelo para empezar",
+    "intro": "TutorBot necesita un modelo de IA para poder responderte.",
+    "connect": "Inicia sesión con tu suscripción de {subscriptions} o añade una clave de API.",
+    "button": "Conectar un modelo"
+  },
+  "fr": {
+    "subject": "Connectez un modèle pour commencer",
+    "intro": "TutorBot a besoin d'un modèle d'IA pour vous répondre.",
+    "connect": "Connectez-vous avec votre abonnement {subscriptions}, ou ajoutez une clé API.",
+    "button": "Connecter un modèle"
+  },
+  "he": {
+    "subject": "חברו מודל כדי להתחיל",
+    "intro": "TutorBot צריך מודל AI כדי לענות לכם.",
+    "connect": "התחברו עם המינוי שלכם ל-{subscriptions}, או הוסיפו מפתח API.",
+    "button": "חיבור מודל"
+  },
+  "hi": {
+    "subject": "बातचीत शुरू करने के लिए मॉडल जोड़ें",
+    "intro": "आपको जवाब देने से पहले TutorBot को एक AI मॉडल चाहिए।",
+    "connect": "अपनी {subscriptions} सदस्यता से साइन इन करें, या API कुंजी जोड़ें।",
+    "button": "मॉडल जोड़ें"
+  },
+  "ja": {
+    "subject": "モデルを接続して始めましょう",
+    "intro": "TutorBot が回答するには AI モデルが必要です。",
+    "connect": "{subscriptions} のサブスクリプションでサインインするか、API キーを追加してください。",
+    "button": "モデルを接続"
+  },
+  "ko": {
+    "subject": "모델을 연결하고 대화를 시작하세요",
+    "intro": "TutorBot이 답하려면 AI 모델이 필요합니다.",
+    "connect": "{subscriptions} 구독으로 로그인하거나 API 키를 추가하세요.",
+    "button": "모델 연결"
+  },
+  "nl": {
+    "subject": "Koppel een model om te beginnen",
+    "intro": "TutorBot heeft een AI-model nodig om je te kunnen antwoorden.",
+    "connect": "Log in met je {subscriptions}-abonnement of voeg een API-sleutel toe.",
+    "button": "Model koppelen"
+  },
+  "pl": {
+    "subject": "Połącz model, aby zacząć",
+    "intro": "TutorBot potrzebuje modelu AI, żeby móc Ci odpowiadać.",
+    "connect": "Zaloguj się subskrypcją {subscriptions} albo dodaj klucz API.",
+    "button": "Połącz model"
+  },
+  "pt-BR": {
+    "subject": "Conecte um modelo para começar",
+    "intro": "O TutorBot precisa de um modelo de IA para responder você.",
+    "connect": "Entre com sua assinatura do {subscriptions} ou adicione uma chave de API.",
+    "button": "Conectar um modelo"
+  },
+  "ru": {
+    "subject": "Подключите модель, чтобы начать",
+    "intro": "TutorBot нужна модель ИИ, чтобы отвечать вам.",
+    "connect": "Войдите с подпиской {subscriptions} или добавьте ключ API.",
+    "button": "Подключить модель"
+  },
+  "tr": {
+    "subject": "Başlamak için bir model bağlayın",
+    "intro": "TutorBot'un size yanıt verebilmesi için bir yapay zekâ modeli gerekir.",
+    "connect": "{subscriptions} aboneliğinizle oturum açın veya bir API anahtarı ekleyin.",
+    "button": "Model bağla"
+  },
+  "zh-CN": {
+    "subject": "连接模型，开始对话",
+    "intro": "TutorBot 需要一个 AI 模型才能回答你。",
+    "connect": "使用你的 {subscriptions} 订阅登录，或添加 API 密钥。",
+    "button": "连接模型"
+  },
+  "zh-TW": {
+    "subject": "連接模型，開始對話",
+    "intro": "TutorBot 需要 AI 模型才能回答你。",
+    "connect": "使用你的 {subscriptions} 訂閱登入，或新增 API 金鑰。",
+    "button": "連接模型"
+  }
+}

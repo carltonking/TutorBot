@@ -1,0 +1,10 @@
+# This computer only: the desktop app layers this over docker-compose.images.yml and copies
+# TutorBot's lifecycle email copy (infra/email-copy/tutorbot) beside it, so the api and worker read
+# it at the image's EMAIL_COPY_DIR.
+services:
+  api:
+    volumes:
+      - ./email-copy:/app/email-copy:ro
+  worker:
+    volumes:
+      - ./email-copy:/app/email-copy:ro

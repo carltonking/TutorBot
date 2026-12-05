@@ -53,6 +53,8 @@ TutorBot may need Docker Desktop, a free app that runs TutorBot in the backgroun
 
 On the first screen choose **This computer**. TutorBot starts, which can take a few minutes the first time. Then create your account. It stays on your computer: it is not an account on a website, and nobody else can sign in to it.
 
+You can also choose **Continue with Google** instead of a password. If you forget your password, choose **Forgot password?** on the sign-in screen and TutorBot emails you a reset link. Both need an internet connection, and Google sign-in appears only in releases built with it.
+
 ## 5. Connect an AI model
 
 TutorBot needs an AI model to teach. Open the model settings and add a key from a provider. Anthropic is the recommended choice.

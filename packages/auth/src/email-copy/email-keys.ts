@@ -1,6 +1,7 @@
 /**
  * The lifecycle emails whose wording a deployment supplies (deployment-copy.ts), each key's
- * `{placeholders}`. This repository holds no wording for them; adding an email or key starts here.
+ * `{placeholders}`. Code holds no wording for them (TutorBot's own is in infra/email-copy/tutorbot);
+ * adding an email or key starts here.
  */
 export const EMAIL_COPY_KEYS = {
   welcome: {

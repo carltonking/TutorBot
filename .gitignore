@@ -21,6 +21,8 @@ apps/**/data
 apps/web/dist
 apps/desktop/dist
 apps/desktop/out
+# Release secrets baked into the desktop app by apps/desktop/scripts/deployment-config.ts
+apps/desktop/build/deployment.json
 apps/desktop/e2e/screenshots
 apps/mobile/.expo
 apps/mobile/dist

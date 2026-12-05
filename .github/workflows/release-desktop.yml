@@ -129,6 +129,14 @@ jobs:
           RAKAZO_DESKTOP_RELEASE: "1"
           # Unsigned builds cannot verify or apply their own updates, so they never check for them.
           RAKAZO_DESKTOP_UNSIGNED: ${{ needs.validate.outputs.unsigned == 'true' && '1' || '' }}
+      # Every package step below ships this file, signed or not. An unset secret leaves that
+      # feature off; the script masks the values it derives and never prints one.
+      - name: Write the deployment settings the app ships
+        env:
+          DESKTOP_SMTP_URL: ${{ secrets.DESKTOP_SMTP_URL }}
+          DESKTOP_GOOGLE_CLIENT_ID: ${{ secrets.DESKTOP_GOOGLE_CLIENT_ID }}
+          DESKTOP_GOOGLE_CLIENT_SECRET: ${{ secrets.DESKTOP_GOOGLE_CLIENT_SECRET }}
+        run: pnpm exec tsx apps/desktop/scripts/deployment-config.ts
       - name: Build the server bundle This computer downloads on Apple silicon
         if: runner.os == 'macOS'
         shell: bash

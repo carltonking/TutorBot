@@ -252,6 +252,36 @@ describe("NativeStackController", () => {
     }
   });
 
+  it("gives the API and worker the release's settings, over the .env's, and its email copy", async () => {
+    await mkdir(stackDir, { recursive: true });
+    await writeFile(path.join(stackDir, ".env"), `${TEMPLATE}SMTP_URL=smtps://mine\n`);
+    const deploymentEnv = { SMTP_URL: "smtps://release", GOOGLE_CLIENT_ID: "client" };
+    const { deps, byName } = harness({ deploymentEnv, emailCopyDir: "/Resources/email-copy" });
+    const controller = new NativeStackController(deps);
+    expect((await controller.start()).phase).toBe("ready");
+    await controller.stop();
+
+    for (const name of ["apps/api/dist/index.js", "apps/worker/dist/index.js"]) {
+      expect(byName(name)[0]?.env).toMatchObject({
+        ...deploymentEnv,
+        EMAIL_COPY_DIR: "/Resources/email-copy",
+      });
+    }
+    expect(byName("apps/web/dist-server/index.js")[0]?.env).not.toHaveProperty("SMTP_URL");
+  });
+
+  it("leaves email and Google sign-in off without release settings", async () => {
+    const { deps, byName } = harness();
+    const controller = new NativeStackController(deps);
+    expect((await controller.start()).phase).toBe("ready");
+    await controller.stop();
+
+    const api = byName("apps/api/dist/index.js")[0]?.env ?? {};
+    for (const name of ["SMTP_URL", "EMAIL_PROVIDER", "GOOGLE_CLIENT_ID", "EMAIL_COPY_DIR"]) {
+      expect(api).not.toHaveProperty(name);
+    }
+  });
+
   it("uses the PATH set in stack/.env for the API and worker", async () => {
     await mkdir(stackDir, { recursive: true });
     await writeFile(path.join(stackDir, ".env"), `${TEMPLATE}PATH=/configured/bin:/usr/bin\n`);
