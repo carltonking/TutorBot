@@ -134,6 +134,8 @@ jobs:
       - name: Write the deployment settings the app ships
         env:
           DESKTOP_SMTP_URL: ${{ secrets.DESKTOP_SMTP_URL }}
+          DESKTOP_SMTP_USER: ${{ secrets.DESKTOP_SMTP_USER }}
+          DESKTOP_SMTP_PASSWORD: ${{ secrets.DESKTOP_SMTP_PASSWORD }}
           DESKTOP_GOOGLE_CLIENT_ID: ${{ secrets.DESKTOP_GOOGLE_CLIENT_ID }}
           DESKTOP_GOOGLE_CLIENT_SECRET: ${{ secrets.DESKTOP_GOOGLE_CLIENT_SECRET }}
         run: pnpm exec tsx apps/desktop/scripts/deployment-config.ts

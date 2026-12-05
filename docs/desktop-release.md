@@ -49,11 +49,12 @@ only published when every platform produced its installer and update feed.
 
 Account email and Google sign-in (optional; each install's local server uses them):
 
-| Secret                         | Value                                                                                  |
-| ------------------------------ | -------------------------------------------------------------------------------------- |
-| `DESKTOP_SMTP_URL`             | `smtps://<user>%40gmail.com:<app-password>@smtp.gmail.com:465` for a dedicated account |
-| `DESKTOP_GOOGLE_CLIENT_ID`     | Client ID of a Google OAuth client of type **Desktop app**                             |
-| `DESKTOP_GOOGLE_CLIENT_SECRET` | That client's secret                                                                   |
+| Secret                         | Value                                                                                      |
+| ------------------------------ | ------------------------------------------------------------------------------------------ |
+| `DESKTOP_SMTP_USER`            | The dedicated Gmail address that sends account email, such as `tutorbot.noreply@gmail.com` |
+| `DESKTOP_SMTP_PASSWORD`        | That account's Google app password (spaces are fine)                                       |
+| `DESKTOP_GOOGLE_CLIENT_ID`     | Client ID of a Google OAuth client of type **Desktop app**                                 |
+| `DESKTOP_GOOGLE_CLIENT_SECRET` | That client's secret                                                                       |
 
 Every platform job runs `apps/desktop/scripts/deployment-config.ts` before packaging. It writes
 `apps/desktop/build/deployment.json` (git-ignored), which the app ships as

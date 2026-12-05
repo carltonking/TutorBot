@@ -1,5 +1,5 @@
 // Writes build/deployment.json, which electron-builder ships as the app's stack/deployment.json, from
-// DESKTOP_SMTP_URL, DESKTOP_GOOGLE_CLIENT_ID and DESKTOP_GOOGLE_CLIENT_SECRET (the release
+// DESKTOP_SMTP_USER and DESKTOP_SMTP_PASSWORD (or DESKTOP_SMTP_URL), DESKTOP_GOOGLE_CLIENT_ID and DESKTOP_GOOGLE_CLIENT_SECRET (the release
 // workflow's secrets; set the same variables for a local build). Unset ones are left out, which
 // leaves that feature off. Run before electron-builder; it never prints a value. The file is
 // git-ignored: never commit it.

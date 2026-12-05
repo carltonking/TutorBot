@@ -63,6 +63,28 @@ describe("releaseDeploymentConfig", () => {
   });
 });
 
+describe("separate SMTP address and app password", () => {
+  it("builds the Gmail SMTP URL from the address and a spaced app password", () => {
+    const config = releaseDeploymentConfig({
+      DESKTOP_SMTP_USER: "tutor.bot@example.com",
+      DESKTOP_SMTP_PASSWORD: "abcd efgh ijkl mnop",
+    });
+    expect(config.smtpUrl).toBe(
+      "smtps://tutor.bot%40example.com:abcdefghijklmnop@smtp.gmail.com:465",
+    );
+    expect(config.emailFrom).toBe("TutorBot <tutor.bot@example.com>");
+  });
+
+  it("says which part is missing without repeating the value", () => {
+    expect(() =>
+      releaseDeploymentConfig({ DESKTOP_SMTP_USER: "tutor.bot", DESKTOP_SMTP_PASSWORD: "x" }),
+    ).toThrow("whole sending address");
+    expect(() => releaseDeploymentConfig({ DESKTOP_SMTP_URL: "abcdefghijklmnop" })).toThrow(
+      "must start with smtps://",
+    );
+  });
+});
+
 describe("normalizeSmtpUrl", () => {
   it("accepts a plain @ in the address, a spaced app password and a missing port", () => {
     expect(

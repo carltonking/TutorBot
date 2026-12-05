@@ -45,6 +45,18 @@ function usableSmtpUrl(value: string): boolean {
   return (url.protocol === "smtps:" || url.protocol === "smtp:") && Boolean(url.password);
 }
 
+/** Which part of an unusable SMTP URL is wrong, without repeating any of it. */
+function smtpUrlProblem(value: string): string {
+  const fix =
+    "Easier: set DESKTOP_SMTP_USER (the address) and DESKTOP_SMTP_PASSWORD (the app password).";
+  if (!/^smtps?:\/\//i.test(value)) return `DESKTOP_SMTP_URL must start with smtps://. ${fix}`;
+  if (!value.includes("@")) return `DESKTOP_SMTP_URL has no address or server part. ${fix}`;
+  if (!URL.canParse(value)) return `DESKTOP_SMTP_URL is not a valid address. ${fix}`;
+  const url = new URL(value);
+  if (!url.password) return `DESKTOP_SMTP_URL has no password after the address. ${fix}`;
+  return `DESKTOP_SMTP_URL's address must be a whole email address, such as name@gmail.com. ${fix}`;
+}
+
 /** The build side: the release secrets as the config file holds them, leaving out unset ones. */
 export function releaseDeploymentConfig(env: Record<string, string | undefined>): DeploymentConfig {
   const read = (name: string) => {
@@ -54,14 +66,22 @@ export function releaseDeploymentConfig(env: Record<string, string | undefined>)
     return value;
   };
   const config: DeploymentConfig = {};
-  const pasted = read("DESKTOP_SMTP_URL");
+  const smtpUser = read("DESKTOP_SMTP_USER");
+  const smtpPassword = read("DESKTOP_SMTP_PASSWORD");
+  if ((smtpUser === undefined) !== (smtpPassword === undefined))
+    throw new Error("Set DESKTOP_SMTP_USER and DESKTOP_SMTP_PASSWORD together.");
+  if (smtpUser !== undefined && !smtpUser.includes("@"))
+    throw new Error("DESKTOP_SMTP_USER must be the whole sending address, such as name@gmail.com.");
+  // A separate address and app password are the easy way to set this; the URL form still works.
+  const pasted =
+    smtpUser !== undefined && smtpPassword !== undefined
+      ? `smtps://${encodeURIComponent(smtpUser)}:${encodeURIComponent(smtpPassword.replace(/\s+/g, ""))}@smtp.gmail.com:465`
+      : read("DESKTOP_SMTP_URL");
   const smtpUrl = pasted === undefined ? undefined : normalizeSmtpUrl(pasted);
   if (smtpUrl !== undefined) {
     const user = usableSmtpUrl(smtpUrl) ? safeDecode(new URL(smtpUrl).username) : undefined;
     if (!user?.includes("@") || !ENV_SAFE.test(user) || /[<>\s]/.test(user))
-      throw new Error(
-        "DESKTOP_SMTP_URL must look like smtps://<address>:<password>@<host>:<port>, with the address URL-encoded.",
-      );
+      throw new Error(smtpUrlProblem(smtpUrl));
     config.smtpUrl = smtpUrl;
     config.emailFrom = `TutorBot <${user}>`;
   }
