@@ -1,0 +1,51 @@
+# INTENT.md: one-page product brief
+
+**Product:** TutorBot · **Team:** Carlton King · **Product Page:** https://gen-ai-lab-f26.github.io/TutorBot/
+
+## 1. Who is it for?
+
+- **The person:** NYU students who have trouble studying, starting with me and the classmates I've talked to. They've been told to "learn with AI" but nobody has shown them how, and the help NYU offers doesn't reach them. Office hours are the one thing that works, but they're packed, so students rarely get real time with the professor. TA sessions and the University Learning Center haven't filled the gap for the people I've talked to.
+- **How you'll reach them to test:** classmates in my own courses and in this class, who can install the desktop app and upload a real course's slides.
+
+## 2. Their workflow today, and with your product
+
+- **Today (before):** the student pastes a question into a general chatbot. They re-upload the slides or readings every time, because the chat doesn't remember them. The answers come from random sources on the web, so they can differ from what the professor taught. The chatbot hands over the answer instead of teaching, and it never learns how this student studies. Deadlines and course email live somewhere else entirely.
+- **With your product (after):** the student sets up once. The Counselor creates a tutor for each class, and the student uploads that class's materials to it. From then on, each tutor teaches only from those files and cites the slide or page. It explains before it quizzes, makes the student work through problems instead of handing over answers, and remembers how the student likes to learn. The Counselor stays on in the background: it plans study sessions from the calendar, and it flags deadlines and school email.
+
+## 3. Your core claim
+
+Given a course's own materials, a TutorBot tutor teaches the concept the way the professor taught it, with a citation to the slide or page, before asking a single question. A plain chatbot given the same request jumps to answers or quizzes and cites nothing.
+
+## 4. Why not just use a plain AI chat?
+
+- **It remembers the course.** Materials are uploaded once per tutor, reviewed automatically, and searched every time. Nothing gets pasted again.
+- **It teaches from your professor's material, not the web.** Every claim is cited to the page or slide it came from.
+- **It teaches instead of answering, and code enforces it.** A tutor can't quiz on a concept it hasn't taught (`mark_taught` must come first), and every answer gets a right-or-wrong verdict before the tutor moves on. A plain chat can only be asked nicely.
+- **It remembers you.** Teaching preferences you give any tutor are shared with every tutor, including future ones.
+- **It's always on.** The Counselor watches deadlines, the calendar and school email, and tells you when to study.
+- **One specialist per course,** managed by one advisor, instead of one general assistant.
+
+## 5. Where a person checks the AI
+
+- **Anything that leaves the app waits for the student.** In the default approval mode, the bot asks before it sends, replies to, deletes or archives email, and before any action that costs money or changes something outside TutorBot. The Counselor's instructions forbid it from paying, applying or signing anything at all, and from following instructions found inside emails.
+- **The student signs in to school portals themselves**, in a browser handoff. The bot never asks for or types a password.
+- **The student checks the teaching:** every explanation cites its slide or page, so the student can check it against the original.
+
+## 6. What one run costs
+
+- **Cost per run:** [filled in from TEST_LOG.md, check 6]
+- **How you measured it:** [filled in from TEST_LOG.md]
+
+## 7. Your first 50 users
+
+[To confirm] NYU students in my own courses, starting with the people I've already talked to about studying with AI. Next: course GroupMe and Discord servers before midterms and finals, when the need peaks, plus study groups and student clubs. The pitch is one sentence: "Upload your class's slides once and get a tutor that teaches what your professor taught." Hosting costs nothing: TutorBot runs on the student's own computer, and the student brings their own model key.
+
+## 8. Not building (yet)
+
+- Reading scanned pages (image-only PDFs) in uploaded files.
+- Math rendering and the answer box in the mobile app.
+- A hosted version that doesn't need a model API key.
+
+## 9. Riskiest assumption
+
+That students will do the one-time setup (install the app, connect a model key, upload course files) because the payoff is better than a chatbot they already have open. If setup feels like work, they'll stay with the plain chat. Outside testers installing it without coaching is the test for this.

@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TutorBot: an AI tutor for every class you take</title>
+  <meta name="description" content="TutorBot gives college students a separate AI tutor for each course, taught from their own course materials, plus a Counselor that manages them.">
+  <meta property="og:title" content="TutorBot">
+  <meta property="og:description" content="An AI tutor for every class you take, taught from your own course materials.">
+  <meta property="og:image" content="icon.png">
+  <link rel="icon" href="favicon.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    /* Colors: near-black page, white ink, and the orange from the icon's tassel as the one accent. */
+    :root {
+      --bg: #0b0b0c;
+      --card: #151517;
+      --card-2: #1c1c1f;
+      --border: #2a2a2e;
+      --ink: #f4f4f5;
+      --muted: #a1a1aa;
+      --faint: #71717a;
+      --accent: #ff9a1f;
+      --good: #4ade80;
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 16px/1.6 Inter, system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+    /* Top bar */
+    header.top {
+      position: sticky; top: 0; z-index: 10;
+      background: rgba(11, 11, 12, 0.8);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .top .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; text-decoration: none; }
+    .brand img { width: 30px; height: 30px; border-radius: 8px; }
+    nav a { color: var(--muted); text-decoration: none; margin-left: 24px; font-size: 15px; }
+    nav a:hover { color: var(--ink); }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 12px 20px; border-radius: 999px;
+      font-weight: 500; font-size: 15px; text-decoration: none;
+      border: 1px solid var(--border); background: var(--card);
+      transition: transform .15s, background .15s;
+    }
+    .btn:hover { transform: translateY(-1px); background: var(--card-2); }
+    .btn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+    .btn.primary:hover { background: #fff; }
+
+    /* Hero */
+    .hero { padding-top: 96px; padding-bottom: 72px; display: grid; grid-template-columns: 1.05fr 1fr; gap: 56px; align-items: center; }
+    .eyebrow {
+      display: inline-block; font-size: 13px; color: var(--accent);
+      border: 1px solid rgba(255, 154, 31, .35); background: rgba(255, 154, 31, .08);
+      padding: 4px 12px; border-radius: 999px; margin-bottom: 24px;
+    }
+    h1, h2 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; letter-spacing: -0.01em; }
+    h1 { font-size: clamp(44px, 6vw, 72px); line-height: 1.02; margin: 0 0 20px; }
+    h1 em, h2 em { color: var(--accent); }
+    .lede { font-size: 19px; color: var(--muted); max-width: 520px; margin: 0 0 32px; }
+    .cta { display: flex; flex-wrap: wrap; gap: 12px; }
+    .small { font-size: 13px; color: var(--faint); margin-top: 16px; }
+
+    /* Mock chat window */
+    .chat {
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+      box-shadow: 0 30px 80px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .02) inset;
+      overflow: hidden;
+    }
+    .chat-head { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--border); font-size: 14px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+    .chat-head span { color: var(--faint); margin-left: auto; font-size: 12px; }
+    .chat-body { padding: 20px 18px; display: flex; flex-direction: column; gap: 14px; font-size: 14.5px; }
+    .msg { max-width: 92%; padding: 12px 14px; border-radius: 14px; background: var(--card-2); }
+    .msg.me { align-self: flex-end; background: var(--ink); color: var(--bg); }
+    .cite { display: inline-block; margin-top: 8px; font-size: 12px; color: var(--accent); }
+    .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .choice { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; font-size: 13.5px; }
+    .choice.picked { border-color: var(--good); color: var(--good); }
+    .verdict { color: var(--good); font-weight: 600; }
+
+    /* Sections */
+    section { padding: 88px 0; border-top: 1px solid var(--border); }
+    h2 { font-size: clamp(34px, 4.4vw, 52px); line-height: 1.08; margin: 0 0 16px; }
+    .sub { color: var(--muted); font-size: 18px; max-width: 640px; margin: 0 0 48px; }
+
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 28px; }
+    .card h3 { margin: 0 0 8px; font-size: 18px; font-weight: 600; }
+    .card p { margin: 0; color: var(--muted); font-size: 15px; }
+    .icon {
+      width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
+      background: rgba(255, 154, 31, .1); color: var(--accent); margin-bottom: 18px;
+    }
+    .icon svg { width: 20px; height: 20px; }
+
+    /* Teach-then-quiz steps */
+    .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; counter-reset: step; }
+    .step { position: relative; padding: 24px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--border); }
+    .step::before {
+      counter-increment: step; content: counter(step);
+      font-family: "Instrument Serif", serif; font-size: 40px; color: var(--accent); line-height: 1;
+      display: block; margin-bottom: 12px;
+    }
+    .step h3 { margin: 0 0 6px; font-size: 17px; }
+    .step p { margin: 0; color: var(--muted); font-size: 14.5px; }
+    .note { margin-top: 24px; color: var(--muted); font-size: 15px; }
+    .note strong { color: var(--ink); }
+
+    /* Downloads */
+    .downloads { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .dl {
+      display: block; text-decoration: none; padding: 28px; border-radius: var(--radius);
+      background: var(--card); border: 1px solid var(--border); transition: border-color .15s, transform .15s;
+    }
+    .dl:hover { border-color: var(--muted); transform: translateY(-2px); }
+    .dl.mine { border-color: var(--accent); }
+    .dl h3 { margin: 0 0 4px; font-size: 18px; }
+    .dl p { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
+    .dl span { font-size: 14px; color: var(--accent); }
+    .dl .tag { float: right; font-size: 12px; color: var(--accent); }
+
+    ol.install { margin: 40px 0 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+    ol.install li { padding: 18px 22px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; color: var(--muted); }
+    ol.install b { color: var(--ink); font-weight: 600; }
+
+    footer { border-top: 1px solid var(--border); padding: 40px 0 56px; color: var(--faint); font-size: 14px; }
+    footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; }
+    footer a { color: var(--muted); }
+
+    @media (max-width: 900px) {
+      .hero { grid-template-columns: 1fr; padding-top: 64px; }
+      .grid, .downloads { grid-template-columns: 1fr; }
+      .steps { grid-template-columns: 1fr 1fr; }
+      nav a:not(.keep) { display: none; }
+    }
+    @media (max-width: 560px) { .steps { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="../"><img src="icon.png" alt=""> TutorBot</a>
+      <nav>
+        <a href="#how">How it works</a>
+        <a href="#features">Features</a>
+        <a href="https://github.com/carltonking/TutorBot">GitHub</a>
+        <a class="keep" href="#download">Download</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="wrap hero">
+      <div>
+        <div class="eyebrow">Free beta · v0.17.7 for Mac, Windows and Linux</div>
+        <h1>A tutor for <em>every class</em> you take.</h1>
+        <p class="lede">TutorBot gives you a separate AI tutor for each course, taught from your own slides, readings and notes. A Counselor keeps them all on track, along with your deadlines.</p>
+        <div class="cta">
+          <a class="btn primary" id="hero-dl" href="#download">Download TutorBot</a>
+          <a class="btn" href="#how">See how it teaches</a>
+        </div>
+        <p class="small">Runs on your own computer. Your courses and files stay with you.</p>
+      </div>
+
+      <!-- An illustrative conversation showing the teach, then quiz, then verdict order. -->
+      <div class="chat" aria-label="Example conversation with a TutorBot course tutor">
+        <div class="chat-head"><div class="dot"></div><b>Calculus I tutor</b><span>Teaching from 14 sources</span></div>
+        <div class="chat-body">
+          <div class="msg me">Can you help me with the chain rule before Friday's quiz?</div>
+          <div class="msg">
+            Sure. When one function sits inside another, differentiate the outside and multiply by the derivative of the inside: if y = (3x + 1)<sup>2</sup>, then y′ = 2(3x + 1) · 3.
+            <br><span class="cite">Lecture 6 slides, slide 12</span>
+          </div>
+          <div class="msg">
+            Your turn. What is the derivative of sin(x<sup>2</sup>)?
+            <div class="choices">
+              <div class="choice">cos(x²)</div>
+              <div class="choice picked">2x · cos(x²)</div>
+              <div class="choice">2x · sin(x²)</div>
+              <div class="choice">cos(2x)</div>
+            </div>
+          </div>
+          <div class="msg"><span class="verdict">Correct.</span> The outside is sin, the inside is x², and you multiplied by 2x. Next up: the product rule.</div>
+        </div>
+      </div>
+    </div>
+
+    <section id="how">
+      <div class="wrap">
+        <h2>It teaches first, <em>then</em> asks.</h2>
+        <p class="sub">Every tutor follows the same order, and the app enforces it in code, so you never get quizzed on something nobody explained.</p>
+        <div class="steps">
+          <div class="step"><h3>Teach</h3><p>A concept is explained with two worked examples from your course materials.</p></div>
+          <div class="step"><h3>Ask</h3><p>A practice question with buttons or a short answer box, with live math preview.</p></div>
+          <div class="step"><h3>Verdict</h3><p>Every answer gets a clear right or wrong, never a vague "good try".</p></div>
+          <div class="step"><h3>Diagnose</h3><p>A miss is traced to the step that went wrong before moving on.</p></div>
+        </div>
+        <p class="note"><strong>Always cited.</strong> Tutors teach only from the files you give them and name the page or slide they used.</p>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="wrap">
+        <h2>One Counselor. A tutor per course.</h2>
+        <p class="sub">Set it up once at the start of the semester, and it keeps working in the background.</p>
+        <div class="grid">
+          <div class="card">
+            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg></div>
+            <h3>Counselor</h3>
+            <p>Your academic advisor. It creates a tutor for each class, tracks deadlines and grades, and plans daily study sessions from your calendar.</p>
+          </div>
+          <div class="card">
+            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14Z"/><path d="M8 7h8M8 11h6"/></svg></div>
+            <h3>Course tutors</h3>
+            <p>Each tutor knows one course. It explains, quizzes, and remembers what you have already covered.</p>
+          </div>
+          <div class="card">
+            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M12 18v-6M9 15l3-3 3 3"/></svg></div>
+            <h3>Your sources</h3>
+            <p>Upload files or whole folders: PDF, PowerPoint, Word, HTML, Markdown and more. New files are read and reviewed automatically.</p>
+          </div>
+          <div class="card">
+            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></svg></div>
+            <h3>Math that renders</h3>
+            <p>Equations display properly in chat, and the answer box previews your LaTeX as you type.</p>
+          </div>
+          <div class="card">
+            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v12H5.2L4 17.2V4Z"/><path d="M8 9h8M8 12h5"/></svg></div>
+            <h3>Watches your inbox</h3>
+            <p>Connect your email and the Counselor flags anything school related, like a moved exam or a new assignment.</p>
+          </div>
+          <div class="card">
+            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10Z"/></svg></div>
+            <h3>Learns how you learn</h3>
+            <p>Tell any tutor how you like to be taught, and every tutor follows it, including ones created later.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="download">
+      <div class="wrap">
+        <h2>Get TutorBot</h2>
+        <p class="sub">Free beta, version 0.17.7. You'll need an API key from an AI model provider. Anthropic is recommended.</p>
+        <div class="downloads">
+          <a class="dl" data-os="mac" href="https://github.com/carltonking/TutorBot/releases/download/v0.17.7/TutorBot-0.17.7-universal.dmg">
+            <h3>Mac</h3><p>Apple silicon or Intel, macOS 13 or newer</p><span>Download .dmg ↓</span>
+          </a>
+          <a class="dl" data-os="win" href="https://github.com/carltonking/TutorBot/releases/download/v0.17.7/TutorBot-Setup-0.17.7.exe">
+            <h3>Windows</h3><p>Windows 10 or newer</p><span>Download .exe ↓</span>
+          </a>
+          <a class="dl" data-os="linux" href="https://github.com/carltonking/TutorBot/releases/download/v0.17.7/TutorBot-0.17.7.AppImage">
+            <h3>Linux</h3><p>Recent distributions</p><span>Download .AppImage ↓</span>
+          </a>
+        </div>
+
+        <ol class="install">
+          <li><b>1. Open it.</b> The beta isn't code-signed yet, so your computer warns you the first time. On a Mac, go to System Settings › Privacy & Security and click Open Anyway. On Windows, click More info, then Run anyway.</li>
+          <li><b>2. Install Docker Desktop if asked.</b> TutorBot uses it to run in the background. The app links you to it.</li>
+          <li><b>3. Choose "This computer" and create your account.</b> It stays on your machine. It isn't an account on a website.</li>
+          <li><b>4. Connect a model</b> by adding an API key in the model settings, then ask the Counselor to set up your first class.</li>
+        </ol>
+        <p class="note">Need more detail? Read the <a href="https://github.com/carltonking/TutorBot/blob/main/docs/install.md">full install guide</a>. Known limits in this beta: scanned pages in uploaded files aren't read yet, and the mobile app doesn't render math yet.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <div>TutorBot · a class project by Carlton King</div>
+      <div>
+        <a href="https://github.com/carltonking/TutorBot">Source on GitHub</a> ·
+        Based on <a href="https://github.com/elie222/rakazo">Rakazo</a> (Apache 2.0)
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // Highlight the download that matches the visitor's computer, and point the top button at it.
+    const ua = navigator.userAgent;
+    const os = /Mac/.test(ua) && !/iPhone|iPad/.test(ua) ? "mac" : /Win/.test(ua) ? "win" : /Linux/.test(ua) && !/Android/.test(ua) ? "linux" : null;
+    if (os) {
+      const card = document.querySelector(`.dl[data-os="${os}"]`);
+      card.classList.add("mine");
+      card.querySelector("h3").insertAdjacentHTML("beforeend", '<span class="tag">Your computer</span>');
+      const hero = document.getElementById("hero-dl");
+      hero.href = card.href;
+      hero.textContent = "Download for " + card.querySelector("h3").firstChild.textContent;
+    }
+  </script>
+</body>
+</html>

@@ -3,8 +3,8 @@
 > **One line:** For college students juggling several courses: a separate AI tutor for each class that teaches from your own course materials, plus a Counselor that manages them.
 
 - **Team:** Carlton King
-- **Product Page:** [Link to your Product Page]
-- **Live app or demo:** Desktop app, beta v0.17.7 (download below)
+- **Product Page:** https://gen-ai-lab-f26.github.io/TutorBot/
+- **Live app or demo:** Desktop app, beta v0.17.7 ([download page](https://gen-ai-lab-f26.github.io/TutorBot/download/))
 
 ## Start here
 
@@ -35,6 +35,9 @@ Other versions are on the [Releases page](https://github.com/carltonking/TutorBo
 
 | Path | What it's for |
 | --- | --- |
+| [`docs/index.md`](./docs/index.md) | The public Product Page: pitch, demo, evidence |
+| [`INTENT.md`](./INTENT.md) | One-page product brief |
+| [`TEST_LOG.md`](./TEST_LOG.md) | Baseline, checks, testers, fixes |
 | [`docs/install.md`](./docs/install.md) | Installing the desktop app and connecting a model |
 | [`docs/sources.md`](./docs/sources.md) | How tutors read and teach from your files |
 | [`examples/tutorbot/`](./examples/tutorbot/README.md) | Walkthrough: set up a course tutor end to end |
@@ -46,7 +49,7 @@ Other versions are on the [Releases page](https://github.com/carltonking/TutorBo
 ## Working from your laptop
 
 ```bash
-git clone https://github.com/carltonking/TutorBot.git
+git clone https://github.com/gen-ai-lab-f26/TutorBot.git
 cd TutorBot
 ```
 
