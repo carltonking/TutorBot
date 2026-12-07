@@ -167,11 +167,11 @@ export const modelProviders = {
     },
   },
   anthropic: {
-    recommendedModel: "claude-haiku-5-5",
-    subscriptionModel: { id: "claude-opus-5-5", thinkingLevel: "low" },
+    recommendedModel: "claude-sonnet-5-5",
+    subscriptionModel: { id: "claude-sonnet-5-5", thinkingLevel: "low" },
     subscriptionName: subscriptionNames.anthropic.message,
     subscriptionNameId: subscriptionNames.anthropic.id,
-    deployment: { keyEnv: "ANTHROPIC_API_KEY", defaultModel: "claude-sonnet-5" },
+    deployment: { keyEnv: "ANTHROPIC_API_KEY", defaultModel: "claude-sonnet-5-5" },
     signIn: {
       mode: "auth-url",
       loginLabel: "Sign in with Claude",
