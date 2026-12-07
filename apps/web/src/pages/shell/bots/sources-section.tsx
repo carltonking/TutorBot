@@ -253,11 +253,11 @@ export function SourcesSection({ botId }: { botId: string }) {
             }}
           />
           {empty ? (
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-body text-muted-foreground">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span className="min-w-48 flex-1 text-body text-muted-foreground">
                 <Trans>This bot teaches from files added here.</Trans>
               </span>
-              <div className="flex shrink-0 gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button
                   variant="secondary"
                   disabled={upload.pending}
