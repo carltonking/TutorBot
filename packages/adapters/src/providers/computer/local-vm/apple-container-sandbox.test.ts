@@ -110,9 +110,11 @@ describe("AppleContainerSandboxProvider", () => {
       "create",
       name,
     ]);
-    expect(calls.find((call) => call.argv[0] === "run")!.argv).toEqual(
-      fake.provider.runArgs(name, "bot-a"),
-    );
+    const runArgv = calls.find((call) => call.argv[0] === "run")!.argv;
+    const published = runArgv[runArgv.indexOf("--publish") + 1]!;
+    // The screen is forwarded to loopback, where macOS Local Network privacy never blocks the app.
+    expect(published).toMatch(/^127\.0\.0\.1:\d+:6100$/);
+    expect(runArgv).toEqual(fake.provider.runArgs(name, "bot-a", Number(published.split(":")[1])));
     const [apply, verify] = firewallCalls(calls);
     expect(apply!.argv).toEqual([
       "exec",

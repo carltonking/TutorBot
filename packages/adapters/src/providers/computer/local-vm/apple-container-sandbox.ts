@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { createServer } from "node:net";
 import type { Readable } from "node:stream";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { AdapterContext, ComputerRef } from "@rakazo/adapter-kit";
@@ -40,7 +41,11 @@ export interface AppleContainerSandboxOptions {
 }
 
 interface ContainerRecord {
-  configuration?: { id?: string; labels?: Record<string, string> };
+  configuration?: {
+    id?: string;
+    labels?: Record<string, string>;
+    publishedPorts?: { containerPort?: number; hostAddress?: string; hostPort?: number }[];
+  };
   status?: {
     state?: string;
     networks?: { ipv4Address?: string; ipv4Gateway?: string; network?: string }[];
@@ -131,7 +136,7 @@ export class AppleContainerSandboxProvider extends ImageComputerSandbox {
     const name = `rakazo-${randomUUID()}`;
     try {
       await this.cliRun(["network", "create", name], signal);
-      await this.cliRun(this.runArgs(name, request.botId), signal, {
+      await this.cliRun(this.runArgs(name, request.botId, await freeLoopbackPort()), signal, {
         timeoutMs: CREATE_TIMEOUT_MS,
       });
       await this.lockDown(name, signal);
@@ -143,8 +148,12 @@ export class AppleContainerSandboxProvider extends ImageComputerSandbox {
     return { id: name, botId: request.botId, kind: KIND, providerRef: name, fresh: true };
   }
 
-  /** The `container run` argv: a VM of its own on its own network, running as the image user. */
-  runArgs(name: string, botId: string): string[] {
+  /**
+   * The `container run` argv: a VM of its own on its own network, running as the image user.
+   * The screen port is also forwarded to the Mac's loopback: macOS Local Network privacy can block
+   * the app from the VM's own address, never from loopback.
+   */
+  runArgs(name: string, botId: string, screenHostPort?: number): string[] {
     const environment = { ...COMPUTER_CACHE_ENV, VNC_RESOLUTION: "1280x800" };
     return [
       "run",
@@ -155,6 +164,7 @@ export class AppleContainerSandboxProvider extends ImageComputerSandbox {
       name,
       "--label",
       `${BOT_ID_LABEL}=${botId}`,
+      ...(screenHostPort ? ["--publish", `127.0.0.1:${screenHostPort}:${DESKTOP_PORT_START}`] : []),
       "--cpus",
       this.cpus,
       "--memory",
@@ -294,6 +304,20 @@ export class AppleContainerSandboxProvider extends ImageComputerSandbox {
     return "0.0.0.0";
   }
 
+  protected override async screenEndpoint(
+    computer: ComputerRef,
+    port: number,
+    context: AdapterContext,
+  ) {
+    const record = await this.inspect(containerName(computer), context.signal);
+    const forwarded = record?.configuration?.publishedPorts?.find(
+      (published) => published.containerPort === port && published.hostAddress === "127.0.0.1",
+    );
+    if (forwarded?.hostPort) return { host: "127.0.0.1", port: forwarded.hostPort };
+    // A VM started before forwarding existed is reached on its own address.
+    return super.screenEndpoint(computer, port, context);
+  }
+
   protected async screenAddress(computer: ComputerRef, { signal }: AdapterContext) {
     const name = containerName(computer);
     const record = await this.inspect(name, signal);
@@ -382,4 +406,20 @@ export class AppleContainerSandboxProvider extends ImageComputerSandbox {
 
 function containerName(computer: ComputerRef): string {
   return computer.providerRef || computer.id;
+}
+
+/** A loopback port free right now, for the VM's forwarded screen. */
+function freeLoopbackPort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      server.close(() =>
+        typeof address === "object" && address
+          ? resolve(address.port)
+          : reject(new Error("no free loopback port")),
+      );
+    });
+  });
 }

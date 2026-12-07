@@ -52,9 +52,9 @@ export abstract class ImageComputerSandbox extends LinuxDesktopSandbox implement
       // Stock vnc.html reads localStorage, which throws in the opaque origin of the sandboxed
       // screen frame and leaves a black screen; the image's embed.html works there.
       screenUrl: async (computer, port, context) => {
-        const address = await this.screenAddress(computer, context);
-        const host = address.includes(":") ? `[${address}]` : address;
-        return `http://${host}:${port}/embed.html`;
+        const endpoint = await this.screenEndpoint(computer, port, context);
+        const host = endpoint.host.includes(":") ? `[${endpoint.host}]` : endpoint.host;
+        return `http://${host}:${endpoint.port}/embed.html`;
       },
     });
   }
@@ -67,6 +67,14 @@ export abstract class ImageComputerSandbox extends LinuxDesktopSandbox implement
   protected abstract execRaw(...exec: Parameters<RawExec>): ReturnType<RawExec>;
   /** The address the API, worker and web reach the computer's screen ports on. */
   protected abstract screenAddress(computer: ComputerRef, context: AdapterContext): Promise<string>;
+  /** Where the web reaches one screen port: the computer's address and that port, unless forwarded. */
+  protected async screenEndpoint(
+    computer: ComputerRef,
+    port: number,
+    context: AdapterContext,
+  ): Promise<{ host: string; port: number }> {
+    return { host: await this.screenAddress(computer, context), port };
+  }
   /** The address the screen relay listens on: the family the web connects with. */
   protected abstract relayBindHost(computer: ComputerRef, context: AdapterContext): Promise<string>;
 

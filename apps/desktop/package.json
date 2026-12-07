@@ -97,7 +97,8 @@
       "entitlementsInherit": "assets/entitlements.mac.plist",
       "extendInfo": {
         "NSMicrophoneUsageDescription": "TutorBot uses the microphone for dictation and voice calls with your bots.",
-        "NSSpeechRecognitionUsageDescription": "TutorBot turns what you say into text for dictation and voice calls with your bots."
+        "NSSpeechRecognitionUsageDescription": "TutorBot turns what you say into text for dictation and voice calls with your bots.",
+        "NSLocalNetworkUsageDescription": "TutorBot connects to the sandbox computers it runs on this Mac to show their screens."
       },
       "extraResources": [
         {

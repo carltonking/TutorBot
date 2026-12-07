@@ -1,2 +1,3 @@
 "NSMicrophoneUsageDescription" = "TutorBot używa mikrofonu do dyktowania i rozmów głosowych z Twoimi botami.";
 "NSSpeechRecognitionUsageDescription" = "TutorBot zamienia mowę na tekst podczas dyktowania i rozmów głosowych z Twoimi botami.";
+"NSLocalNetworkUsageDescription" = "TutorBot łączy się z odizolowanymi komputerami uruchamianymi na tym Macu, aby pokazać ich ekrany.";
