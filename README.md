@@ -4,7 +4,7 @@
 
 - **Team:** Carlton King
 - **Product Page:** https://gen-ai-lab-f26.github.io/TutorBot/
-- **Live app or demo:** Desktop app, beta v0.17.7 ([download page](https://gen-ai-lab-f26.github.io/TutorBot/download/))
+- **Live app or demo:** Desktop app, beta v0.17.8 ([download page](https://gen-ai-lab-f26.github.io/TutorBot/download/))
 
 ## Start here
 
@@ -12,9 +12,9 @@
 
    | Computer                     | Download                                                                                                                         |
    | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-   | Mac (Apple silicon or Intel) | [TutorBot-0.17.7-universal.dmg](https://github.com/carltonking/TutorBot/releases/download/v0.17.7/TutorBot-0.17.7-universal.dmg) |
-   | Windows 10 or newer          | [TutorBot-Setup-0.17.7.exe](https://github.com/carltonking/TutorBot/releases/download/v0.17.7/TutorBot-Setup-0.17.7.exe)         |
-   | Linux                        | [TutorBot-0.17.7.AppImage](https://github.com/carltonking/TutorBot/releases/download/v0.17.7/TutorBot-0.17.7.AppImage)           |
+   | Mac (Apple silicon or Intel) | [TutorBot-0.17.8-universal.dmg](https://github.com/carltonking/TutorBot/releases/download/v0.17.8/TutorBot-0.17.8-universal.dmg) |
+   | Windows 10 or newer          | [TutorBot-Setup-0.17.8.exe](https://github.com/carltonking/TutorBot/releases/download/v0.17.8/TutorBot-Setup-0.17.8.exe)         |
+   | Linux                        | [TutorBot-0.17.8.AppImage](https://github.com/carltonking/TutorBot/releases/download/v0.17.8/TutorBot-0.17.8.AppImage)           |
 
 2. **Follow the [install guide](docs/install.md):** opening the unsigned beta, Docker, and connecting a model.
 3. **Try the [course tutor walkthrough](examples/tutorbot/README.md)** to set up your first tutor.

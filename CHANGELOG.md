@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.8] - 2026-12-07
+
+### Fixed
+
+- Signing in with Google in the desktop app finishes instead of leaving a "Page not found" window.
+
 ## [0.17.7] - 2026-12-05
 
 ### Added
