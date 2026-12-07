@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Claude Sonnet 5.5 is the default model when you connect Anthropic, with an API key or by signing in with Claude.
+- The Counselor opens the school sites you name in its browser to find your classes, instead of asking you to type them.
+
 ## [0.17.8] - 2026-12-07
 
 ### Fixed
