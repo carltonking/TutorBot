@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.10] - 2026-12-07
+
+### Added
+
+- The Counselor asks for a school site's login with a secure sign-in form that saves it to its Vault, so it can sign in again without asking. It never sees your password.
+
+### Fixed
+
+- Sandbox computers start on Macs where they failed with "Permission denied".
+- A Sandbox computer's screen shows in the Computer panel instead of "Could not connect to the computer screen".
+- On a school network, Sandbox computers can reach the school's sign-in pages. Your Mac and the other devices on your Wi-Fi stay blocked.
+- Reopening TutorBot shows only its startup progress instead of the setup choices.
+- The empty Sources panel fits a narrow bot panel.
+
 ## [0.17.9] - 2026-12-07
 
 ### Changed

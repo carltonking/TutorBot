@@ -4,17 +4,17 @@
 
 - **Team:** Carlton King
 - **Product Page:** https://gen-ai-lab-f26.github.io/TutorBot/
-- **Live app or demo:** Desktop app, beta v0.17.9 ([download page](https://gen-ai-lab-f26.github.io/TutorBot/download/))
+- **Live app or demo:** Desktop app, beta v0.17.10 ([download page](https://gen-ai-lab-f26.github.io/TutorBot/download/))
 
 ## Start here
 
 1. **Download the app** for your computer:
 
-   | Computer                     | Download                                                                                                                         |
-   | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-   | Mac (Apple silicon or Intel) | [TutorBot-0.17.9-universal.dmg](https://github.com/carltonking/TutorBot/releases/download/v0.17.9/TutorBot-0.17.9-universal.dmg) |
-   | Windows 10 or newer          | [TutorBot-Setup-0.17.9.exe](https://github.com/carltonking/TutorBot/releases/download/v0.17.9/TutorBot-Setup-0.17.9.exe)         |
-   | Linux                        | [TutorBot-0.17.9.AppImage](https://github.com/carltonking/TutorBot/releases/download/v0.17.9/TutorBot-0.17.9.AppImage)           |
+   | Computer                     | Download                                                                                                                            |
+   | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+   | Mac (Apple silicon or Intel) | [TutorBot-0.17.10-universal.dmg](https://github.com/carltonking/TutorBot/releases/download/v0.17.10/TutorBot-0.17.10-universal.dmg) |
+   | Windows 10 or newer          | [TutorBot-Setup-0.17.10.exe](https://github.com/carltonking/TutorBot/releases/download/v0.17.10/TutorBot-Setup-0.17.10.exe)         |
+   | Linux                        | [TutorBot-0.17.10.AppImage](https://github.com/carltonking/TutorBot/releases/download/v0.17.10/TutorBot-0.17.10.AppImage)           |
 
 2. **Follow the [install guide](docs/install.md):** opening the unsigned beta, Docker, and connecting a model.
 3. **Try the [course tutor walkthrough](examples/tutorbot/README.md)** to set up your first tutor.
@@ -33,18 +33,18 @@ Other versions are on the [Releases page](https://github.com/carltonking/TutorBo
 
 ## What's in this repo
 
-| Path | What it's for |
-| --- | --- |
-| [`docs/index.md`](./docs/index.md) | The public Product Page: pitch, demo, evidence |
-| [`INTENT.md`](./INTENT.md) | One-page product brief |
-| [`TEST_LOG.md`](./TEST_LOG.md) | Baseline, checks, testers, fixes |
-| [`docs/install.md`](./docs/install.md) | Installing the desktop app and connecting a model |
-| [`docs/sources.md`](./docs/sources.md) | How tutors read and teach from your files |
-| [`examples/tutorbot/`](./examples/tutorbot/README.md) | Walkthrough: set up a course tutor end to end |
-| [`packages/core/src/bots/`](./packages/core/src/bots) | The Counselor and tutor prompts |
-| [`apps/`](./apps) | The web, desktop, mobile and API apps |
-| [`AGENTS.md`](./AGENTS.md) | The rules your coding agent reads first |
-| [`.env.example`](./.env.example) | Where settings and API keys go. Your real `.env` stays off GitHub. |
+| Path                                                  | What it's for                                                      |
+| ----------------------------------------------------- | ------------------------------------------------------------------ |
+| [`docs/index.md`](./docs/index.md)                    | The public Product Page: pitch, demo, evidence                     |
+| [`INTENT.md`](./INTENT.md)                            | One-page product brief                                             |
+| [`TEST_LOG.md`](./TEST_LOG.md)                        | Baseline, checks, testers, fixes                                   |
+| [`docs/install.md`](./docs/install.md)                | Installing the desktop app and connecting a model                  |
+| [`docs/sources.md`](./docs/sources.md)                | How tutors read and teach from your files                          |
+| [`examples/tutorbot/`](./examples/tutorbot/README.md) | Walkthrough: set up a course tutor end to end                      |
+| [`packages/core/src/bots/`](./packages/core/src/bots) | The Counselor and tutor prompts                                    |
+| [`apps/`](./apps)                                     | The web, desktop, mobile and API apps                              |
+| [`AGENTS.md`](./AGENTS.md)                            | The rules your coding agent reads first                            |
+| [`.env.example`](./.env.example)                      | Where settings and API keys go. Your real `.env` stays off GitHub. |
 
 ## Working from your laptop
 
