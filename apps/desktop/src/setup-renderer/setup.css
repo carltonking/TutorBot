@@ -371,3 +371,10 @@ html[data-platform="darwin"] .titlebar {
 [hidden] {
   display: none;
 }
+
+/* Relaunching a saved local setup: only the progress shows while the stack starts. */
+.relaunching .subheading,
+.relaunching .choices,
+.relaunching .actions {
+  display: none;
+}

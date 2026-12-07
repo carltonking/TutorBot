@@ -230,6 +230,8 @@
     if (phase === "checking-docker" && dockerRechecking) return;
     dockerRechecking = false;
     lastStack = stack;
+    if (TERMINAL_PHASES.has(phase) && phase !== "ready")
+      document.body.classList.remove("relaunching");
     stackSection.hidden = phase === "idle";
     continueButton.hidden = phase === "docker-not-running";
     if (phase === "idle") {
@@ -543,6 +545,11 @@
       const stack = await bridge.stack.state();
       const attached = stack !== null && stack.phase !== "idle";
       if (attached) document.getElementById("mode-new").checked = true;
+      // A relaunch of a saved "This computer" setup only waits for the stack: show the progress
+      // alone, and bring the choices back only if the start stops short of ready.
+      if (attached && state.saved?.mode === "new" && !TERMINAL_PHASES.has(stack.phase)) {
+        document.body.classList.add("relaunching");
+      }
       syncPanels();
       setBusy(false);
       if (state.error) setStatus(state.error, "error");
