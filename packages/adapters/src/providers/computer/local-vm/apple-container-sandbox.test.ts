@@ -85,12 +85,28 @@ describe("AppleContainerSandboxProvider", () => {
     expect(rules.indexOf("th dport 53 accept")).toBeLessThan(
       rules.indexOf("ip daddr 192.168.70.1 reject"),
     );
-    expect(rules).toContain("10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16");
+    expect(rules).toContain("0.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16");
+    expect(rules).toContain("ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 } reject");
+    expect(rules).not.toContain("dport 80");
     expect(rules).toContain("meta nfproto ipv6 reject");
     expect(rules).not.toContain("ip6 daddr");
     expect(rules).toContain("policy drop;");
     expect(rules).toContain("ip saddr 192.168.70.1 tcp dport { 6080, 6100 } accept");
     expect(() => localVmFirewall("192.168.70.1; flush ruleset")).toThrow(/invalid VM gateway/);
+  });
+
+  it("lets a VM open HTTPS pages on other private networks but not the Mac's own subnets", () => {
+    const rules = localVmFirewall("192.168.70.1", ["10.17.0.0/22"]);
+    const ownSubnets = rules.indexOf("ip daddr { 192.168.64.0/18, 10.17.0.0/22 } reject");
+    const https = rules.indexOf(
+      "ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 } tcp dport 443 accept",
+    );
+    expect(ownSubnets).toBeGreaterThan(-1);
+    expect(https).toBeGreaterThan(ownSubnets);
+    expect(rules.indexOf("192.168.0.0/16 } reject")).toBeGreaterThan(https);
+    expect(() => localVmFirewall("192.168.70.1", ["10.0.0.0/8; flush ruleset"])).toThrow(
+      /invalid subnet/,
+    );
   });
 
   it("provisions a VM on its own network and locks it down as root", async () => {

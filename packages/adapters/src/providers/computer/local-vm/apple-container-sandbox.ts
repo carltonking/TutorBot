@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:net";
+import { networkInterfaces } from "node:os";
 import type { Readable } from "node:stream";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { AdapterContext, ComputerRef } from "@rakazo/adapter-kit";
@@ -52,13 +53,47 @@ interface ContainerRecord {
   };
 }
 
+/** Address ranges a VM never reaches: "this" network, loopback, CGNAT (Tailscale), link-local, special and multicast. */
+const ALWAYS_BLOCKED =
+  "0.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 192.0.0.0/24, 198.18.0.0/15, 224.0.0.0/3";
+/** Private ranges, where a school or office keeps websites its own DNS points at (NYU's sign-in on campus Wi-Fi). */
+const PRIVATE_RANGES = "10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16";
+/** Where Apple's `container` puts its VM networks, Postgres included. */
+const CONTAINER_NETWORKS = "192.168.64.0/18";
+
+/** The Mac's own IPv4 subnets (its Wi-Fi and container networks), as network/prefix. */
+export function macSubnets(): string[] {
+  const subnets = new Set<string>();
+  for (const addresses of Object.values(networkInterfaces())) {
+    for (const address of addresses ?? []) {
+      if (address.family !== "IPv4" || address.internal || !address.cidr) continue;
+      const prefix = Number(address.cidr.split("/")[1]);
+      if (!(prefix >= 8 && prefix <= 32)) continue;
+      const ip = address.address.split(".").reduce((n, part) => n * 256 + Number(part), 0);
+      const network = prefix === 32 ? ip : ip - (ip % 2 ** (32 - prefix));
+      const dotted = [24, 16, 8, 0]
+        .map((shift) => Math.floor(network / 2 ** shift) % 256)
+        .join(".");
+      subnets.add(`${dotted}/${prefix}`);
+    }
+  }
+  return [...subnets];
+}
+
 /**
- * The VM's own firewall: the public IPv4 internet and DNS on the gateway out, nothing to the Mac,
- * the LAN, link-local, CGNAT or multicast, and no IPv6 beyond neighbour discovery, since global
- * IPv6 addresses would reach the Mac and the LAN directly; in, only the host to the screen ports.
+ * The VM's own firewall. Out: the public IPv4 internet, DNS on the gateway, and secure web pages
+ * (HTTPS, port 443) on other private networks, such as a campus sign-in server its DNS points at;
+ * nothing else to the Mac, its own Wi-Fi and container subnets, link-local, CGNAT or multicast,
+ * and no IPv6 beyond neighbour discovery, since global IPv6 addresses would reach the Mac and the
+ * LAN directly. In: only the host to the screen ports.
  */
-export function localVmFirewall(gateway: string): string {
+export function localVmFirewall(gateway: string, ownSubnets: string[] = macSubnets()): string {
   if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(gateway)) throw new Error(`invalid VM gateway ${gateway}`);
+  for (const subnet of ownSubnets) {
+    if (!/^\d{1,3}(\.\d{1,3}){3}\/\d{1,2}$/.test(subnet))
+      throw new Error(`invalid subnet ${subnet}`);
+  }
+  const blockedLocal = [CONTAINER_NETWORKS, ...ownSubnets].join(", ");
   return `add table inet rakazo
 delete table inet rakazo
 table inet rakazo {
@@ -68,7 +103,10 @@ table inet rakazo {
     ct state established,related accept
     ip daddr ${gateway} meta l4proto { tcp, udp } th dport 53 accept
     ip daddr ${gateway} reject
-    ip daddr { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.0.0.0/24, 192.168.0.0/16, 198.18.0.0/15, 224.0.0.0/3 } reject
+    ip daddr { ${ALWAYS_BLOCKED} } reject
+    ip daddr { ${blockedLocal} } reject
+    ip daddr { ${PRIVATE_RANGES} } tcp dport 443 accept
+    ip daddr { ${PRIVATE_RANGES} } reject
     icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-solicit } accept
     meta nfproto ipv6 reject
   }
