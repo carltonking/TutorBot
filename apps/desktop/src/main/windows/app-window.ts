@@ -24,6 +24,7 @@ import { LAUNCH_CHECK_DELAY_MS } from "../updates/auto-update.js";
 import type { AppDocumentState } from "./app-document-state.js";
 import { waitForMountedAppDocument } from "./app-document-state.js";
 import { contextMenuTemplate } from "./context-menu.js";
+import { forwardPageRequest } from "./forward-page-request.js";
 import { historyTarget } from "./history-navigation.js";
 import {
   bundledRendererCandidates,
@@ -598,7 +599,17 @@ export async function installBundledRenderer(
 
   await targetSession.protocol.handle(webUrl.protocol.slice(0, -1), async (request) => {
     const forward = () => {
-      return targetSession.fetch(request, forwardedRendererRequestInit(request, webUrl.origin));
+      const init = forwardedRendererRequestInit(request, webUrl.origin);
+      // Electron reports every request here as "cors", so a page load is told apart by what it accepts.
+      const pageLoad = request.headers.get("accept")?.includes("text/html") ?? false;
+      if (pageLoad && (request.method === "GET" || request.method === "HEAD")) {
+        return forwardPageRequest(
+          targetSession,
+          request,
+          new Headers(init.headers ?? request.headers),
+        );
+      }
+      return targetSession.fetch(request, init);
     };
     // Mode can change on the same origin/session; only managed "new" keeps the overlay.
     if (desktop.currentSetup?.mode !== "new") {
