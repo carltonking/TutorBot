@@ -239,11 +239,16 @@ export class AppleContainerSandboxProvider extends ImageComputerSandbox {
   private async lockDown(name: string, signal: AbortSignal) {
     const gateway = (await this.inspect(name, signal))?.status?.networks?.[0]?.ipv4Gateway;
     if (!gateway) throw new Error(`VM computer ${name} has no network gateway`);
+    // Root here has no CAP_DAC_OVERRIDE, so it cannot enter the image's home folder, its default workdir.
     const asRoot = async (args: string[], input?: string) => {
-      const result = await this.cliRun(["exec", "--uid", "0", "--gid", "0", ...args], signal, {
-        allowFailure: true,
-        input,
-      });
+      const result = await this.cliRun(
+        ["exec", "--uid", "0", "--gid", "0", "--workdir", "/", ...args],
+        signal,
+        {
+          allowFailure: true,
+          input,
+        },
+      );
       if (result.code !== 0) {
         throw new Error(
           `VM computer ${name} could not lock down its network; local-vm needs a computer image with nft: ${result.stderr.trim() || `exit ${result.code}`}`,

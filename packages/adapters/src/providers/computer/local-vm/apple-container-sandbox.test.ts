@@ -120,6 +120,8 @@ describe("AppleContainerSandboxProvider", () => {
       "0",
       "--gid",
       "0",
+      "--workdir",
+      "/",
       "--interactive",
       name,
       "nft",
