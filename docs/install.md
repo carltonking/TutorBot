@@ -16,7 +16,7 @@ Download the file for your computer (beta v0.17.7):
 | Computer                     | Download                                                                                                                         |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | Mac (Apple silicon or Intel) | [TutorBot-0.17.7-universal.dmg](https://github.com/carltonking/TutorBot/releases/download/v0.17.7/TutorBot-0.17.7-universal.dmg) |
-| Windows 10 or newer          | [TutorBot-Setup-0.17.7.exe](https://github.com/carltonking/TutorBot/releases/download/v0.17.0/TutorBot-Setup-0.17.7.exe)         |
+| Windows 10 or newer          | [TutorBot-Setup-0.17.7.exe](https://github.com/carltonking/TutorBot/releases/download/v0.17.7/TutorBot-Setup-0.17.7.exe)         |
 | Linux                        | [TutorBot-0.17.7.AppImage](https://github.com/carltonking/TutorBot/releases/download/v0.17.7/TutorBot-0.17.7.AppImage)           |
 
 Newer versions appear on the [Releases page](https://github.com/carltonking/TutorBot/releases), at the bottom of each release under **Assets**.

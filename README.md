@@ -1,30 +1,66 @@
 # TutorBot
 
-## Download and install
+> **One line:** For college students juggling several courses: a separate AI tutor for each class that teaches from your own course materials, plus a Counselor that manages them.
 
-Download the desktop app (beta v0.17.7):
+- **Team:** Carlton King
+- **Product Page:** [Link to your Product Page]
+- **Live app or demo:** Desktop app, beta v0.17.7 (download below)
 
-| Computer                     | Download                                                                                                                         |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Mac (Apple silicon or Intel) | [TutorBot-0.17.7-universal.dmg](https://github.com/carltonking/TutorBot/releases/download/v0.17.7/TutorBot-0.17.7-universal.dmg) |
-| Windows 10 or newer          | [TutorBot-Setup-0.17.7.exe](https://github.com/carltonking/TutorBot/releases/download/v0.17.0/TutorBot-Setup-0.17.7.exe)         |
-| Linux                        | [TutorBot-0.17.7.AppImage](https://github.com/carltonking/TutorBot/releases/download/v0.17.7/TutorBot-0.17.7.AppImage)           |
+## Start here
 
-Then follow the [install guide](docs/install.md): opening the unsigned beta, Docker, and connecting a model. Other versions are on the [Releases page](https://github.com/carltonking/TutorBot/releases).
+1. **Download the app** for your computer:
 
-TutorBot is an independent class project for college students: a separate AI tutor for each course, plus a Counselor that manages them. Tutors teach from your own course materials, cite the page or slide they used, and check your understanding as you go.
+   | Computer                     | Download                                                                                                                         |
+   | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+   | Mac (Apple silicon or Intel) | [TutorBot-0.17.7-universal.dmg](https://github.com/carltonking/TutorBot/releases/download/v0.17.7/TutorBot-0.17.7-universal.dmg) |
+   | Windows 10 or newer          | [TutorBot-Setup-0.17.7.exe](https://github.com/carltonking/TutorBot/releases/download/v0.17.7/TutorBot-Setup-0.17.7.exe)         |
+   | Linux                        | [TutorBot-0.17.7.AppImage](https://github.com/carltonking/TutorBot/releases/download/v0.17.7/TutorBot-0.17.7.AppImage)           |
+
+2. **Follow the [install guide](docs/install.md):** opening the unsigned beta, Docker, and connecting a model.
+3. **Try the [course tutor walkthrough](examples/tutorbot/README.md)** to set up your first tutor.
+
+Other versions are on the [Releases page](https://github.com/carltonking/TutorBot/releases).
 
 ## What it does
 
 - **Counselor.** Your academic advisor. It sets up a tutor for each class with a brief on the course, signs in to school portals on the tutors' behalf, tracks deadlines and grades, plans daily study sessions from your calendar, and watches connected email for anything school related.
 - **Course tutors.** Each tutor teaches one course. It explains a concept with two worked examples before asking about it, gives a verdict on every answer, and diagnoses a miss before moving on. The app enforces the order: a tutor cannot quiz on a concept it has not taught.
-- **Sources.** Upload files or whole folders to a tutor (PDF, PowerPoint, Word, HTML, text, Markdown, CSV). New files are read and reviewed automatically, and the tutor teaches only from them. See [Sources](docs/sources.md).
+- **Sources.** Upload files or whole folders to a tutor (PDF, PowerPoint, Word, HTML, text, Markdown, CSV). New files are read and reviewed automatically, and the tutor teaches only from them, citing the page or slide it used. See [Sources](docs/sources.md).
 - **Questions you can answer in place.** Practice questions show buttons or a short answer box with a live LaTeX preview, and math renders throughout the chat.
 - **Shared teaching preferences.** Tell any tutor how you like to learn, and every tutor follows it, including ones created later.
 
-## Try it
+**Known limits:** scanned pages in uploaded files are not read yet, and the mobile app does not render math or the answer box yet.
 
-Follow the [course tutor walkthrough](examples/tutorbot/README.md). Scanned pages in uploaded files are not read yet, and the mobile app does not render math or the answer box yet.
+## What's in this repo
+
+| Path | What it's for |
+| --- | --- |
+| [`docs/install.md`](./docs/install.md) | Installing the desktop app and connecting a model |
+| [`docs/sources.md`](./docs/sources.md) | How tutors read and teach from your files |
+| [`examples/tutorbot/`](./examples/tutorbot/README.md) | Walkthrough: set up a course tutor end to end |
+| [`packages/core/src/bots/`](./packages/core/src/bots) | The Counselor and tutor prompts |
+| [`apps/`](./apps) | The web, desktop, mobile and API apps |
+| [`AGENTS.md`](./AGENTS.md) | The rules your coding agent reads first |
+| [`.env.example`](./.env.example) | Where settings and API keys go. Your real `.env` stays off GitHub. |
+
+## Working from your laptop
+
+```bash
+git clone https://github.com/carltonking/TutorBot.git
+cd TutorBot
+```
+
+Pull before you start (`git pull`), commit when something works, and push when you're done (`git push`).
+
+## Running it
+
+You need Node 24.15 or newer, pnpm, and Docker Desktop (for the Postgres database).
+
+```bash
+cp .env.example .env   # then fill in the values it asks for
+pnpm install
+pnpm dev               # starts the web app and API
+```
 
 ## Attribution
 
