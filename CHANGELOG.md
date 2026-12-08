@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.23] - 2026-12-08
+
+### Changed
+
+- A school site you sign in to with Google or your school's SSO saves only its address, not even an email. When it asks you to sign in, the Counselor hands you its browser.
+
 ## [0.17.22] - 2026-12-08
 
 ### Added
