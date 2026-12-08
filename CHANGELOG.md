@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.20] - 2026-12-08
+
+### Fixed
+
+- A tutor's chart no longer comes out blank when it writes a value as a formula. The chart tool tells the tutor to put the value in its data, and it draws the chart again.
+
 ## [0.17.19] - 2026-12-08
 
 ### Fixed
