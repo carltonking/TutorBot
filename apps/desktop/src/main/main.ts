@@ -59,6 +59,8 @@ import {
   isSetupSaveInProgress,
   registerSetupIpc,
   showSetupWindow,
+  stackPhaseChanged,
+  startSetupQuietly,
 } from "./setup/setup-window.js";
 import { createBadgeHandler } from "./system/badge.js";
 import { createClipboardHandler } from "./system/clipboard.js";
@@ -716,6 +718,7 @@ app.whenReady().then(async () => {
     // A stack can start or stop without a server switch; its phase transitions refresh
     // the stop item.
     stopStackMenu.stackChanged(state.phase);
+    stackPhaseChanged(state.phase);
   };
   const serverBundle = nativeStackEligible({
     platform: process.platform,
@@ -931,7 +934,7 @@ app.whenReady().then(async () => {
       // Missing, stale, foreign, or owned by another process: reconcile the
       // app-managed stack before any API or computer traffic is allowed.
       void desktop.localStack.start();
-      showSetupWindow();
+      startSetupQuietly();
     }
   } else if (target.source !== "env") {
     const reachability = await probeServer(target.url, undefined, desktop.currentSetup?.headers);

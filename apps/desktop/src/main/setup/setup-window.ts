@@ -20,10 +20,11 @@ export function isSetupSaveInProgress(): boolean {
   return setupSaveInProgress;
 }
 
-function createSetupWindow() {
+function createSetupWindow(show: boolean) {
   const icon = developmentIcon();
   const win = new BrowserWindow({
     ...setupWindowOptions(process.platform, screen.getPrimaryDisplay().workAreaSize),
+    show,
     ...(icon ? { icon } : {}),
     webPreferences: {
       preload: path.join(import.meta.dirname, "setup-preload.cjs"),
@@ -45,9 +46,39 @@ function createSetupWindow() {
   markOnce("rk:main:setup-window-created");
   return win;
 }
+/** Phases of a quiet start that need the window: a long download, or something the person must fix. */
+const VISIBLE_STACK_PHASES = new Set(["pulling", "docker-missing", "docker-not-running", "failed"]);
+/** A quiet start that takes longer than this shows its progress after all. */
+const QUIET_START_LIMIT_MS = 45_000;
+let quietTimer: NodeJS.Timeout | undefined;
+
+/**
+ * Relaunching a saved "This computer" setup: the window loads hidden and opens the app once the
+ * stack is ready, so only a long download or a start that needs the person shows it.
+ */
+export function startSetupQuietly() {
+  const win = showSetupWindow(null, { quiet: true });
+  clearTimeout(quietTimer);
+  quietTimer = setTimeout(() => revealSetupWindow(win), QUIET_START_LIMIT_MS);
+}
+
+/** Shows a quiet setup window when the stack reaches a phase the person should see. */
+export function stackPhaseChanged(phase: string) {
+  const win = desktop.setupWindow;
+  if (win !== null && VISIBLE_STACK_PHASES.has(phase)) revealSetupWindow(win);
+}
+
+function revealSetupWindow(win: BrowserWindow) {
+  clearTimeout(quietTimer);
+  if (win.isDestroyed() || win.isVisible() || desktop.setupWindow !== win) return;
+  win.show();
+  win.focus();
+}
+
 /** Hide the app while setup is open; do not clear the saved target until a new one opens. */
-export function showSetupWindow(error: string | null = null) {
+export function showSetupWindow(error: string | null = null, options: { quiet?: boolean } = {}) {
   desktop.setupError = error;
+  if (!options.quiet) clearTimeout(quietTimer);
 
   let win: BrowserWindow;
   if (desktop.setupWindow !== null && !desktop.setupWindow.isDestroyed()) {
@@ -55,9 +86,10 @@ export function showSetupWindow(error: string | null = null) {
     if (error !== null && !setupSaveInProgress) desktop.setupWindow.reload();
     win = desktop.setupWindow;
   } else {
-    win = createSetupWindow();
+    win = createSetupWindow(!options.quiet);
   }
   if (desktop.mainWindow !== null && !desktop.mainWindow.isDestroyed()) desktop.mainWindow.hide();
+  if (options.quiet) return win;
   win.show();
   win.focus();
   return win;
