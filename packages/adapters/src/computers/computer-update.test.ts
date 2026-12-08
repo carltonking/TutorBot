@@ -427,6 +427,19 @@ describe("background computer maintenance", () => {
     );
   });
 
+  it("recovers a computer whose bots are only waiting for answers", async () => {
+    const { row, deps, computer } = fixture();
+    computer.updateMany.mockResolvedValueOnce({ count: 0 });
+    await queueComputerUpdate(deps, row.computerId, row.botId, "recover").catch(() => {});
+    const claim = computer.updateMany.mock.calls
+      .map(([args]) => args as { where?: { bots?: unknown } })
+      .find((args) => args.where?.bots)!;
+    const blocking = JSON.stringify(claim.where!.bots);
+    expect(blocking).toContain("running");
+    expect(blocking).toContain("waiting_takeover");
+    expect(blocking).not.toContain("waiting_input");
+  });
+
   it("explains why recovery has to wait for an in-flight shutdown", async () => {
     const { row, deps, computer, computerUpdate, jobs } = fixture();
     computer.findUniqueOrThrow.mockResolvedValueOnce(

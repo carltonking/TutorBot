@@ -9,7 +9,7 @@ import {
 } from "@rakazo/adapter-kit";
 import type { ComputerUpdate } from "@rakazo/contracts";
 import { ComputerUpdateSchema } from "@rakazo/contracts";
-import { ACTIVE_RUN_STATUSES, computerUsingRuns } from "@rakazo/core";
+import { ACTIVE_RUN_STATUSES, computerUsingRuns, WORKING_RUN_STATUSES } from "@rakazo/core";
 import type { Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
 import { draftRecordingsOfLeaseInTransaction, spaceTakesWork } from "@rakazo/db";
 import { bestEffort, getLogger } from "@rakazo/logging";
@@ -142,6 +142,12 @@ export async function queueComputerUpdate(
         ...(revokeLeaseId ? { status: "reserving" } : {}),
       },
     });
+    // A run waiting for an answer isn't using the computer, and on a computer its bots share
+    // one usually is: recovery restores the workspace under it. A takeover still holds it.
+    const blockingRuns =
+      action === "recover"
+        ? [...WORKING_RUN_STATUSES, "waiting_takeover" as const]
+        : ACTIVE_RUN_STATUSES;
     const claimed = await tx.computer.updateMany({
       where: {
         id: computerId,
@@ -157,7 +163,7 @@ export async function queueComputerUpdate(
               { computerSwitching: true },
               {
                 runs: {
-                  some: { status: { in: [...ACTIVE_RUN_STATUSES] }, ...computerUsingRuns() },
+                  some: { status: { in: [...blockingRuns] }, ...computerUsingRuns() },
                 },
               },
             ],
