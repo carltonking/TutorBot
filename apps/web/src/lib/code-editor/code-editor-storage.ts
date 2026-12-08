@@ -24,8 +24,10 @@ export function readCodeEdit(key: string): SavedCodeEdit | null {
   const raw = readStoredString(STORAGE_PREFIX + key);
   if (raw === null) return null;
   try {
-    const saved = JSON.parse(raw) as { code?: unknown; language?: unknown };
-    if (typeof saved.code !== "string") return null;
+    const saved = JSON.parse(raw) as { code?: unknown; language?: unknown } | null;
+    // Valid JSON that isn't an edit (such as "null" left by an extension or another version)
+    // reads as no edit, instead of breaking the card when it reads `.code`.
+    if (typeof saved?.code !== "string") return null;
     const language = CodeEditorLanguageSchema.safeParse(saved.language);
     return { code: saved.code, ...(language.success ? { language: language.data } : {}) };
   } catch (error) {
