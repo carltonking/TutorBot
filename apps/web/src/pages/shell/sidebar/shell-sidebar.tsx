@@ -10,7 +10,7 @@ import {
   InputGroupInput,
   Sidebar,
 } from "@rakazo/ui-web";
-import { GraduationCap, Search, SlidersHorizontal } from "lucide-react";
+import { Search, SlidersHorizontal } from "lucide-react";
 import type { ReactNode, Ref, UIEvent } from "react";
 import { useState } from "react";
 import { PasskeyOffer } from "../../../components/account/PasskeyOffer";
@@ -260,41 +260,6 @@ export function ShellSidebar({
             ) : null}
           </InputGroup>
         )}
-        {/* Assignments: every student's synced coursework, a page of its own above the chats. */}
-        <div className={mini ? "flex justify-center pb-1" : "px-2.5 pb-1"}>
-          {mini ? (
-            <IconTooltip label={t`Assignments`} side="inline-end">
-              <Button
-                variant="ghost"
-                size="icon-lg"
-                aria-label={t`Assignments`}
-                data-testid="sidebar-assignments"
-                className="rounded-xl text-muted-foreground"
-                onClick={() => navigate("/app/assignments")}
-              >
-                <GraduationCap strokeWidth={1.75} aria-hidden="true" />
-              </Button>
-            </IconTooltip>
-          ) : (
-            <Button
-              variant="ghost"
-              size="lg"
-              data-testid="sidebar-assignments"
-              className="w-full justify-start gap-2.5 px-2.5 font-normal"
-              onClick={() => {
-                setMobileOpen(false);
-                navigate("/app/assignments");
-              }}
-            >
-              <GraduationCap
-                className="text-muted-foreground"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-              <Trans>Assignments</Trans>
-            </Button>
-          )}
-        </div>
         <div
           ref={scrollRef}
           onScroll={resetFadeWhenUnscrollable}

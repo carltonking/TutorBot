@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import type { Bot } from "@rakazo/contracts";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@rakazo/ui-web";
-import { Bell, PanelLeft, PanelLeftClose, Plus, Search } from "lucide-react";
+import { Bell, GraduationCap, PanelLeft, PanelLeftClose, Plus, Search } from "lucide-react";
 import { IconTooltip } from "../../../components/IconTooltip";
 import { WindowChrome } from "../../../components/WindowChrome";
 import { desktopBridge, windowChromeKind } from "../../../lib/platform/desktop";
@@ -87,6 +87,22 @@ export function SidebarHeader({
       </div>
       {/* Fits beside the macOS window controls at the narrowest sidebar width. */}
       <div className={`relative flex items-center gap-1 ${mini ? "flex-col" : ""}`}>
+        {/* The Dashboard: every student's synced coursework, a page of its own. */}
+        <IconTooltip label={t`Dashboard`} side={labelSide}>
+          <Button
+            variant={mini ? "ghost" : "floating"}
+            size="icon"
+            aria-label={t`Dashboard`}
+            data-testid="sidebar-dashboard"
+            onClick={() => {
+              setMobileSidebarOpen(false);
+              navigate("/app/assignments");
+            }}
+            className={`app-no-drag ${railTile}`}
+          >
+            <GraduationCap className={ICON} strokeWidth={STROKE} aria-hidden="true" />
+          </Button>
+        </IconTooltip>
         {onSearch && !mini ? (
           <IconTooltip label={t`Search`} side={labelSide}>
             <Button

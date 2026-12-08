@@ -83,7 +83,7 @@ export function AssignmentsPage() {
             </Link>
           </IconTooltip>
           <h1 className="font-medium text-foreground">
-            <Trans>Assignments</Trans>
+            <Trans>Dashboard</Trans>
           </h1>
         </div>
         {/* Before the first sync the page body offers Sync now itself. */}
