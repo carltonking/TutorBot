@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.17] - 2026-12-08
+
+### Changed
+
+- The Dashboard keeps itself up to date: it syncs every 2 hours and when you open it, with no Sync now to press.
+- The sync signs in with the logins the Counselor already saved, and asks you only when a site needs Duo, a CAPTCHA or a login it doesn't have.
+- The assignment list fills the Dashboard's width.
+
 ## [0.17.16] - 2026-12-08
 
 ### Changed
