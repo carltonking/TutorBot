@@ -20,14 +20,57 @@ function onPlatformHost(url: URL, platform: AssignmentPlatformId): boolean {
   return assignmentPlatform(platform).hosts.some((host) => hostWithin(url.hostname, host));
 }
 
+/** Pages bigger than this are refused: parsing 20 MB of text took jsdom about 7 seconds. Real course pages are well under 2 MB. */
+export const MAX_PAGE_CHARS = 5_000_000;
+/** Pages nested deeper than this are refused: jsdom took 8 seconds on 5,000 nested tags. Real pages stay under about 60. */
+export const MAX_PAGE_DEPTH = 400;
+
+/** Tags that never have a closing tag, so they do not nest. */
+const VOID_TAGS = new Set([
+  "area",
+  "base",
+  "br",
+  "col",
+  "embed",
+  "hr",
+  "img",
+  "input",
+  "link",
+  "meta",
+  "source",
+  "track",
+  "wbr",
+]);
+
+/**
+ * How deeply the markup nests, counted with one cheap pass over the tags (no DOM is built, so
+ * hostile input cannot make this slow). It stops counting as soon as the limit is passed.
+ */
+function nestingDepth(html: string, limit: number): number {
+  let depth = 0;
+  const tag = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)[^>]*?(\/?)>/g;
+  for (const match of html.matchAll(tag)) {
+    const name = (match[2] ?? "").toLowerCase();
+    if (match[1]) depth = Math.max(0, depth - 1);
+    else if (!match[3] && !VOID_TAGS.has(name)) {
+      depth++;
+      if (depth > limit) return depth;
+    }
+  }
+  return depth;
+}
+
 /** Which platform's parser should read this page, judged by its address and a few page markers. */
-function detectPlatform(url: URL, document: Document): AssignmentPlatformId | undefined {
+function detectPlatform(
+  url: URL,
+  hasMindtapMarker: () => boolean,
+): AssignmentPlatformId | undefined {
   if (onPlatformHost(url, "gradescope")) return "gradescope";
   if (onPlatformHost(url, "webassign")) return "webassign";
   if (onPlatformHost(url, "pearson")) return "pearson";
   if (onPlatformHost(url, "cengage")) {
     // MindTap's learning path carries this marker; other Cengage pages are the older shell.
-    return document.querySelector("#mtevo-ui") ? "mindtap" : "cengage";
+    return hasMindtapMarker() ? "mindtap" : "cengage";
   }
   // Brightspace runs on each school's own address, so an assignment-list page on any https host
   // counts too.
@@ -52,8 +95,24 @@ export function readAssignmentPage(input: {
 }): AssignmentPageResult | undefined {
   if (!URL.canParse(input.url)) return undefined;
   const url = new URL(input.url);
+
+  // Refuse pages that would make the DOM parser crawl, before building any DOM.
+  if (
+    input.html.length > MAX_PAGE_CHARS ||
+    nestingDepth(input.html, MAX_PAGE_DEPTH) > MAX_PAGE_DEPTH
+  ) {
+    const platform = detectPlatform(url, () => input.html.includes("mtevo-ui"));
+    return platform
+      ? {
+          platform,
+          readings: [],
+          warnings: ["This page is too large or too deeply nested to read safely."],
+        }
+      : undefined;
+  }
+
   const { document } = new JSDOM(input.html, { url: url.href }).window;
-  const platform = detectPlatform(url, document);
+  const platform = detectPlatform(url, () => Boolean(document.querySelector("#mtevo-ui")));
   if (!platform) return undefined;
 
   const page: PageParserInput = { document, url, now: input.now, timeZone: input.timeZone };

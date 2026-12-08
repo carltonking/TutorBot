@@ -48,4 +48,30 @@ describe("readAssignmentPage", () => {
     expect(home?.readings).toEqual([]);
     expect(home?.warnings.length).toBeGreaterThan(0);
   });
+
+  // Hostile pages must be refused quickly instead of tying up the app (jsdom alone took about 8
+  // seconds on 5,000 nested tags and 7 seconds on 20 MB of text).
+  it("refuses a deeply nested page quickly, with a warning", () => {
+    const started = Date.now();
+    const result = readAssignmentPage({
+      ...base,
+      html: `<h1>Sample</h1>${"<div>".repeat(5000)}hi`,
+      url: "https://www.gradescope.com/courses/9",
+    });
+    expect(result?.readings).toEqual([]);
+    expect(result?.warnings.length).toBeGreaterThan(0);
+    expect(Date.now() - started).toBeLessThan(1500);
+  });
+
+  it("refuses a huge page quickly, with a warning", () => {
+    const started = Date.now();
+    const result = readAssignmentPage({
+      ...base,
+      html: `<p>${"x ".repeat(3_000_000)}`,
+      url: "https://www.gradescope.com/courses/9",
+    });
+    expect(result?.readings).toEqual([]);
+    expect(result?.warnings.length).toBeGreaterThan(0);
+    expect(Date.now() - started).toBeLessThan(1500);
+  });
 });
