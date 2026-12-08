@@ -23,6 +23,12 @@ export const SOURCE_READABLE_EXTENSIONS = [
   "csv",
 ] as const;
 
+/**
+ * The most files a linked folder lists, so a picked home folder can't walk the whole disk. A
+ * listing this long may be cut short, so a file missing from it is not taken as deleted.
+ */
+export const SOURCE_FOLDER_MAX_FILES = 2000;
+
 export const BotSourceSchema = z.object({
   id: Id,
   botId: Id,

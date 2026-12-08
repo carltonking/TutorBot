@@ -1,5 +1,5 @@
 import type { RakazoDesktopSourceFolder } from "@rakazo/contracts";
-import { SOURCE_MAX_BYTES } from "@rakazo/contracts";
+import { SOURCE_FOLDER_MAX_FILES, SOURCE_MAX_BYTES } from "@rakazo/contracts";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import type { QueryClient } from "@tanstack/react-query";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -98,7 +98,10 @@ async function syncOnce(folder: RakazoDesktopSourceFolder, context: SyncContext)
       // A file the server refuses is tried again when it changes or the app restarts.
     }
   }
-  for (const path of goneFiles(files, synced)) {
+  // A listing at the desktop app's cap may have left files out: missing is not deleted then,
+  // or a folder that grew past the cap would drop sources the bot still needs.
+  const complete = files.length < SOURCE_FOLDER_MAX_FILES;
+  for (const path of complete ? goneFiles(files, synced) : []) {
     const entry = synced[path];
     if (entry) await removeAll([entry.sourceId]);
     delete synced[path];

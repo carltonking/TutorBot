@@ -4,7 +4,11 @@ import { watch } from "node:fs";
 import { mkdir, readdir, readFile, realpath, rename, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { RakazoDesktopSourceFile, RakazoDesktopSourceFolder } from "@rakazo/contracts";
-import { SOURCE_MAX_BYTES, SOURCE_READABLE_EXTENSIONS } from "@rakazo/contracts";
+import {
+  SOURCE_FOLDER_MAX_FILES,
+  SOURCE_MAX_BYTES,
+  SOURCE_READABLE_EXTENSIONS,
+} from "@rakazo/contracts";
 
 /**
  * Folders a person linked to a bot, so the bot's sources follow the folder: the desktop app
@@ -16,7 +20,7 @@ type Linked = RakazoDesktopSourceFolder & { origin: string; path: string };
 
 const STORE = "source-folders.json";
 /** Enough for a semester of course folders; a picked home folder must not walk the whole disk. */
-const MAX_FILES = 2000;
+const MAX_FILES = SOURCE_FOLDER_MAX_FILES;
 const MAX_DEPTH = 8;
 /** Saving a file fires several events; the page syncs once they settle. */
 const SETTLE_MS = 1500;
