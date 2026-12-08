@@ -97,6 +97,12 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get inst
     fd-find \
     file \
     sqlite3 \
+    nodejs \
+    node-typescript \
+    openjdk-21-jdk-headless \
+    gcc \
+    g++ \
+    libc6-dev \
     nftables \
   && rm -rf /var/lib/apt/lists/* \
   && pdftotext -v \
@@ -108,6 +114,11 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get inst
   && fd --version \
   && file --version \
   && sqlite3 --version \
+  && node --version \
+  && tsc --version \
+  && java --version \
+  && cc --version \
+  && c++ --version \
   && groupadd --gid 1000 rakazo \
   && useradd --uid 1000 --gid rakazo --create-home --shell /bin/bash rakazo \
   && mkdir -p /etc/rakazo/fluxbox /etc/chromium/policies/managed /etc/brave/policies/managed /etc/opt/chrome/policies/managed \

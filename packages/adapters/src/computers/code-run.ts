@@ -21,7 +21,8 @@ const CODE_RUN_PARENT = ".code-runs";
 const RUNNERS: Partial<Record<CodeEditorLanguage, { file: string; needs: string[] }>> = {
   python: { file: "main.py", needs: ["python3"] },
   javascript: { file: "main.js", needs: ["node"] },
-  typescript: { file: "main.ts", needs: ["node"] },
+  // TypeScript is compiled with tsc first: the image's Node 20 cannot run .ts files itself.
+  typescript: { file: "main.ts", needs: ["tsc", "node"] },
   java: { file: "Main.java", needs: ["java"] },
   c: { file: "main.c", needs: ["cc"] },
   cpp: { file: "main.cpp", needs: ["c++"] },
@@ -44,7 +45,7 @@ limit() { if command -v timeout >/dev/null 2>&1; then timeout -k 2 "$seconds" "$
 case "$lang" in
   python) limit python3 "$file" ;;
   javascript) limit node "$file" ;;
-  typescript) limit node --experimental-strip-types --no-warnings "$file" ;;
+  typescript) limit tsc --target es2022 --module commonjs --outDir out "$file" && limit node out/main.js ;;
   java) limit java "$file" ;;
   c) limit cc -O0 -o main "$file" -lm && limit ./main ;;
   cpp) limit c++ -O0 -o main "$file" && limit ./main ;;
