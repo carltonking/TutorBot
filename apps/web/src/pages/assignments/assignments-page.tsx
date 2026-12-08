@@ -2,8 +2,9 @@
  * The Assignments dashboard at /app/assignments: the student's courses and assignments that the
  * Counselor synced from their school sites, what is due, and a way to sync again.
  *
- * The page reads `assignments.list` once. It never polls: when a sync saves new work, the server
- * signals an `assignments` change and the query layer reads the list again by itself.
+ * The page reads `assignments.list` once, and on opening asks the server to start a sync when one
+ * is due (the server decides). It never polls: when a sync saves new work, the server signals an
+ * `assignments` change and the query layer reads the list again by itself.
  */
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useNow } from "@rakazo/chat-ui/hooks";
@@ -21,7 +22,7 @@ import {
 } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, GraduationCap, RefreshCw } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { IconTooltip } from "../../components/IconTooltip";
 import { Notice } from "../../components/Notice";
@@ -43,7 +44,10 @@ import { AssignmentDetailDialog } from "./assignment-detail-dialog";
 import { AssignmentList } from "./assignment-list";
 import { CourseCards, NextUpCard, StatTiles } from "./assignment-overview";
 
-/** Connect apps opens over the chat screen; the School sites section sits at its top. */
+/**
+ * Connect apps opens over the chat screen; the School sites section sits at its top. Only for a
+ * student without a Counselor, who otherwise gives it their logins in chat.
+ */
 const SCHOOL_SITES_PATH = `/app${searchString(
   withShellOverlay(new URLSearchParams(), { kind: "integrations" }),
 )}`;
@@ -57,6 +61,7 @@ export function AssignmentsPage() {
   const dashboard = list.data;
   // One sync request for the whole page, so its pending state and error show wherever needed.
   const syncNow = useSyncNow();
+  useAutoSync();
 
   return (
     <div className="flex h-full min-w-0 flex-col bg-background text-foreground/90">
@@ -80,8 +85,8 @@ export function AssignmentsPage() {
             <Trans>Dashboard</Trans>
           </h1>
         </div>
-        {/* Before the first sync the page body offers Sync now itself. */}
-        {dashboard && (dashboard.sync.state !== "never" || dashboard.assignments.length) ? (
+        {/* While the first sync runs, the page body says so instead. */}
+        {dashboard && !firstSync(dashboard) ? (
           <SyncControls sync={dashboard.sync} now={now} syncNow={syncNow} />
         ) : null}
       </header>
@@ -104,17 +109,37 @@ export function AssignmentsPage() {
   );
 }
 
-/** Starts a sync now. Shared by the header button and the first-sync empty state. */
-function useSyncNow() {
+/** The first sync starts on opening the page; until it saves something, it fills the page. */
+function firstSync({ sync, assignments }: AssignmentDashboard) {
+  return (
+    sync.hasSchoolSites &&
+    !!sync.counselorBotId &&
+    (sync.state === "never" || sync.state === "running") &&
+    !assignments.length
+  );
+}
+
+/** Starts a sync now, or with `whenDue` only when the server finds one due. */
+function useSyncNow(whenDue?: boolean) {
   const queries = useSpaceQueries();
   return useSave({
     save: async (_input: undefined, rpc) =>
       rpc.assignments.syncNow({
         // The browser's time zone, such as "America/New_York", for the Counselor's schedule.
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        ...(whenDue ? { whenDue } : {}),
       }),
     stale: [queries.assignments.list.key(), queries.assignments.syncStatus.key()],
   });
+}
+
+/**
+ * Opening the page keeps the dashboard current without a press: the server starts a sync when
+ * none ran lately, and a failure shows as the sync's own state on the next read.
+ */
+function useAutoSync() {
+  const { run } = useSyncNow(true);
+  useEffect(() => run(undefined), []);
 }
 
 type SyncNow = ReturnType<typeof useSyncNow>;
@@ -129,9 +154,10 @@ function SyncControls({
   now: Date;
   syncNow: SyncNow;
 }) {
+  const { t } = useLingui();
   const running = sync.state === "running" || syncNow.pending;
-  // Without a Counselor nothing can run the sync, and without school sites there is nothing to
-  // sync from (the page body says what to do instead).
+  // Without a Counselor nothing can run the sync, and without a login there is nothing to sync
+  // from (the page body says what to do instead).
   if (!sync.counselorBotId || !sync.hasSchoolSites) return null;
   return (
     <div className="app-no-drag flex items-center gap-3">
@@ -145,15 +171,18 @@ function SyncControls({
           <Trans>Last synced {formatRelativeTime(sync.lastSyncedAt, now)}</Trans>
         </span>
       ) : null}
-      <Button
-        variant="secondary"
-        disabled={running}
-        onClick={() => syncNow.run(undefined)}
-        data-testid="assignments-sync-now"
-      >
-        <RefreshCw data-icon="inline-start" />
-        <Trans>Sync now</Trans>
-      </Button>
+      <IconTooltip label={t`Sync now`}>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={t`Sync now`}
+          disabled={running}
+          onClick={() => syncNow.run(undefined)}
+          data-testid="assignments-sync-now"
+        >
+          <RefreshCw />
+        </Button>
+      </IconTooltip>
     </div>
   );
 }
@@ -210,11 +239,10 @@ function Dashboard({
     [courses],
   );
 
-  // No school sites saved: the sync has nowhere to look.
-  if (!sync.hasSchoolSites && !assignments.length) return <NoSchoolSites />;
-  // Sites saved but never synced: offer the first sync.
-  if (sync.state === "never" && !assignments.length)
-    return <FirstSync sync={sync} syncNow={syncNow} />;
+  // No login to sync with: the Counselor asks for them.
+  if (!sync.hasSchoolSites && !assignments.length)
+    return <NoSchoolSites counselorBotId={sync.counselorBotId} />;
+  if (firstSync(dashboard)) return <FirstSync />;
 
   const stats = dashboardStats(assignments, now);
   const best = nextUp(assignments, now);
@@ -272,7 +300,7 @@ function Dashboard({
   );
 }
 
-function NoSchoolSites() {
+function NoSchoolSites({ counselorBotId }: { counselorBotId: string | null }) {
   return (
     <Empty data-testid="assignments-no-sites">
       <EmptyHeader>
@@ -283,43 +311,39 @@ function NoSchoolSites() {
           <Trans>No school sites yet</Trans>
         </EmptyTitle>
         <EmptyDescription>
-          <Trans>Add your school's sites so the Counselor can bring your assignments here.</Trans>
+          <Trans>
+            Sign in to your school sites with the Counselor to bring your assignments here.
+          </Trans>
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
-        <Link to={SCHOOL_SITES_PATH} className={buttonVariants({ variant: "default" })}>
-          <Trans>Add school sites</Trans>
+        <Link
+          to={counselorBotId ? `/app/${counselorBotId}` : SCHOOL_SITES_PATH}
+          className={buttonVariants({ variant: "default" })}
+        >
+          {counselorBotId ? <Trans>Open the Counselor</Trans> : <Trans>Add school sites</Trans>}
         </Link>
       </EmptyContent>
     </Empty>
   );
 }
 
-function FirstSync({ sync, syncNow }: { sync: AssignmentSyncStatus; syncNow: SyncNow }) {
-  const { t } = useLingui();
+function FirstSync() {
   return (
     <Empty data-testid="assignments-first-sync">
       <EmptyHeader>
         <EmptyMedia variant="icon">
-          <RefreshCw />
+          <Spinner />
         </EmptyMedia>
         <EmptyTitle>
-          <Trans>Ready for your first sync</Trans>
+          <Trans>Syncing your assignments</Trans>
         </EmptyTitle>
         <EmptyDescription>
-          <Trans>The Counselor checks your school sites and brings your assignments here.</Trans>
+          <Trans>
+            The Counselor is checking your school sites. They show up here as it finds them.
+          </Trans>
         </EmptyDescription>
       </EmptyHeader>
-      {sync.counselorBotId ? (
-        <EmptyContent>
-          <Button disabled={syncNow.pending} onClick={() => syncNow.run(undefined)}>
-            <Trans>Sync now</Trans>
-          </Button>
-          {syncNow.error ? (
-            <Notice tone="error">{errorText(syncNow.error, t`Could not start a sync.`)}</Notice>
-          ) : null}
-        </EmptyContent>
-      ) : null}
     </Empty>
   );
 }

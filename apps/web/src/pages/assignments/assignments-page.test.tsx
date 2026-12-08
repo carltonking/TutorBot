@@ -206,7 +206,7 @@ it("keeps notes within the length the server accepts", async () => {
   expect(field<HTMLTextAreaElement>("My notes").maxLength).toBe(4000);
 });
 
-it("points to School sites when none are saved", async () => {
+it("sends a student without a login to the Counselor", async () => {
   const empty: AssignmentDashboard = {
     courses: [],
     assignments: [],
@@ -224,9 +224,27 @@ it("points to School sites when none are saved", async () => {
 
   const emptyState = byTestId("assignments-no-sites");
   expect(emptyState.textContent).toContain("No school sites yet");
-  expect(emptyState.querySelector("a")?.getAttribute("href")).toBe("/app?integrations");
+  expect(emptyState.querySelector("a")?.getAttribute("href")).toBe("/app/counselor-1");
   // Nothing to sync from yet, so the header offers no Sync now.
   expect(document.querySelector('[data-testid="assignments-sync-now"]')).toBeNull();
+});
+
+it("starts the first sync on opening, without a press", async () => {
+  const sync = {
+    state: "never",
+    reason: null,
+    startedAt: null,
+    lastSyncedAt: null,
+    hasSchoolSites: true,
+    counselorBotId: "counselor-1",
+  } as const;
+  assignments.list.mockResolvedValue({ courses: [], assignments: [], sync });
+  assignments.syncNow.mockResolvedValue({ ...sync, state: "running" });
+  await render(<AssignmentsPage />);
+
+  expect(assignments.syncNow).toHaveBeenCalledTimes(1);
+  expect(assignments.syncNow).toHaveBeenCalledWith(expect.objectContaining({ whenDue: true }));
+  expect(byTestId("assignments-first-sync").textContent).toContain("Syncing your assignments");
 });
 
 it("shows a synced course, its next assignment and its row, and opens the row's details", async () => {
