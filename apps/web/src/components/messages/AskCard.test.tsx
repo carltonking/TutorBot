@@ -393,13 +393,15 @@ it("keeps an accepted question choice answered until the block updates", async (
 
   expect(onAnswer).toHaveBeenCalledWith("paris");
   expect(container.querySelector(".sr-only")?.textContent).toBe("Answered");
+  // Only the chosen option stays, keeping its letter.
   expect(button("AParis")!.getAttribute("aria-pressed")).toBe("true");
-  expect(button("BLondon")!.disabled).toBe(true);
+  expect(button("AParis")!.disabled).toBe(true);
+  expect(button("BLondon")).toBeUndefined();
   expect(container.querySelector(".text-destructive")).toBeNull();
 
   await render({ ...block, status: "answered", answer: "london" });
   expect(button("BLondon")!.getAttribute("aria-pressed")).toBe("true");
-  expect(button("AParis")!.getAttribute("aria-pressed")).toBe("false");
+  expect(button("AParis")).toBeUndefined();
 });
 
 it("opens the agent import from a first bot's opening question instead of answering", async () => {
@@ -442,7 +444,7 @@ it("opens the agent import from a first bot's opening question instead of answer
   expect(button("AParis")).toBeDefined();
 });
 
-it("announces an answered question's state and marks only the chosen option", async () => {
+it("announces an answered question's state and keeps only the chosen option", async () => {
   await render({
     kind: "ask",
     text: "Which city?",
@@ -454,7 +456,7 @@ it("announces an answered question's state and marks only the chosen option", as
     ],
   });
   expect(container.querySelector(".sr-only")?.textContent).toBe("Answered");
-  expect(button("AParis")!.getAttribute("aria-pressed")).toBe("false");
+  expect(button("AParis")).toBeUndefined();
   expect(button("BLondon")!.getAttribute("aria-pressed")).toBe("true");
 });
 
@@ -911,7 +913,7 @@ it("leaves a typed reply in its message and marks a sent draft", async () => {
   expect(container.textContent).toContain("Sent");
 });
 
-it("keeps a typed answer in the card as the chosen row and dims the options", async () => {
+it("keeps only a typed answer in the card, as the row after the options", async () => {
   await render({
     kind: "ask",
     text: "Which city?",
@@ -923,8 +925,8 @@ it("keeps a typed answer in the card as the chosen row and dims the options", as
     ],
   });
   expect(container.querySelector('[data-testid="ask-answer"]')).toBeNull();
-  expect(button("ABerlin")!.getAttribute("aria-pressed")).toBe("false");
-  expect(button("BSeoul")!.getAttribute("aria-pressed")).toBe("false");
+  expect(button("ABerlin")).toBeUndefined();
+  expect(button("BSeoul")).toBeUndefined();
   expect(button("CParis")!.getAttribute("aria-pressed")).toBe("true");
   expect(container.querySelector('input[aria-label="Something else"]')).toBeNull();
 
@@ -1190,6 +1192,8 @@ it("sends the person's own answer to a question with options", async () => {
     onAnswer,
   );
   await type("Something else", "Paris");
+  // Typing shows a send button beside what they wrote.
+  expect(container.querySelector('button[aria-label="Send answer"]')).not.toBeNull();
   await act(async () => {
     container.querySelector('input[aria-label="Something else"]')!.closest("form")!.requestSubmit();
   });

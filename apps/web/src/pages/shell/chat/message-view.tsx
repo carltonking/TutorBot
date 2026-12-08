@@ -712,6 +712,7 @@ export const MessageView = memo(function MessageView({
                     onDismiss={() => onAnswer(message, "", undefined, true)}
                     rpc={rpc}
                     onOpenAgentImport={onOpenAgentImport}
+                    accentColor={speakerColorDef.hex}
                   />
                 )}
                 {i === hoverAnchorIndex ? hoverActions : null}

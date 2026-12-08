@@ -146,6 +146,8 @@ export type AskCardProps = {
   rpc?: RpcClient;
   /** Opens the agent import, for the option a first bot's opening question offers. */
   onOpenAgentImport?: () => void;
+  /** The asking bot's color, for the chosen option's letter. */
+  accentColor?: string;
 };
 
 /** A question, approval or protected-input request from the bot. */
@@ -164,6 +166,7 @@ function PromptAskCard({
   onAnswer,
   rpc = selectedSpaceRpc,
   onOpenAgentImport,
+  accentColor,
 }: AskCardProps) {
   const { t } = useLingui();
   const [editing, setEditing] = useState(false);
@@ -193,6 +196,8 @@ function PromptAskCard({
     !approvalActions && !block.instructionUpdate && Boolean(askActions?.length);
   const chosenOption =
     answered && displayedAnswer ? resolveAskChoice(displayedAnswer, askActions) : undefined;
+  // An answered option question shows only what was chosen, clicked or typed.
+  const collapsed = optionQuestion && answered && Boolean(chosenOption ?? displayedAnswer);
   // Typed replies already have their own message; the question must not repeat them.
   const typedAnswer =
     answered &&
@@ -286,13 +291,14 @@ function PromptAskCard({
       className={cn(
         "w-full min-w-0 px-5 py-4",
         routineUpdate ? "max-w-md" : "max-w-xl",
-        answeredQuestion && "opacity-50 [&_button:disabled]:opacity-100",
+        answeredQuestion && !collapsed && "opacity-50 [&_button:disabled]:opacity-100",
       )}
     >
       <div
         className={cn(
           "text-body-lg leading-[1.5] text-foreground",
           routineUpdate && "font-semibold",
+          collapsed && "text-muted-foreground",
         )}
       >
         {block.instructionUpdate ? (
@@ -339,46 +345,49 @@ function PromptAskCard({
           </Button>
         </form>
       ) : optionQuestion ? (
-        // Options stay in place once answered: the chosen one is marked, the rest dim.
+        // Once answered, the card keeps only the chosen row, its letter in the bot's color: a
+        // clicked option keeps its own letter, a typed answer the letter after the options.
         <div className="mt-2.5 space-y-0.5">
-          {askActions?.map((action, index) => (
+          {collapsed ? (
             <OptionRow
-              key={action.id}
-              letter={askOptionLetter(index)}
-              // Only an answered card says which option was chosen; before that they are plain actions.
-              selected={answered ? chosenOption?.id === action.id : undefined}
-              disabled={answered || !canAnswer || submitting}
-              onClick={() =>
-                action.id === AGENT_IMPORT_ASK_ACTION_ID
-                  ? onOpenAgentImport?.()
-                  : void submitAnswer(action.id)
-              }
-            >
-              {pendingAction === action.id ? (
-                <Trans>Sending…</Trans>
-              ) : action.id === AGENT_IMPORT_ASK_ACTION_ID ? (
-                <Trans>Move from another assistant</Trans>
-              ) : (
-                <MathText>{action.label}</MathText>
+              letter={askOptionLetter(
+                chosenOption ? askActions!.indexOf(chosenOption) : askActions!.length,
               )}
-            </OptionRow>
-          ))}
-          {/* An answer the person typed under "Something else" stays in the card, chosen, as
-              its own lettered row, the same way a clicked option stays marked. */}
-          {askActions?.length && answered && displayedAnswer && !chosenOption ? (
-            <OptionRow
-              letter={askOptionLetter(askActions.length)}
               selected
               disabled
+              accent={accentColor}
               onClick={() => {}}
             >
-              <MathText>{displayedAnswer}</MathText>
+              <MathText>{chosenOption ? chosenOption.label : displayedAnswer!}</MathText>
             </OptionRow>
-          ) : null}
+          ) : (
+            askActions?.map((action, index) => (
+              <OptionRow
+                key={action.id}
+                letter={askOptionLetter(index)}
+                selected={answered ? false : undefined}
+                disabled={answered || !canAnswer || submitting}
+                onClick={() =>
+                  action.id === AGENT_IMPORT_ASK_ACTION_ID
+                    ? onOpenAgentImport?.()
+                    : void submitAnswer(action.id)
+                }
+              >
+                {pendingAction === action.id ? (
+                  <Trans>Sending…</Trans>
+                ) : action.id === AGENT_IMPORT_ASK_ACTION_ID ? (
+                  <Trans>Move from another assistant</Trans>
+                ) : (
+                  <MathText>{action.label}</MathText>
+                )}
+              </OptionRow>
+            ))
+          )}
           {askActions?.length && !answered && canAnswer ? (
             <OtherOptionRow
               letter={askOptionLetter(askActions.length)}
               disabled={submitting}
+              accent={accentColor}
               onSubmit={(text) => void submitAnswer(asMathAnswer(text))}
             />
           ) : null}
