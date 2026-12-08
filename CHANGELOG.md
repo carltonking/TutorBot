@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.15] - 2026-12-08
+
+### Added
+
+- An Assignments dashboard, at the top of the sidebar. It shows your courses, what's due today and this week, what's overdue and completed, your next best step and your week. Open an assignment to see its status and score, set an estimate, priority and notes, and go straight to it on its site.
+- The Counselor keeps the dashboard up to date from your school sites every few hours, or when you press Sync now. Work you submit or that gets graded is marked completed automatically. Gradescope, WebAssign, Brightspace, MindTap, Cengage and Pearson pages are read directly; other sites are read by the Counselor.
+
+### Fixed
+
+- Code you run in the editor no longer hangs when it asks for input, and programs it starts are stopped when the run ends.
+- Linked folders: files with unusual names no longer upload a new copy on every change, large folders keep their files, removing folders quickly or mid-sync keeps them removed, and linked files inside a folder are added.
+- Course files: saved web pages whose text sits outside paragraphs are read in full.
+- A desktop page load the server answers with "not modified" no longer hangs.
+- The Counselor can't rewrite its own instructions.
+- A very large math formula can no longer cover the chat.
+- Reading part of a long course file continues where it left off.
+
 ## [0.17.14] - 2026-12-08
 
 ### Added
