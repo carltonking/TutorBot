@@ -94,6 +94,33 @@ describe("saving from the open page", () => {
     expect(changed).toHaveBeenCalled();
   });
 
+  it("saves from a school site added for a Google or SSO sign-in, whose login keeps no password", async () => {
+    const { deps, prisma } = fakeDeps();
+    // The Vault row an "Other" school site saves; the tools read only its site, never its value.
+    prisma.vaultCredential.findMany.mockResolvedValue([
+      { auth: { type: "login" }, schoolPlatform: "other", schoolUrl: "https://www.icerynk.com" },
+    ]);
+    const card = {
+      course: "TECH-UB 41",
+      title: "Week 13 reflection",
+      status: "not_started",
+      due_at: "2026-12-10T23:59:00-05:00",
+      points: 10,
+      url: "https://www.icerynk.com/assignments/913",
+    };
+    const result = await saveAssignmentsFromPage(
+      deps,
+      run,
+      { url: "https://www.icerynk.com/assignments?course=fa26-tech-ub-41-7w2-001" },
+      [card, { ...card, title: "Elsewhere", url: "https://evil.example/assignments/1" }],
+    );
+    expect(result).toEqual({
+      added: 1,
+      updated: 0,
+      rejected: ['"Elsewhere": its url must be its own page on www.icerynk.com.'],
+    });
+  });
+
   it("on a screen-only computer, saves each item by its own link and turns away the rest", async () => {
     const { deps, prisma } = fakeDeps();
     const elsewhere = { ...item, title: "Elsewhere", url: "https://evil.example/assignments/1" };

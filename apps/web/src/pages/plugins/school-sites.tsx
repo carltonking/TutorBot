@@ -19,8 +19,10 @@ import {
   FieldGroup,
   FieldLabel,
   Input,
+  Label,
   OptionSelect,
   SectionHeading,
+  Switch,
 } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
@@ -33,6 +35,14 @@ import { errorText } from "../../lib/query/user-error";
 import { ConnectorIcon } from "./parts";
 
 type SchoolSiteItem = BotSecretMetadata & { school: NonNullable<BotSecretMetadata["school"]> };
+
+/** A school site's login fields: username and password, or only an email for a Google or SSO sign-in. */
+function blankLogin(passwordless: boolean): LoginFieldInput[] {
+  // A site the student signs in to with Google or their school's SSO keeps no password: the
+  // student signs in themselves when the bot asks, and the email only names the account.
+  const labels = passwordless ? DEFAULT_LOGIN_FIELD_LABELS.slice(0, 1) : DEFAULT_LOGIN_FIELD_LABELS;
+  return labels.map((label, index) => ({ label, value: "", hidden: index > 0 }));
+}
 
 /**
  * The student's school sites: logins in the Vault that every bot opens and signs in to in its
@@ -122,10 +132,9 @@ function AddSchoolSite({ onClose }: { onClose: () => void }) {
   const [address, setAddress] = useState("");
   const [signInShown, setSignInShown] = useState(false);
   const [signInPage, setSignInPage] = useState("");
-  const displayLabels = [t`Username`, t`Password`];
-  const [login, setLogin] = useState<LoginFieldInput[]>(() =>
-    DEFAULT_LOGIN_FIELD_LABELS.map((label, index) => ({ label, value: "", hidden: index > 0 })),
-  );
+  const [passwordless, setPasswordless] = useState(false);
+  const displayLabels = passwordless ? [t`Email`] : [t`Username`, t`Password`];
+  const [login, setLogin] = useState<LoginFieldInput[]>(() => blankLogin(false));
   const platform = platformId ? schoolPlatform(platformId) : undefined;
   const url = platformId ? schoolSiteUrl(platformId, address) : undefined;
   const sites = platformId && url ? schoolSiteLogin(platformId, url, signInPage) : undefined;
@@ -209,6 +218,29 @@ function AddSchoolSite({ onClose }: { onClose: () => void }) {
                     <FieldDescription className="break-all">{url}</FieldDescription>
                   ) : null}
                 </Field>
+                <div className="flex items-center justify-between gap-3">
+                  <Label htmlFor={`${ids}-passwordless`} className="text-body-sm">
+                    <Trans>I sign in with Google or my school's SSO</Trans>
+                  </Label>
+                  <Switch
+                    id={`${ids}-passwordless`}
+                    data-testid="school-site-passwordless"
+                    checked={passwordless}
+                    disabled={add.pending}
+                    onCheckedChange={(checked) => {
+                      setPasswordless(checked);
+                      setLogin(blankLogin(checked));
+                    }}
+                  />
+                </div>
+                {passwordless ? (
+                  <FieldDescription>
+                    <Trans>
+                      No password is saved. When the site asks you to sign in, the bot hands you its
+                      browser to finish.
+                    </Trans>
+                  </FieldDescription>
+                ) : null}
                 <LoginFieldsInput
                   fields={login}
                   fixedLabels
