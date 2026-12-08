@@ -66,7 +66,8 @@ export function createSourceFolders(deps: SourceFolderDeps) {
   let changes: Promise<unknown> = Promise.resolve();
   function change<T>(work: (all: Linked[]) => Promise<T>): Promise<T> {
     const next = changes.then(async () => work(await load()));
-    changes = next.catch(() => undefined);
+    // The next change waits for this one to settle; a failure still reaches this caller.
+    changes = Promise.allSettled([next]);
     return next;
   }
 
