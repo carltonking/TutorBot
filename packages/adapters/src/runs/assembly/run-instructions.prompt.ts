@@ -377,6 +377,29 @@ export function taughtSkillsInstruction(
 }
 
 /**
+ * The user's school sites, per turn so the cached prefix stays the same: what each is, the page to
+ * open and the Vault login that signs in there.
+ */
+export function formatSchoolSitesNote(
+  sites: readonly { platform: string; url: string; login: string }[],
+  disabled?: ReadonlySet<string>,
+): string {
+  const signIn = builtinOffered(disabled, "browser_act")
+    ? ` Where one asks to sign in, fill its login with browser_act fill_secret${
+        builtinOffered(disabled, "request_takeover")
+          ? "; for Duo, another two-factor approval, a CAPTCHA, or a sign-in page the login doesn't fill, call request_takeover so the user finishes that step"
+          : ""
+      }.`
+    : "";
+  return [
+    "<school_sites>",
+    `The user's school sites, saved in the Vault. Open one without asking when their classes, assignments, grades, deadlines or course materials may be there.${signIn}`,
+    ...sites.map((site) => `- ${site.platform}: ${site.url} (login ${site.login})`),
+    "</school_sites>",
+  ].join("\n");
+}
+
+/**
  * In a space several people share, everyone reads every chat and the bot's
  * memory and uses one computer and browser, while each turn acts with the
  * connected accounts of whoever sent it.

@@ -43,6 +43,7 @@ import {
   taughtSkillsInstruction,
   voiceCallInstruction,
 } from "./run-instructions.prompt.js";
+import { loadSchoolSitesNote } from "./school-sites-note.js";
 import { loadSharedSpaceNote } from "./shared-space-note.js";
 
 export async function createRunContext(
@@ -398,6 +399,14 @@ export async function buildTurnPrompt(
     people && !ownerComputerRoutine
       ? await loadSharedSpaceNote(deps.prisma, run.spaceId, run.userId)
       : undefined;
+  // The owner's own sites, so not in a chat with someone else or a routine run on their computer.
+  const schoolSitesNote =
+    nonOwnerChatRun || ownerComputerRoutine
+      ? undefined
+      : await bestEffort(
+          "load the user's school sites for the run's prompt",
+          loadSchoolSitesNote(deps.prisma, run, disabledBuiltinTools),
+        );
   const prompt = [
     replyContext,
     parts.meetingContext,
@@ -416,6 +425,7 @@ export async function buildTurnPrompt(
     )}\n</current_time>`,
     lateRoutineNote,
     sharedSpaceNote,
+    schoolSitesNote,
   ]
     .filter(Boolean)
     .join("\n\n");

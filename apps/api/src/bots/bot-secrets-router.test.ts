@@ -847,6 +847,43 @@ describe("vault router", () => {
     expect((await call("vault/put", key)).status).toBe(400);
   });
 
+  it("saves a login as a school site and lists it with its platform and page", async () => {
+    const { call } = botSecretDeps();
+    const value = encodeLoginSecret({
+      fields: [{ label: "Password", value: FAKE_VALUE, hidden: true }],
+    });
+    const saved = await call("vault/put", {
+      destination: { origin: "https://learn.example.test", auth: { type: "login" } },
+      value,
+      title: "Brightspace",
+      school: { platform: "brightspace", url: "https://learn.example.test/d2l/home/" },
+    });
+    expect(saved.status).toBe(200);
+    const school = { platform: "brightspace", url: "https://learn.example.test/d2l/home" };
+    expect(saved.body.json).toMatchObject({ name: "brightspace", school });
+    const listed = (await call("vault/list", {})).body.json as BotSecretMetadata[];
+    expect(listed.map((item) => item.school)).toEqual([school]);
+    expect(saved.text).not.toContain(FAKE_VALUE);
+  });
+
+  it("refuses a school site that isn't a login, has no login, or opens another site", async () => {
+    const { call, rows } = botSecretDeps();
+    const value = encodeLoginSecret({
+      fields: [{ label: "Password", value: FAKE_VALUE, hidden: true }],
+    });
+    const login = { origin: "https://learn.example.test", auth: { type: "login" } };
+    const school = { platform: "other", url: "https://learn.example.test" };
+    for (const input of [
+      { destination, value: FAKE_VALUE, school },
+      { destination: { ...login, name: "learn" }, school },
+      { destination: login, value, school: { ...school, url: "https://evil.example.test" } },
+      { destination: login, value, school: { ...school, url: "http://learn.example.test" } },
+      { destination: login, value, school: { ...school, platform: "unknown" } },
+    ])
+      expect((await call("vault/put", input)).status).toBe(400);
+    expect(rows).toEqual([]);
+  });
+
   it("keeps a login's authenticator key until a save removes it, and imports none", async () => {
     const { auth, call, secrets } = botSecretDeps();
     const otp = TEST_KEY;

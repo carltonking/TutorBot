@@ -291,6 +291,7 @@ export {
   SAVED_LOGIN_UNREADABLE,
   SPACE_VAULT_NOT_IN_USE,
   SpaceVaultNotInUseError,
+  savedSchoolSite,
   storeBotSecret,
   UNKNOWN_BOTS,
   UNSUPPORTED_ACCESS,

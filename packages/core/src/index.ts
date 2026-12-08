@@ -80,6 +80,7 @@ export * from "./integrations/mcp.js";
 export * from "./integrations/mcp-app.js";
 export * from "./integrations/mcp-server-update.js";
 export * from "./integrations/plugin-catalog.js";
+export * from "./integrations/school-sites.js";
 export * from "./integrations/vault.js";
 export * from "./locale/device-timezone.js";
 export * from "./locale/text-direction.js";

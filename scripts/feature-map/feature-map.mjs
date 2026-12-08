@@ -527,6 +527,15 @@ export const areas = [
         gap: "Connect and disconnect. No per-app settings or setup forms.",
       },
       {
+        id: "school-sites",
+        name: "Add school sites that every bot signs in to",
+        web: ["pages/plugins/school-sites.tsx"],
+        mobile: ["(settings)/vault"],
+        mobileGap: "Added on the web. Saved ones show and can be removed in the Vault as logins.",
+        exact: [],
+        status: "missing",
+      },
+      {
         id: "tool-servers",
         name: "Tool servers, plugins and tool sources",
         web: ["overlay:mcp", "/admin/plugins"],

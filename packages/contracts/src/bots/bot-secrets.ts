@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isCloudMetadataHost, isPrivateNetworkHost } from "../clients/network-host.js";
 import { Id } from "../ids.js";
+import { SchoolSite } from "../integrations/school-sites.js";
 import { settingsScopeInput } from "../settings-scope.js";
 import { AGENT_SECRET_NAME_PATTERN } from "./agent-secret-name.js";
 import { isIdentifierLabel } from "./login-identifier-label.js";
@@ -730,6 +731,8 @@ export const VaultPutInput = settingsScopeInput.extend({
   botIds: z.array(Id).max(100).optional(),
   /** A login's other sites; left as they are when omitted. */
   alsoOn: z.array(z.string().max(2048)).max(VAULT_ALSO_ON_LIMIT).optional(),
+  /** Marks a new or replaced login as one of the student's school sites; left as it is when omitted. */
+  school: SchoolSite.optional(),
 });
 export type VaultPutInput = z.infer<typeof VaultPutInput>;
 
@@ -804,6 +807,8 @@ export const BotSecretMetadata = z.object({
   botIds: z.array(z.string()).optional(),
   /** Missing from an older server, which fills a login only on its own site. */
   alsoOn: z.array(z.string()).optional(),
+  /** Set when the login is one of the student's school sites. */
+  school: SchoolSite.optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

@@ -2995,6 +2995,10 @@ model VaultCredential {
   alsoOn     String[] @default([])
   /// When a run used up its tries of this login's authenticator codes; none are typed until a save.
   codesStoppedAt DateTime?
+  /// Set on a login saved as one of the student's school sites: its learning platform and the page
+  /// bots open there (an HTTPS address on the login's own site).
+  schoolPlatform String?
+  schoolUrl      String?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 

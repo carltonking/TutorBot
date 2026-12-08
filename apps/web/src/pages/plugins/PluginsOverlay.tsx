@@ -55,6 +55,7 @@ import { ManageView } from "./manage-view";
 import type { TileContext } from "./parts";
 import { ViewTitle } from "./parts";
 import { PluginBrowse } from "./plugin-browse";
+import { SchoolSites } from "./school-sites";
 import type { SourceKind } from "./source-form";
 import { SourceFormView, useSourceForm } from "./source-form";
 import { PLUGIN_PAGE_SIZE, useCatalogBrowse } from "./use-catalog-browse";
@@ -667,23 +668,26 @@ export function PluginsOverlay({
               />
             </div>
           ) : (
-            <PluginBrowse
-              browse={browse}
-              state={state}
-              tileContext={tileContext}
-              onOpenPlugin={openPlugin}
-              publicTerm={publicTerm}
-              onSearchPublic={setPublicTerm}
-              onOpenPreset={(preset) => beginSource("mcp", preset)}
-              onOpenMcp={(server) => {
-                if (addedMcpEndpoints(sources, mcpServers).has(server.source)) {
-                  openAddView("manage");
-                  return;
-                }
-                beginSource("mcp");
-                sourceForm.startFromCatalog("mcp", server.name, server.source, server.auth);
-              }}
-            />
+            <>
+              {!query && !category ? <SchoolSites /> : null}
+              <PluginBrowse
+                browse={browse}
+                state={state}
+                tileContext={tileContext}
+                onOpenPlugin={openPlugin}
+                publicTerm={publicTerm}
+                onSearchPublic={setPublicTerm}
+                onOpenPreset={(preset) => beginSource("mcp", preset)}
+                onOpenMcp={(server) => {
+                  if (addedMcpEndpoints(sources, mcpServers).has(server.source)) {
+                    openAddView("manage");
+                    return;
+                  }
+                  beginSource("mcp");
+                  sourceForm.startFromCatalog("mcp", server.name, server.source, server.auth);
+                }}
+              />
+            </>
           )}
         </div>
       </DialogContent>

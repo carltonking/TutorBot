@@ -4,9 +4,10 @@ import {
   BotSecretAuth,
   FULL_VAULT_ANSWER,
   otherSiteOrigin,
+  SchoolSite,
   UNCHOSEN_ITEM_ANSWER,
 } from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
+import { ClientError, schoolPlatform, schoolSiteUrl } from "@rakazo/core";
 import type { Prisma, PrismaClient } from "@rakazo/db";
 import { currentDbContext, lockSpaceSettings, settingsTarget } from "@rakazo/db";
 
@@ -248,6 +249,45 @@ export function alsoOnField(auth: unknown, origin: string, alsoOn: readonly stri
         "can be saved for",
     );
   return { alsoOn: [...new Set(sites as string[])].filter((site) => site !== origin) };
+}
+
+/**
+ * A login's school site as saved: its platform and the page bots open, which must be an HTTPS page
+ * on the login's own site, so marking a login never sends a bot anywhere the login isn't for.
+ */
+export function schoolSiteField(auth: unknown, origin: string, school: SchoolSite | undefined) {
+  if (!school) return {};
+  if (BotSecretAuth.safeParse(auth).data?.type !== "login")
+    throw new VaultItemRefusedError(UNSUPPORTED_ACCESS);
+  const url = schoolSiteUrl(school.platform, school.url);
+  if (!url || new URL(url).origin !== origin)
+    throw new VaultItemRefusedError(
+      "A school site's address must be an HTTPS page on its login's site",
+    );
+  return { schoolPlatform: school.platform, schoolUrl: url };
+}
+
+export const schoolSite = { auth: true, schoolPlatform: true, schoolUrl: true } as const;
+
+/**
+ * A login's school site as saved, or none: an item that isn't a login, or whose saved site no
+ * longer reads as one, is never shown or opened as a school site.
+ */
+export function savedSchoolSite(row: {
+  auth: unknown;
+  schoolPlatform: string | null;
+  schoolUrl: string | null;
+}): SchoolSite | undefined {
+  if (BotSecretAuth.safeParse(row.auth).data?.type !== "login") return undefined;
+  const saved = SchoolSite.safeParse({ platform: row.schoolPlatform, url: row.schoolUrl });
+  if (!saved.success) return undefined;
+  const url = schoolSiteUrl(saved.data.platform, saved.data.url);
+  return url ? { platform: saved.data.platform, url } : undefined;
+}
+
+/** What bots call a school site's platform: its name, or a plain "School site" for another one. */
+export function schoolSiteName(platform: SchoolSite["platform"]): string {
+  return platform === "other" ? "School site" : schoolPlatform(platform).name;
 }
 
 export async function getBotSecretMetadata(

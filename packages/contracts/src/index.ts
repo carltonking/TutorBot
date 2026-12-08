@@ -59,6 +59,7 @@ export * from "./integrations/mcp-oauth-return.js";
 export * from "./integrations/messaging.js";
 export * from "./integrations/outgoing-draft.js";
 export * from "./integrations/plugins.js";
+export * from "./integrations/school-sites.js";
 export * from "./integrations/tool-question.js";
 export * from "./integrations/vault-import.js";
 export * from "./integrations/vault-items.js";

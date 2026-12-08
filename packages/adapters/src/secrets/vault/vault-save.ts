@@ -1,7 +1,12 @@
 import { randomBytes } from "node:crypto";
 import type { SecretStore } from "@rakazo/adapter-kit";
 import { SecretNotFoundError, SecretStoreUnavailableError } from "@rakazo/adapter-kit";
-import type { BotSecretDestination, SettingsScope, VaultPolicy } from "@rakazo/contracts";
+import type {
+  BotSecretDestination,
+  SchoolSite,
+  SettingsScope,
+  VaultPolicy,
+} from "@rakazo/contracts";
 import {
   BotSecretAuth,
   commandVariableName,
@@ -49,6 +54,7 @@ import {
   policyField,
   SecretAlreadySavedError,
   saveItemBots,
+  schoolSiteField,
   UNSUPPORTED_ACCESS,
   VAULT_CHANGED,
   VaultFullError,
@@ -88,6 +94,8 @@ export async function prepareBotSecret(input: {
   /** An import using the default vault stops if that selection changes between rows. */
   expectedDefaultVault?: SettingsScope;
   alsoOn?: readonly string[];
+  /** Marks the login as one of the owner's school sites; left as it is when omitted. */
+  school?: SchoolSite;
 }) {
   const { prisma, secretStore, scope } = input;
   let { plaintext } = input;
@@ -96,8 +104,10 @@ export async function prepareBotSecret(input: {
   const destination = normalizeSecretDestination(input.destination);
   const policy = policyField(destination.auth, input.policy);
   // A bot never widens where a login goes.
-  if (scope.botId && input.alsoOn) throw new VaultItemRefusedError(UNSUPPORTED_ACCESS);
+  if (scope.botId && (input.alsoOn || input.school))
+    throw new VaultItemRefusedError(UNSUPPORTED_ACCESS);
   const sites = alsoOnField(destination.auth, destination.origin, input.alsoOn);
+  const school = schoolSiteField(destination.auth, destination.origin, input.school);
   if (
     destination.auth.type === "login" ||
     destination.auth.type === "card" ||
@@ -210,6 +220,7 @@ export async function prepareBotSecret(input: {
         ...(input.note !== undefined ? { note: input.note } : {}),
         ...policy,
         ...sites,
+        ...school,
         ...(botMoves(current)
           ? { alsoOn: [] }
           : // A login moved to one of its other sites no longer lists that site among them.

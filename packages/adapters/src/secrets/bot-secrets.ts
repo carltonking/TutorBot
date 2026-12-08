@@ -25,6 +25,7 @@ export {
   LoginAlreadySavedError,
   SPACE_VAULT_NOT_IN_USE,
   SpaceVaultNotInUseError,
+  savedSchoolSite,
   UNKNOWN_BOTS,
   UNSUPPORTED_ACCESS,
   VAULT_CHANGED,

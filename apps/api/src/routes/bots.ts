@@ -17,6 +17,7 @@ import {
   relabelVaultItem,
   revealBotSecret,
   SpaceVaultNotInUseError,
+  savedSchoolSite,
   stopCancelledGroupRuns,
   storeBotSecret,
   storeBotWebhookKey,
@@ -100,13 +101,24 @@ async function saveVaultCredential(
   scope: ReturnType<typeof vaultScope>,
   input: Pick<
     VaultPutInput,
-    "destination" | "value" | "title" | "note" | "policy" | "allBots" | "botIds" | "alsoOn"
+    | "destination"
+    | "value"
+    | "title"
+    | "note"
+    | "policy"
+    | "allBots"
+    | "botIds"
+    | "alsoOn"
+    | "school"
   >,
 ) {
   const { name } = input.destination;
   const bots = { allBots: input.allBots, botIds: input.botIds };
   if (input.value === undefined) {
     if (!name) throw new ORPCError("BAD_REQUEST", { message: "A new item needs its value" });
+    // A login becomes a school site only with its value, as it is added from Connect apps.
+    if (input.school)
+      throw new ORPCError("BAD_REQUEST", { message: "A school site needs its login" });
     const labels = {
       title: input.title,
       note: input.note,
@@ -135,6 +147,7 @@ async function saveVaultCredential(
       policy: input.policy,
       bots,
       alsoOn: input.alsoOn,
+      school: input.school,
       createOnly,
     });
   if (name) {
@@ -263,6 +276,7 @@ function botSecretMetadataDto(
       auth = null;
     }
   }
+  const school = savedSchoolSite(row);
   return {
     name: row.name,
     origin: row.origin,
@@ -274,6 +288,7 @@ function botSecretMetadataDto(
     allBots: row.allBots,
     botIds: row.botIds,
     ...(auth?.type === "login" ? { alsoOn: row.alsoOn ?? [] } : {}),
+    ...(school ? { school } : {}),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

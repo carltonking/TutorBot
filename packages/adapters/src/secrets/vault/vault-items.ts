@@ -32,7 +32,10 @@ import {
   metadata,
   ownerMetadata,
   policyField,
+  savedSchoolSite,
   saveItemBots,
+  schoolSite,
+  schoolSiteName,
   usableVaultFields,
   VAULT_UNLOCK_CONCURRENCY,
   vaultFields,
@@ -91,7 +94,7 @@ export async function listBotSecrets(
 ) {
   const rows = await prisma.vaultCredential.findMany({
     where: await usableVaultFields(prisma, scope),
-    select: { ...metadata, ...labels, ...vaultRow, alsoOn: true },
+    select: { ...metadata, ...labels, ...vaultRow, ...schoolSite, alsoOn: true },
     orderBy: { name: "asc" },
   });
   // Each preview may be a remote store read: a full Vault reads a few at a time.
@@ -99,6 +102,7 @@ export async function listBotSecrets(
     rows,
     VAULT_UNLOCK_CONCURRENCY,
     async ({ id, userId, spaceId, ciphertext, title, note, alsoOn, ...row }) => {
+      const school = savedSchoolSite(row);
       const preview = await itemPreview(prisma, secretStore, {
         id,
         userId,
@@ -110,6 +114,9 @@ export async function listBotSecrets(
       return {
         ...view,
         ...loginHints(alsoOn, preview),
+        ...(school
+          ? { schoolSite: { platform: schoolSiteName(school.platform), url: school.url } }
+          : {}),
         ...(title ? { title } : {}),
         ...(note ? { note } : {}),
         ...(preview?.card
@@ -219,7 +226,7 @@ export async function listVaultItems(
 ) {
   const rows = await prisma.vaultCredential.findMany({
     where: { ...(await usableVaultFields(prisma, scope)), ...(name !== undefined ? { name } : {}) },
-    select: { ...ownerMetadata, ...vaultRow, policy: true, alsoOn: true },
+    select: { ...ownerMetadata, ...vaultRow, ...schoolSite, policy: true, alsoOn: true },
     orderBy: { name: "asc" },
   });
   // Whether each is limited in this Space, and the bots chosen here.
