@@ -117,6 +117,27 @@ describe("source parsing under stress", () => {
     expect(parsed.chunks[0]?.text).toContain("الخلية هي وحدة الحياة");
   });
 
+  it("reads a UTF-16 text file (as Windows Notepad and Excel save them) as text, not noise", async () => {
+    const content = "Résumé of week 1: énergie, naïve Bayes, 微积分";
+    const le = new Uint8Array(2 + content.length * 2);
+    le.set([0xff, 0xfe]);
+    for (let i = 0; i < content.length; i++) {
+      const code = content.charCodeAt(i);
+      le[2 + i * 2] = code & 0xff;
+      le[3 + i * 2] = code >> 8;
+    }
+    const be = new Uint8Array(le.length);
+    be.set([0xfe, 0xff]);
+    for (let i = 2; i < le.length; i += 2) {
+      be[i] = le[i + 1]!;
+      be[i + 1] = le[i]!;
+    }
+    for (const bytes of [le, be]) {
+      const parsed = await parseSource("text", bytes);
+      expect(parsed.chunks.map((chunk) => chunk.text).join("\n")).toBe(content);
+    }
+  });
+
   it("reads a large HTML page and a large DOCX within the limits", async () => {
     const rows = Array.from({ length: 3_000 }, (_, i) => `<p>Fact ${i}: cells divide.</p>`).join(
       "",
