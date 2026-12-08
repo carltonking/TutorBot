@@ -21,7 +21,7 @@ vi.mock("@rakazo/chat-ui/web", () => ({
 }));
 const rpc = vi.hoisted(() => ({
   computer: { runCode: vi.fn() },
-  threads: { send: vi.fn(async () => ({ seq: 1 })) },
+  threads: { send: vi.fn(async (_input: { botId?: string; text: string }) => ({ seq: 1 })) },
 }));
 vi.mock("../../lib/query/rpc", () => ({
   rpc,
@@ -115,9 +115,7 @@ it("runs the edited code on the bot's computer and shows what it printed", async
     code: "print(1 + 1)",
   });
   await vi.waitFor(() =>
-    expect(container.querySelector('[data-testid="code-run-output"]')?.textContent).toContain(
-      "2",
-    ),
+    expect(container.querySelector('[data-testid="code-run-output"]')?.textContent).toContain("2"),
   );
   expect(container.textContent).toContain("Exit code 0");
 });
@@ -139,7 +137,7 @@ it("sends the code to the tutor as a fenced block, with the output of that same 
   await act(async () => button("Send to tutor").click());
 
   await vi.waitFor(() => expect(rpc.threads.send).toHaveBeenCalledOnce());
-  const sent = rpc.threads.send.mock.calls[0]![0] as { botId: string; text: string };
+  const sent = rpc.threads.send.mock.calls[0]![0];
   expect(sent.botId).toBe("bot-1");
   expect(sent.text).toContain("```python\nprint(1 + 1)\n```");
   expect(sent.text).toContain("Output (exit code 0):\n\n```text\n2\n```");
@@ -154,7 +152,7 @@ it("says plainly when the bot has no computer and still sends without one", asyn
   );
   await act(async () => button("Send to tutor").click());
   await vi.waitFor(() => expect(rpc.threads.send).toHaveBeenCalledOnce());
-  const sent = rpc.threads.send.mock.calls[0]![0] as { text: string };
+  const sent = rpc.threads.send.mock.calls[0]![0];
   expect(sent.text).toContain("```python\nprint(1 + 1\n```");
   expect(sent.text).not.toContain("Output");
 });
