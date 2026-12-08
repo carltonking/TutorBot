@@ -16,7 +16,7 @@ An AI tutor for every class a college student takes: each one teaches from that 
 
 ![A student's course tutors in TutorBot, with the Data Science Internship Tutor asking what to work on](demo.png)
 
-[Watch our 90-second demo video](https://example.com) (add the link before December 8)
+[Watch our 90-second demo video](https://youtu.be/Ap7nOmQ7RJ8)
 
 ## How it works
 
