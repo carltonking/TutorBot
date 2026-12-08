@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.22] - 2026-12-08
+
+### Added
+
+- Add a school site you sign in to with Google or your school's SSO without saving a password. The Dashboard's sync reads its assignments, and the Counselor asks you to sign in when the site needs it.
+
 ## [0.17.21] - 2026-12-08
 
 ### Fixed
