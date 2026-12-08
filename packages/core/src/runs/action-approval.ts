@@ -4,7 +4,7 @@ import type {
   RpcOutput,
   ActionApprovalRule as StoredActionApprovalRule,
 } from "@rakazo/contracts";
-import { BUILTIN_TOOL_NAMES, TEACHING_TOOL_NAMES } from "@rakazo/contracts";
+import { BUILTIN_TOOL_NAMES, LEARNER_TOOL_NAMES, TEACHING_TOOL_NAMES } from "@rakazo/contracts";
 
 export { isSecretAskBlock } from "../asks/ask-kind.js";
 
@@ -29,7 +29,7 @@ const APPROVAL_EXEMPT_TOOLS = new Set([
   "open_path",
   "launch_app",
   "remember",
-  ...TEACHING_TOOL_NAMES,
+  ...LEARNER_TOOL_NAMES,
   "request_takeover",
   "request_secret",
   "generate_secret",

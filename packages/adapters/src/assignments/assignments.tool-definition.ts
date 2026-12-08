@@ -1,0 +1,72 @@
+import type { ConnectorTool } from "@rakazo/adapter-kit";
+import { ASSIGNMENT_STATUSES, ASSIGNMENT_TYPES } from "@rakazo/contracts";
+
+export const SYNC_ASSIGNMENTS_PAGE_TOOL = "sync_assignments_page";
+export const SAVE_ASSIGNMENTS_TOOL = "save_assignments";
+export const REPORT_ASSIGNMENT_SYNC_TOOL = "report_assignment_sync";
+
+/** The most assignments one save_assignments call takes: a long list is saved in parts. */
+export const SAVE_ASSIGNMENTS_MAX_ITEMS = 100;
+
+/**
+ * The learner's Assignments dashboard. Deferred (found with find_tool): only an assignment sync
+ * needs them. They write only the dashboard and never act on the sites.
+ */
+export const assignmentTools: ConnectorTool[] = [
+  {
+    name: SYNC_ASSIGNMENTS_PAGE_TOOL,
+    description:
+      "Save the assignment list open in your browser to the learner's Assignments dashboard, read by the built-in reader for Gradescope, WebAssign, Brightspace, MindTap, Cengage and Pearson lists. Open a course's assignment list first. If it says the page isn't one it reads, read the page and use save_assignments.",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: SAVE_ASSIGNMENTS_TOOL,
+    description: `Save assignments you read on the page open in your browser to the learner's Assignments dashboard. The page must be one of their saved school sites or a homework platform. Each needs a link to its own page on that site. Status as the site shows it; submitted and graded count as done. Up to ${SAVE_ASSIGNMENTS_MAX_ITEMS} per call. Items you leave out are kept.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        items: {
+          type: "array",
+          maxItems: SAVE_ASSIGNMENTS_MAX_ITEMS,
+          items: {
+            type: "object",
+            properties: {
+              course: { type: "string", maxLength: 200, description: "Course name" },
+              course_code: { type: "string", maxLength: 40, description: 'Such as "MATH-UA 122"' },
+              term: { type: "string", maxLength: 40, description: 'Such as "Fall 2026"' },
+              title: { type: "string", maxLength: 300 },
+              type: { type: "string", enum: [...ASSIGNMENT_TYPES] },
+              due_at: {
+                type: "string",
+                description: "ISO 8601 with offset; leave out when none is shown",
+              },
+              status: { type: "string", enum: [...ASSIGNMENT_STATUSES] },
+              score: { type: "number" },
+              points: { type: "number", description: "Points possible" },
+              url: { type: "string", maxLength: 2048, description: "The assignment's own page" },
+            },
+            required: ["course", "title", "status", "url"],
+          },
+        },
+      },
+      required: ["items"],
+    },
+  },
+  {
+    name: REPORT_ASSIGNMENT_SYNC_TOOL,
+    description:
+      "End an assignment sync on the learner's dashboard: done, failed, or needs_sign_in when a site still needs them to sign in. reason says which site and why, in a short sentence for the learner.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        outcome: { type: "string", enum: ["done", "failed", "needs_sign_in"] },
+        reason: { type: "string", maxLength: 300 },
+      },
+      required: ["outcome"],
+    },
+  },
+];
+
+export const ASSIGNMENT_TOOL_NAME_SET: ReadonlySet<string> = new Set(
+  assignmentTools.map((tool) => tool.name),
+);

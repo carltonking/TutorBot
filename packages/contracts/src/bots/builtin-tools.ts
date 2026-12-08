@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { ASSIGNMENT_TOOL_NAMES } from "../assignments/assignments.js";
 
 /** Fleet management tools. Only list_fleet is read-only. */
 export const FLEET_TOOL_NAMES = [
@@ -22,6 +23,9 @@ export const FEEDBACK_DESCRIPTION_MAX_LENGTH = 2_000;
 /** Offered only to a course tutor. */
 export const TEACHING_TOOL_NAMES = ["quiz", "mark_taught"] as const;
 
+/** A learner's own tools: teaching, and the assignment sync that writes only their dashboard. */
+export const LEARNER_TOOL_NAMES = [...TEACHING_TOOL_NAMES, ...ASSIGNMENT_TOOL_NAMES] as const;
+
 /** Built-in tool names a bot may disable. Kept aligned with the adapter tool list. */
 export const BUILTIN_TOOL_NAMES = [
   "computer_observe",
@@ -43,6 +47,7 @@ export const BUILTIN_TOOL_NAMES = [
   "request_takeover",
   "ask_user",
   ...TEACHING_TOOL_NAMES,
+  ...ASSIGNMENT_TOOL_NAMES,
   "connect_app",
   "message_user",
   "request_secret",

@@ -1,5 +1,6 @@
 import type { ConnectorTool } from "@rakazo/adapter-kit";
 import { FLEET_TOOL_NAMES } from "@rakazo/contracts";
+import { assignmentTools } from "../assignments/assignments.tool-definition.js";
 import { meetingTranscriptTool } from "../meetings/meeting-chat.tool-definition.js";
 import { personalCalendarTools } from "../personal-calendar/personal-calendar.tool-definition.js";
 import { codeEditorTool } from "./builtin-code-editor.tool-definition.js";
@@ -33,6 +34,7 @@ export const builtinAgentTools: ConnectorTool[] = [
   ...workTools,
   ...personalCalendarTools,
   ...fleetTools,
+  ...assignmentTools,
 ];
 
 export const FIND_TOOL = "find_tool";

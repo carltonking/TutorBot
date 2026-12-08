@@ -1,0 +1,180 @@
+import { AssignmentStatus, AssignmentType } from "@rakazo/contracts";
+import type { AssignmentReading } from "@rakazo/core";
+import {
+  assignmentDeepLink,
+  assignmentTypeFromTitle,
+  courseCodeIn,
+  platformForPage,
+} from "@rakazo/core";
+import type { AssignmentOwner, PrismaClient } from "@rakazo/db";
+import {
+  finishAssignmentSync,
+  getAssignmentSync,
+  markAssignmentsSynced,
+  saveAssignmentReadings,
+  startAssignmentSync,
+} from "@rakazo/db";
+import { z } from "zod";
+import { loadSchoolSites } from "./assignment-sync.js";
+import { readAssignmentPage } from "./platforms/assignment-page.js";
+
+/** What the sync tools need: the database, and a way to tell open dashboards to read again. */
+export interface AssignmentToolDeps {
+  prisma: Pick<
+    PrismaClient,
+    | "assignment"
+    | "assignmentCourse"
+    | "assignmentSync"
+    | "vaultCredential"
+    | "spaceSettingOverride"
+  >;
+  /** Signals the student's open dashboards that their assignments changed. */
+  changed: () => Promise<void>;
+}
+
+/** The run doing the sync: whose dashboard it fills, and which run it is. */
+export interface AssignmentSyncRun {
+  owner: AssignmentOwner;
+  runId: string;
+}
+
+export const NOT_A_SCHOOL_SITE =
+  "This page isn't on one of the learner's saved school sites or a homework platform. Open the assignment list there first.";
+export const NO_READER =
+  "No built-in reader for this page. Read the page with browser_snapshot and save what it lists with save_assignments.";
+
+/** One assignment as a bot sends it in save_assignments. */
+const ItemSchema = z.object({
+  course: z.string().trim().min(1).max(200),
+  course_code: z.string().trim().min(1).max(40).optional(),
+  term: z.string().trim().min(1).max(40).optional(),
+  title: z.string().trim().min(1).max(300),
+  type: AssignmentType.optional(),
+  due_at: z.string().datetime({ offset: true }).optional(),
+  status: AssignmentStatus,
+  score: z.number().finite().min(0).optional(),
+  points: z.number().finite().positive().optional(),
+  url: z.string().trim().min(1).max(2048),
+});
+
+/**
+ * The bot's items as readings for the page's platform. Each must link to its own page on the
+ * platform's host; one that doesn't (a link to another site, or no real link) is turned away by
+ * itself, so one bad item never loses the rest.
+ */
+export function readingsFromItems(
+  items: readonly unknown[],
+  page: { platform: AssignmentReading["platform"]; host: string },
+): { readings: AssignmentReading[]; rejected: string[] } {
+  const readings: AssignmentReading[] = [];
+  const rejected: string[] = [];
+  items.forEach((raw, index) => {
+    const parsed = ItemSchema.safeParse(raw);
+    if (!parsed.success) {
+      rejected.push(`Item ${index + 1}: ${parsed.error.issues[0]?.message ?? "invalid"}`);
+      return;
+    }
+    const item = parsed.data;
+    const url = assignmentDeepLink(item.url, page.host);
+    if (!url) {
+      rejected.push(`"${item.title}": its url must be its own page on ${page.host}.`);
+      return;
+    }
+    readings.push({
+      platform: page.platform,
+      courseName: item.course,
+      courseCode: item.course_code ?? courseCodeIn(item.course),
+      term: item.term,
+      title: item.title,
+      type: item.type ?? assignmentTypeFromTitle(item.title),
+      dueAt: item.due_at ? new Date(item.due_at).toISOString() : undefined,
+      status: item.status,
+      score: item.score,
+      points: item.points,
+      url,
+    });
+  });
+  return { readings, rejected };
+}
+
+/** Marks the sync as this run's, once: the dashboard shows it running from the first save. */
+async function claimSync(deps: AssignmentToolDeps, run: AssignmentSyncRun) {
+  const row = await getAssignmentSync(deps.prisma, run.owner);
+  if (row?.state === "running" && row.runId === run.runId) return;
+  await startAssignmentSync(deps.prisma, run.owner, run.runId);
+}
+
+async function save(
+  deps: AssignmentToolDeps,
+  run: AssignmentSyncRun,
+  readings: AssignmentReading[],
+) {
+  await claimSync(deps, run);
+  const saved = await saveAssignmentReadings(deps.prisma, run.owner, readings);
+  if (readings.length) await markAssignmentsSynced(deps.prisma, run.owner, run.runId);
+  await deps.changed();
+  return saved;
+}
+
+/** save_assignments: what the bot read on the page, checked against the page's own site. */
+export async function saveAssignmentsFromPage(
+  deps: AssignmentToolDeps,
+  run: AssignmentSyncRun,
+  pageUrl: string | undefined,
+  items: readonly unknown[],
+) {
+  const site = pageUrl
+    ? platformForPage(pageUrl, await loadSchoolSites(deps.prisma, run.owner))
+    : undefined;
+  if (!site) return { error: NOT_A_SCHOOL_SITE };
+  const { readings, rejected } = readingsFromItems(items, site);
+  const saved = await save(deps, run, readings);
+  return { ...saved, ...(rejected.length ? { rejected } : {}) };
+}
+
+/**
+ * sync_assignments_page: the page's markup read by the platform's own parser. Deterministic and
+ * cheap: no model reads the list. Links the parser finds stay on the page's own site.
+ */
+export async function syncAssignmentsFromHtml(
+  deps: AssignmentToolDeps,
+  run: AssignmentSyncRun,
+  page: { url: string; html: string },
+  timeZone: string,
+) {
+  const site = platformForPage(page.url, await loadSchoolSites(deps.prisma, run.owner));
+  if (!site) return { error: NOT_A_SCHOOL_SITE };
+  const result = readAssignmentPage({ html: page.html, url: page.url, now: new Date(), timeZone });
+  if (!result) return { error: NO_READER };
+  const readings = result.readings.map((reading) => {
+    const url = reading.url ? assignmentDeepLink(reading.url, site.host) : undefined;
+    return { ...reading, url };
+  });
+  const saved = readings.length ? await save(deps, run, readings) : { added: 0, updated: 0 };
+  return {
+    platform: result.platform,
+    ...saved,
+    ...(result.warnings.length ? { warnings: result.warnings } : {}),
+  };
+}
+
+const ReportSchema = z.object({
+  outcome: z.enum(["done", "failed", "needs_sign_in"]),
+  reason: z.string().trim().max(300).optional(),
+});
+
+/** report_assignment_sync: how the sync ended, shown on the dashboard. */
+export async function reportAssignmentSync(
+  deps: AssignmentToolDeps,
+  run: AssignmentSyncRun,
+  args: unknown,
+) {
+  const parsed = ReportSchema.safeParse(args);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "invalid" };
+  await finishAssignmentSync(deps.prisma, run.owner, {
+    state: parsed.data.outcome,
+    reason: parsed.data.reason || null,
+  });
+  await deps.changed();
+  return { ok: true };
+}

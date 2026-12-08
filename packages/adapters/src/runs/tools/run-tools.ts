@@ -29,6 +29,7 @@ import {
   PAGE_BROWSER_TOOL_NAMES,
   SUBAGENT_HIDDEN_TOOLS,
 } from "./run-tool-selection.js";
+import { assignmentTools } from "./run-tools-assignments.js";
 import { codeEditorTools } from "./run-tools-code-editor.js";
 import { computerTools, pageBrowserTool } from "./run-tools-computer.js";
 import { emailTools } from "./run-tools-email.js";
@@ -87,6 +88,7 @@ const TOOL_HANDLERS = new Map<string, ToolHandler>([
   ...Object.entries(teachingTools),
   ...Object.entries(codeEditorTools),
   ...Object.entries(fleetTools),
+  ...Object.entries(assignmentTools),
   ["user_computer_list", userComputerList],
   [USER_COMPUTER_SHELL_TOOL, userComputerShell],
   [USER_COMPUTER_OBSERVE_TOOL, userComputerObserve],

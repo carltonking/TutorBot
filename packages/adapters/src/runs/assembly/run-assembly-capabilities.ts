@@ -779,6 +779,10 @@ export async function selectRunTools(
       emailInbox,
       sources,
       teaching: !nonOwnerChatRun && hasCourseTutorInstructions(bot.instructions),
+      assignments:
+        !nonOwnerChatRun &&
+        run.userId === bot.userId &&
+        bot.spawnKey === COLLEGE_COUNSELOR_SPAWN_KEY,
       emailClaimable: Boolean(deps.inboundEmailDomain) && !emailName && run.userId === bot.userId,
       emailSend: Boolean(deps.email),
     }).filter(

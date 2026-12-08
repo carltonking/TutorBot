@@ -9,6 +9,7 @@ import {
   isBackgroundRunTrigger,
   isOwnerStartedRun,
 } from "@rakazo/core";
+import { ASSIGNMENT_TOOL_NAME_SET } from "../../assignments/assignments.tool-definition.js";
 import { selectCloudAgentTools } from "../../cloud-agents/cloud-agent-tools-select.js";
 import { READ_MEETING_TRANSCRIPT } from "../../meetings/meeting-chat.tool-definition.js";
 import { selectMemoryTools } from "../../memory/memory-tools.js";
@@ -195,6 +196,8 @@ export function selectBuiltinToolsForRun(options: {
   sources?: boolean;
   /** The bot is a course tutor and this run's reader may be taught. */
   teaching?: boolean;
+  /** The bot is the Counselor and this run is its owner's, so it may sync their assignments. */
+  assignments?: boolean;
   /** The bot has an email address and this run is its owner's own, outside any group or channel. */
   emailInbox?: boolean;
   /** This server receives email and the bot has no address yet. */
@@ -263,6 +266,7 @@ export function selectBuiltinToolsForRun(options: {
       (options.voiceCall || tool.name !== "end_call") &&
       (options.sources || !(SOURCES_TOOL_NAMES as readonly string[]).includes(tool.name)) &&
       (options.teaching || !TEACHING_TOOL_NAME_SET.has(tool.name)) &&
+      (options.assignments || !ASSIGNMENT_TOOL_NAME_SET.has(tool.name)) &&
       // Chat apps and other people's chats could not show the editor card or run its code.
       (!options.messagingChannelRun || tool.name !== CODE_EDITOR_TOOL) &&
       (emailMailbox || !EMAIL_INBOX_TOOL_NAMES.has(tool.name)) &&
