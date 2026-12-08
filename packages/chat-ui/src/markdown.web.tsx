@@ -747,10 +747,12 @@ export function LinkifiedText({
 }
 
 const remarkPlugins = [remarkGfm, remarkMath, remarkBreaks];
-// An unparsable formula shows as plain text instead of an error.
+// An unparsable formula shows as plain text instead of an error. Sizes a formula sets itself
+// (\rule, \kern, \hspace) are capped, so a formula a bot repeated from a hostile page can't
+// draw a box that covers the whole chat; real math never needs more than a few em.
 const rehypePlugins: NonNullable<Options["rehypePlugins"]> = [
   preserveSkippedTableText,
-  [rehypeKatex, { throwOnError: false }],
+  [rehypeKatex, { throwOnError: false, maxSize: 20 }],
 ];
 
 // MarkdownImage decides what an image source may do, so it receives the source as written.
