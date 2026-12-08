@@ -206,7 +206,8 @@ export const TH_MESSAGES: Record<string, string> = {
   "Connect to a server you or your team already run.": "เชื่อมต่อกับเซิร์ฟเวอร์ที่คุณหรือทีมของคุณเปิดใช้อยู่แล้ว",
   "TutorBot needs Docker Desktop to run on this computer.":
     "TutorBot ต้องมี Docker Desktop จึงจะทำงานบนคอมพิวเตอร์เครื่องนี้ได้",
-  "TutorBot needs Docker to run on this computer.": "TutorBot ต้องมี Docker จึงจะทำงานบนคอมพิวเตอร์เครื่องนี้ได้",
+  "TutorBot needs Docker to run on this computer.":
+    "TutorBot ต้องมี Docker จึงจะทำงานบนคอมพิวเตอร์เครื่องนี้ได้",
   "Docker Desktop is a free app that runs TutorBot in the background. Install it and open it once.":
     "Docker Desktop เป็นแอปฟรีที่รัน TutorBot อยู่เบื้องหลัง ให้ติดตั้งแล้วเปิดสักครั้ง",
   "Install Docker Engine and start it.": "ติดตั้ง Docker Engine แล้วเริ่มทำงาน",

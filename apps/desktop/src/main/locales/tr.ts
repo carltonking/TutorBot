@@ -78,7 +78,8 @@ export const TR_MESSAGES: Record<string, string> = {
     "Tarayıcıda oturum açma başlatılamadı. Diğer oturum açma denemelerini kapatıp yeniden deneyin.",
   "Sign-in callback rejected. Return to TutorBot to retry.":
     "Oturum açma yanıtı reddedildi. Yeniden denemek için TutorBot’ya dönün.",
-  "You can close this tab and return to TutorBot.": "Bu sekmeyi kapatıp TutorBot’ya dönebilirsiniz.",
+  "You can close this tab and return to TutorBot.":
+    "Bu sekmeyi kapatıp TutorBot’ya dönebilirsiniz.",
   "Set up TutorBot": "TutorBot’yu Kur",
   "Quit TutorBot": "TutorBot’dan Çık",
   "Welcome to TutorBot": "TutorBot’ya hoş geldiniz",

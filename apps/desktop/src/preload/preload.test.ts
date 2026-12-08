@@ -68,6 +68,7 @@ describe("desktop preload bridge", () => {
       "platform",
       "server",
       "settings",
+      "sourceFolders",
       "update",
       "window",
     ]);

@@ -76,7 +76,8 @@ export const HE_MESSAGES: Record<string, string> = {
     "לא ניתן היה לפתוח התחברות בדפדפן. יש לסגור ניסיונות התחברות אחרים ולנסות שוב.",
   "Sign-in callback rejected. Return to TutorBot to retry.":
     "תגובת ההתחברות נדחתה. יש לחזור ל-TutorBot כדי לנסות שוב.",
-  "You can close this tab and return to TutorBot.": "אפשר לסגור את הכרטיסייה הזו ולחזור ל-TutorBot.",
+  "You can close this tab and return to TutorBot.":
+    "אפשר לסגור את הכרטיסייה הזו ולחזור ל-TutorBot.",
   "Set up TutorBot": "הגדרת TutorBot",
   "Quit TutorBot": "יציאה מ-TutorBot",
   "Welcome to TutorBot": "ברוכים הבאים ל-TutorBot",

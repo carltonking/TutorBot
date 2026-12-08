@@ -1,0 +1,70 @@
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { createSourceFolders } from "./source-folders.js";
+
+const made: string[] = [];
+function folder() {
+  const dir = mkdtempSync(path.join(tmpdir(), "source-folders-"));
+  made.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+function setup(picked: string) {
+  let origin = "https://app.example";
+  const folders = createSourceFolders({
+    userDataDir: folder(),
+    origin: () => origin,
+    chooseFolder: async () => picked,
+    notify: () => {},
+  });
+  return { folders, switchTo: (next: string) => (origin = next) };
+}
+
+describe("linked source folders", () => {
+  it("lists readable files, including ones added after linking", async () => {
+    const picked = folder();
+    writeFileSync(path.join(picked, "Lecture 1.pdf"), "a");
+    writeFileSync(path.join(picked, ".hidden.pdf"), "a");
+    writeFileSync(path.join(picked, "notes.exe"), "a");
+    const { folders } = setup(picked);
+    const linked = (await folders.link("bot-a", "space-a"))!;
+    mkdirSync(path.join(picked, "Week 2"));
+    writeFileSync(path.join(picked, "Week 2", "Lecture 2.pptx"), "b");
+    const files = await folders.files(linked.id);
+    expect(files!.map((file) => file.path).sort()).toEqual([
+      "Lecture 1.pdf",
+      "Week 2/Lecture 2.pptx",
+    ]);
+    expect(await folders.read(linked.id, "Week 2/Lecture 2.pptx")).toBe(
+      Buffer.from("b").toString("base64"),
+    );
+    folders.close();
+  });
+
+  it("never reads outside the picked folder", async () => {
+    const picked = folder();
+    const outside = folder();
+    writeFileSync(path.join(outside, "secret.txt"), "s");
+    symlinkSync(path.join(outside, "secret.txt"), path.join(picked, "link.txt"));
+    const { folders } = setup(picked);
+    const linked = (await folders.link("bot-a", "space-a"))!;
+    expect(await folders.read(linked.id, `../${path.basename(outside)}/secret.txt`)).toBeNull();
+    expect(await folders.read(linked.id, "link.txt")).toBeNull();
+    folders.close();
+  });
+
+  it("hides a folder from pages of another server", async () => {
+    const { folders, switchTo } = setup(folder());
+    const linked = (await folders.link("bot-a", "space-a"))!;
+    switchTo("https://other.example");
+    expect(await folders.list()).toEqual([]);
+    expect(await folders.files(linked.id)).toBeNull();
+    folders.close();
+  });
+});

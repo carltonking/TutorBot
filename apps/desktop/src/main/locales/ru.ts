@@ -79,7 +79,8 @@ export const RU_MESSAGES: Record<string, string> = {
     "Не удалось открыть вход в браузере. Закройте другие попытки входа и повторите.",
   "Sign-in callback rejected. Return to TutorBot to retry.":
     "Ответ на вход отклонён. Вернитесь в TutorBot, чтобы повторить попытку.",
-  "You can close this tab and return to TutorBot.": "Можно закрыть эту вкладку и вернуться в TutorBot.",
+  "You can close this tab and return to TutorBot.":
+    "Можно закрыть эту вкладку и вернуться в TutorBot.",
   "Set up TutorBot": "Настройка TutorBot",
   "Quit TutorBot": "Завершить TutorBot",
   "Welcome to TutorBot": "Добро пожаловать в TutorBot",

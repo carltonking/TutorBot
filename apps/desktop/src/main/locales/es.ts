@@ -86,7 +86,8 @@ export const ES_MESSAGES: Record<string, string> = {
     "No se pudo abrir el inicio de sesión en el navegador. Cierra los otros intentos de inicio de sesión y vuelve a intentarlo.",
   "Sign-in callback rejected. Return to TutorBot to retry.":
     "Se rechazó la respuesta del inicio de sesión. Vuelve a TutorBot para intentarlo de nuevo.",
-  "You can close this tab and return to TutorBot.": "Puedes cerrar esta pestaña y volver a TutorBot.",
+  "You can close this tab and return to TutorBot.":
+    "Puedes cerrar esta pestaña y volver a TutorBot.",
 
   // Setup window
   "Set up TutorBot": "Configurar TutorBot",

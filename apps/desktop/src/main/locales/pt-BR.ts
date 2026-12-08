@@ -78,7 +78,8 @@ export const PT_BR_MESSAGES: Record<string, string> = {
     "Não foi possível abrir o login no navegador. Feche as outras tentativas de login e tente novamente.",
   "Sign-in callback rejected. Return to TutorBot to retry.":
     "A resposta do login foi recusada. Volte ao TutorBot para tentar novamente.",
-  "You can close this tab and return to TutorBot.": "Você pode fechar esta aba e voltar ao TutorBot.",
+  "You can close this tab and return to TutorBot.":
+    "Você pode fechar esta aba e voltar ao TutorBot.",
   "Set up TutorBot": "Configurar o TutorBot",
   "Quit TutorBot": "Encerrar o TutorBot",
   "Welcome to TutorBot": "Boas-vindas ao TutorBot",

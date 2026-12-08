@@ -10,8 +10,12 @@ import { useId, useRef, useState } from "react";
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
 import { Notice } from "../../../components/Notice";
 import { readFileAsBase64 } from "../../../lib/composer/pending-attachments";
-import { useSave, useSpaceQueries } from "../../../lib/query/query";
+import { desktopBridge } from "../../../lib/platform/desktop";
+import { useQueryUserId, useSave, useSpaceQueries } from "../../../lib/query/query";
+import { selectedSpaceId } from "../../../lib/query/rpc";
+import { useBoundSpaceId } from "../../../lib/query/space-rpc";
 import { PanelSection } from "./bot-settings-sections";
+import { syncSourceFolder } from "./source-folder-sync";
 import type { PickedSource } from "./source-folders";
 import { isReadableSourceFile, pickedFromDrop, pickedFromList } from "./source-folders";
 
@@ -157,6 +161,24 @@ export function SourcesSection({ botId }: { botId: string }) {
     if (readable.length) upload.run(readable);
   }
 
+  const userId = useQueryUserId();
+  const boundSpaceId = useBoundSpaceId();
+  /**
+   * The desktop app links the folder, so files added to it later reach the bot too; a browser
+   * can only copy the files it holds now.
+   */
+  function addFolder() {
+    const folders = desktopBridge()?.sourceFolders;
+    const spaceId = boundSpaceId === undefined ? selectedSpaceId() : boundSpaceId;
+    if (!folders || !spaceId) {
+      folderInput.current?.click();
+      return;
+    }
+    void folders.link(botId, spaceId).then((folder) => {
+      if (folder) void syncSourceFolder(folder, { userId, queryClient });
+    });
+  }
+
   const empty = !sources.length && !uploading.length;
   const addFiles = (
     <div className="flex items-center gap-1">
@@ -176,7 +198,7 @@ export function SourcesSection({ botId }: { botId: string }) {
         aria-label={t`Add folder`}
         title={t`Add folder`}
         disabled={upload.pending}
-        onClick={() => folderInput.current?.click()}
+        onClick={addFolder}
       >
         <FolderPlus className="size-4" />
       </Button>
@@ -266,11 +288,7 @@ export function SourcesSection({ botId }: { botId: string }) {
                   <Plus />
                   <Trans>Add files</Trans>
                 </Button>
-                <Button
-                  variant="secondary"
-                  disabled={upload.pending}
-                  onClick={() => folderInput.current?.click()}
-                >
+                <Button variant="secondary" disabled={upload.pending} onClick={addFolder}>
                   <FolderPlus />
                   <Trans>Add folder</Trans>
                 </Button>

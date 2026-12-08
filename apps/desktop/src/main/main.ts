@@ -1,4 +1,3 @@
-import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import os from "node:os";
@@ -71,7 +70,8 @@ import {
   refreshDesktopMonitoringUser,
   reportDesktopError,
 } from "./system/monitoring.js";
-import { createSystemSpeech } from "./system/system-speech.js";
+import { registerSourceFolders } from "./system/source-folders-ipc.js";
+import { registerSystemSpeech } from "./system/system-speech-ipc.js";
 import {
   confirmRemoteComputerAccess,
   createComputerAccessHandler,
@@ -871,25 +871,13 @@ app.whenReady().then(async () => {
     "desktop.badge.set",
     createBadgeHandler((count) => app.setBadgeCount(count)),
   );
-  if (process.platform === "darwin") {
-    // Installed builds ship the helper as an extra resource; `pnpm build` compiles it for development.
-    const helper = app.isPackaged
-      ? path.join(process.resourcesPath, "speech", "rakazo-speech")
-      : path.join(app.getAppPath(), "build", "speech", "rakazo-speech");
-    const speech = createSystemSpeech(permissionTarget, (language) =>
-      spawn(helper, [language], { stdio: "pipe" }),
-    );
-    handleIpc("desktop.speech.start", (event, language, session) =>
-      speech.start(event, language, session),
-    );
-    handleIpc("desktop.speech.stop", (event, session) => speech.stop(event, session));
-    handleIpc("desktop.speech.abort", (event, session) => speech.abort(event, session));
-  }
+  if (process.platform === "darwin") registerSystemSpeech();
   handleIpc(
     "desktop.clipboard.write",
     createClipboardHandler(permissionTarget, (text) => clipboard.writeText(text)),
   );
   handleIpc("desktop.passkeys.rpIds", () => passkeyRpIds);
+  registerSourceFolders(userDataDir);
   registerPageApps(userDataDir);
   handleIpc("desktop.monitoring.enabled", () => reportsErrors);
   handleIpc("desktop.server.change", () => {

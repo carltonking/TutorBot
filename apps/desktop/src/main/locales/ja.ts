@@ -40,7 +40,8 @@ export const JA_MESSAGES: Record<string, string> = {
   "Downloading Update…": "アップデートをダウンロード中…",
   "Restart to Update…": "再起動してアップデート…",
   "Downloading TutorBot {version}…": "TutorBot {version}をダウンロード中…",
-  "TutorBot {version} is ready to install.": "TutorBot {version}をインストールする準備ができました。",
+  "TutorBot {version} is ready to install.":
+    "TutorBot {version}をインストールする準備ができました。",
   Restart: "再起動",
   Later: "あとで",
   "Could not install the update.": "アップデートをインストールできませんでした。",

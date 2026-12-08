@@ -105,6 +105,23 @@ export interface RakazoDesktopPageAppInstall extends RakazoDesktopPageApp {
   icon: { size: number; png: string }[];
 }
 
+/** A folder on this computer linked to a bot, whose files the bot's sources follow. */
+export interface RakazoDesktopSourceFolder {
+  id: string;
+  botId: string;
+  spaceId: string;
+  /** The folder's own name, as source names start with it. */
+  name: string;
+}
+
+/** A readable file in a linked folder: its path inside the folder, with "/" between folders. */
+export interface RakazoDesktopSourceFile {
+  path: string;
+  size: number;
+  /** Last change, in milliseconds since 1970. */
+  modified: number;
+}
+
 export interface RakazoDesktop {
   /** Optional for older desktop releases. Returns false when the native write is refused. */
   clipboard?: {
@@ -145,6 +162,18 @@ export interface RakazoDesktop {
    * Pages installed as their own apps. Absent where the desktop cannot install them: other
    * platforms, unpackaged builds and older releases.
    */
+  /** Absent on older desktop releases, where an added folder is copied once. */
+  sourceFolders?: {
+    /** Asks the person to choose a folder in the native dialog; null when they cancel. */
+    link: (botId: string, spaceId: string) => Promise<RakazoDesktopSourceFolder | null>;
+    list: () => Promise<RakazoDesktopSourceFolder[]>;
+    /** Null when the folder was moved or deleted. */
+    files: (folderId: string) => Promise<RakazoDesktopSourceFile[] | null>;
+    /** The file as base64; null when it is gone, too large or not a source file type. */
+    read: (folderId: string, path: string) => Promise<string | null>;
+    unlink: (folderId: string) => Promise<boolean>;
+    onChange: (listener: (folderId: string) => void) => () => void;
+  };
   pageApps?: {
     /** False when the app could not be made; nothing is left behind then. */
     install: (input: RakazoDesktopPageAppInstall) => Promise<boolean>;

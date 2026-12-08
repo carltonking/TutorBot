@@ -50,7 +50,8 @@ export const ZH_CN_MESSAGES: Record<string, string> = {
   "Automatic updates are turned off for this install.": "此安装已关闭自动更新。",
   "Automatic updates only run in an installed build.": "自动更新仅在已安装的版本中运行。",
   "No desktop releases are published for this build yet.": "此版本尚未发布桌面版。",
-  "Move TutorBot to Applications to install updates.": "将 TutorBot 移到“应用程序”文件夹以安装更新。",
+  "Move TutorBot to Applications to install updates.":
+    "将 TutorBot 移到“应用程序”文件夹以安装更新。",
   "Free up disk space to install updates.": "释放磁盘空间以安装更新。",
   "This update could not be verified. Reinstall TutorBot from a trusted download.":
     "无法验证此更新。请从可信来源重新下载并安装 TutorBot。",
@@ -70,7 +71,8 @@ export const ZH_CN_MESSAGES: Record<string, string> = {
   "A sign-in attempt is already active. Cancel it and retry.": "已有登录正在进行。请取消后重试。",
   "Could not open browser sign-in. Close other sign-in attempts and retry.":
     "无法打开浏览器登录。请关闭其他登录尝试后重试。",
-  "Sign-in callback rejected. Return to TutorBot to retry.": "登录回调被拒绝。请返回 TutorBot 重试。",
+  "Sign-in callback rejected. Return to TutorBot to retry.":
+    "登录回调被拒绝。请返回 TutorBot 重试。",
   "You can close this tab and return to TutorBot.": "你可以关闭此标签页并返回 TutorBot。",
   "Set up TutorBot": "设置 TutorBot",
   "Quit TutorBot": "退出 TutorBot",

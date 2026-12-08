@@ -71,6 +71,19 @@ contextBridge.exposeInMainWorld("rakazoDesktop", {
         },
       }
     : {}),
+  sourceFolders: {
+    link: (botId, spaceId) => ipcRenderer.invoke("desktop.sourceFolders.link", botId, spaceId),
+    list: () => ipcRenderer.invoke("desktop.sourceFolders.list"),
+    files: (folderId) => ipcRenderer.invoke("desktop.sourceFolders.files", folderId),
+    read: (folderId, path) => ipcRenderer.invoke("desktop.sourceFolders.read", folderId, path),
+    unlink: (folderId) => ipcRenderer.invoke("desktop.sourceFolders.unlink", folderId),
+    onChange: (listener) => {
+      // The IpcRendererEvent stays in the preload: the renderer only sees the folder id.
+      const handler = (_event, folderId) => listener(folderId);
+      ipcRenderer.on("desktop.sourceFolders.changed", handler);
+      return () => ipcRenderer.off("desktop.sourceFolders.changed", handler);
+    },
+  },
   // Main starts the window with this argument where it can install pages as apps.
   ...(process.argv.includes("--rakazo-page-apps")
     ? {
