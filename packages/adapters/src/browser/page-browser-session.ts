@@ -93,6 +93,18 @@ export class PageBrowserSession {
     return { url: this.url, title: this.title };
   }
 
+  /** The page's markup as the live browser's page_html gives it: no scripts or field values. */
+  html(): string {
+    const copy = this.dom.window.document.documentElement.cloneNode(true) as DomElement;
+    for (const node of copy.querySelectorAll(
+      "script, style, noscript, template, svg, img, link, meta",
+    ))
+      node.remove();
+    for (const field of copy.querySelectorAll("input")) field.removeAttribute("value");
+    for (const field of copy.querySelectorAll("textarea")) field.textContent = "";
+    return copy.outerHTML;
+  }
+
   snapshot(): BrowserSnapshotResult {
     const { elements, tree } = this.buildSnapshot();
     const account = payTokenAccount(this.dom.window);

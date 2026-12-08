@@ -464,6 +464,21 @@ PAGE_LOAD = r"""({ href: location.href, ready: document.readyState, began: perfo
   done: performance.getEntriesByType("resource").slice(-500)
     .map((entry) => [entry.name, performance.timeOrigin + entry.responseEnd]) })"""
 
+# The most of a page's markup page_html returns: the supervisor reads at most 512 KiB of output.
+PAGE_HTML_LIMIT = 250_000
+
+# The page's markup for a server-side reader (such as an assignment list's parser): no scripts,
+# styles or images, and no field values, so nothing typed into the page leaves it.
+PAGE_HTML = r"""(() => {
+  const copy = document.documentElement.cloneNode(true);
+  for (const node of copy.querySelectorAll("script, style, noscript, template, svg, img, link, meta"))
+    node.remove();
+  for (const field of copy.querySelectorAll("input")) field.removeAttribute("value");
+  for (const field of copy.querySelectorAll("textarea")) field.textContent = "";
+  const html = copy.outerHTML;
+  return { url: location.href, title: document.title, html: html.slice(0, LIMIT), cut: html.length > LIMIT };
+})()""".replace("LIMIT", str(PAGE_HTML_LIMIT))
+
 # The page's address, title and text, the values a snapshot must not show (password fields, fields
 # holding a saved login or card, and fields drawn as dots), the options saved logins chose in its
 # dropdowns, and the merchant account a pay token checkout names in the page itself.
@@ -845,6 +860,15 @@ class PageBrowser:
         finally:
             if load:
                 load.close()
+
+    def page_html(self) -> dict[str, Any]:
+        """The settled page's markup (see PAGE_HTML), for a reader that parses it on the server."""
+        self.settle(SETTLE_SECONDS)
+        (found,) = self.ab.batch([["eval", PAGE_HTML]])
+        state = found.get("result") or {}
+        return {"ok": True, "url": str(state.get("url") or ""), "title": str(state.get("title") or ""),
+                "html": str(state.get("html") or ""),
+                **({"note": "The page was too long and was cut."} if state.get("cut") else {})}
 
     def snapshot(self, settle: float | None = None, query: str | None = None) -> dict[str, Any]:
         settled = self.settle(SETTLE_SECONDS if settle is None else settle)
@@ -2664,7 +2688,7 @@ def run(argv: list[str]) -> int:
                           "fallback": "computer_act"}))
         return 2
     command = argv[1]
-    if command not in ("navigate", "snapshot", "act", "finish", "purchase_check"):
+    if command not in ("navigate", "snapshot", "act", "finish", "purchase_check", "page_html"):
         print(json.dumps({"ok": False, "error": f"unknown command: {command}", "fallback": "computer_act"}))
         return 2
     raw_args = stdin_args if stdin_args is not None else (argv[2] if len(argv) >= 3 else "")
@@ -2754,6 +2778,8 @@ def run(argv: list[str]) -> int:
             result = page.navigate(str(args.get("url") or ""), opened=opened)
         elif command == "purchase_check":
             result = page.purchase_check(args)
+        elif command == "page_html":
+            result = page.page_html()
         elif command == "snapshot":
             query = args.get("query")
             result = page.snapshot(query=query.strip()[:200] if isinstance(query, str) and query.strip() else None)
@@ -2776,7 +2802,7 @@ def run(argv: list[str]) -> int:
                 if tabs.closed > closed and any(key in result for key in ("url", "tree")):
                     # What the bot read may have been one of the closed tabs: its own tab is read again, and
                     # nothing read from a closed tab, a dialog's text included, is ever returned.
-                    for key in ("url", "title", "tree", "elements", "loading", "note", "dialog"):
+                    for key in ("url", "title", "tree", "elements", "loading", "note", "dialog", "html"):
                         result.pop(key, None)
                     try:
                         browser.use_tab(target)

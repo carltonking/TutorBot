@@ -556,6 +556,8 @@ app.post("/computers/:id/browser", async (c) => {
         query: z.string().max(200).optional(),
         downloads: downloadFolder,
       }),
+      // The page's markup for a reader on the server; it changes nothing on the page.
+      z.object({ command: z.literal("page_html") }),
       z.object({
         command: z.literal("purchase_check"),
         // Only clicks are looked at; `desktop` asks about a click or key on the screen instead.

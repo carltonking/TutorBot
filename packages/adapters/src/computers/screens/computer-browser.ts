@@ -4,6 +4,7 @@ import type {
   BrowserActResult,
   BrowserNavigateRequest,
   BrowserNavigateResult,
+  BrowserPageHtmlResult,
   BrowserProvider,
   BrowserPurchaseCheckRequest,
   BrowserPurchaseCheckResult,
@@ -174,6 +175,30 @@ export class ComputerBrowserProvider implements BrowserProvider {
       ...(live.loading === true ? { loading: true } : {}),
       ...downloadsOf(live),
       ...pageNotice(live),
+    };
+  }
+
+  /** The page's markup through the helper's page_html; an older computer image refuses it. */
+  async pageHtml(
+    computer: ComputerRef,
+    _request: { signal?: AbortSignal },
+    context: AdapterContext,
+  ): Promise<BrowserPageHtmlResult> {
+    if (this.canUseInProcess(computer)) return this.fake.pageHtml(computer, {}, context);
+    const live = await this.runLive(computer, { command: "page_html" }, context);
+    if (live?.ok !== true || typeof live.html !== "string") {
+      return {
+        error:
+          live?.error === "unknown command: page_html"
+            ? "This computer's browser can't hand over the page yet. Read the page instead."
+            : live?.error || DETACHED_MESSAGE,
+      };
+    }
+    return {
+      url: typeof live.url === "string" ? live.url : "",
+      title: typeof live.title === "string" ? live.title : "",
+      html: live.html,
+      ...(typeof live.note === "string" ? { note: live.note } : {}),
     };
   }
 

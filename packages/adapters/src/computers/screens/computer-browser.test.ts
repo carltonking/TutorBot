@@ -701,3 +701,50 @@ describe("page browser safety", () => {
     expect(driver).not.toHaveBeenCalled();
   });
 });
+
+describe("computer browser page markup", () => {
+  const computer: ComputerRef = {
+    id: "team-1",
+    botId: "home-key",
+    kind: "docker",
+    providerRef: "team-1",
+  };
+
+  it("hands over the live page's markup from the helper's page_html", async () => {
+    const sent: PageBrowserCommand[] = [];
+    const provider = new ComputerBrowserProvider({
+      liveDriver: async (_computer, request) => {
+        sent.push(request);
+        return {
+          ok: true,
+          url: "https://lms.example.test/a",
+          title: "Tasks",
+          html: "<html></html>",
+        };
+      },
+    });
+    expect(await provider.pageHtml(computer, {}, baseContext)).toEqual({
+      url: "https://lms.example.test/a",
+      title: "Tasks",
+      html: "<html></html>",
+    });
+    expect(sent).toEqual([{ command: "page_html" }]);
+  });
+
+  it("says to read the page instead when the computer's helper predates page_html", async () => {
+    const provider = new ComputerBrowserProvider({
+      liveDriver: async () => ({ ok: false, error: "unknown command: page_html" }),
+    });
+    const result = await provider.pageHtml(computer, {}, baseContext);
+    expect(result).toEqual({ error: expect.stringContaining("Read the page instead") });
+  });
+
+  it("leaves field values out of a fake computer's markup", async () => {
+    const provider = new FakeBrowserProvider({ pages });
+    const fake: ComputerRef = { ...computer, kind: "fake" };
+    await provider.navigate(fake, { url: "https://example.test/a" }, baseContext);
+    const result = await provider.pageHtml(fake, {}, baseContext);
+    expect("html" in result && result.html).toContain('aria-label="Secret"');
+    expect("html" in result && result.html).not.toContain("from-bot-a");
+  });
+});

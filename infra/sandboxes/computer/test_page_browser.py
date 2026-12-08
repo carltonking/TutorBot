@@ -180,6 +180,31 @@ class FakePageLoad:
         self.closed = True
 
 
+class PageHtmlTest(unittest.TestCase):
+    """page_html hands the settled page's markup to a server-side reader, never its field values."""
+
+    def read(self, state):
+        browser = Mock()
+        browser.batch.return_value = [{"result": state}]
+        current = page(browser)
+        with patch.object(helper.PageBrowser, "settle", autospec=True) as settle:
+            result = current.page_html()
+        settle.assert_called_once()
+        return result, browser.batch.call_args.args[0]
+
+    def test_returns_the_page_markup_with_its_address(self):
+        result, sent = self.read({"url": "https://lms.example.test/a", "title": "Tasks", "html": "<html></html>"})
+        self.assertEqual(result, {"ok": True, "url": "https://lms.example.test/a", "title": "Tasks",
+                                  "html": "<html></html>"})
+        script = sent[0][1]
+        self.assertIn('removeAttribute("value")', script)
+        self.assertIn(str(helper.PAGE_HTML_LIMIT), script)
+
+    def test_says_when_a_long_page_was_cut(self):
+        result, _ = self.read({"url": "https://lms.example.test/a", "title": "", "html": "<html>", "cut": True})
+        self.assertIn("cut", result["note"])
+
+
 class SnapshotTest(unittest.TestCase):
     def snapshot(self, browser=None, hints=(True, None)):
         browser = browser or FakeAgentBrowser()

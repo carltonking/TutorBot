@@ -1778,6 +1778,7 @@ export interface BrowserPurchaseCheckResult {
 export type PageBrowserCommand =
   | { command: "navigate"; url: string; downloads?: string }
   | { command: "snapshot"; query?: string; downloads?: string }
+  | { command: "page_html" }
   | { command: "act"; actions: BrowserActStep[]; downloads?: string }
   | {
       command: "purchase_check";
@@ -1788,8 +1789,18 @@ export type PageBrowserCommand =
       unplaced?: boolean;
     };
 
+/**
+ * The page's markup for a reader on the server, such as an assignment list's parser: no scripts,
+ * styles or field values. `error` instead when the page can't be read this way (an older computer).
+ */
+export type BrowserPageHtmlResult =
+  | { url: string; title: string; html: string; note?: string }
+  | { error: string };
+
 export type PageBrowserResult = Partial<BrowserSnapshotResult & BrowserActResult> & {
   ok: boolean;
+  /** A page_html read: the page's markup. */
+  html?: string;
   /** A purchase check: the page's host, and what the purchase is as the page shows it. */
   site?: string;
   purchase?: unknown;

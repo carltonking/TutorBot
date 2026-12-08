@@ -4,6 +4,7 @@ import type {
   BrowserActResult,
   BrowserNavigateRequest,
   BrowserNavigateResult,
+  BrowserPageHtmlResult,
   BrowserProvider,
   BrowserSnapshotRequest,
   BrowserSnapshotResult,
@@ -107,6 +108,16 @@ export class FakeBrowserProvider implements BrowserProvider {
     }
     if (this.snapshotError) throw this.snapshotError;
     return (await this.sessions.get(pageBrowserSessionKey(computer, context))).snapshot();
+  }
+
+  async pageHtml(
+    computer: ComputerRef,
+    _request: { signal?: AbortSignal },
+    context: AdapterContext,
+  ): Promise<BrowserPageHtmlResult> {
+    if (this.forceFallback) return { error: this.forceFallback };
+    const session = await this.sessions.get(pageBrowserSessionKey(computer, context));
+    return { url: session.url, title: session.title, html: session.html() };
   }
 
   async act(

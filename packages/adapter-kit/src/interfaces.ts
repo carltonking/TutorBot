@@ -26,6 +26,7 @@ import type {
   BrowserCapabilities,
   BrowserNavigateRequest,
   BrowserNavigateResult,
+  BrowserPageHtmlResult,
   BrowserPurchaseCheckRequest,
   BrowserPurchaseCheckResult,
   BrowserSnapshotRequest,
@@ -871,6 +872,15 @@ export interface BrowserProvider {
     request: BrowserActRequest,
     context: AdapterContext,
   ): Promise<BrowserActResult>;
+  /**
+   * The current page's markup, for a reader that parses it on the server. Read-only. Absent from
+   * browsers that can't hand it over; an older computer image answers with an error.
+   */
+  pageHtml?(
+    computer: ComputerRef,
+    request: { signal?: AbortSignal },
+    context: AdapterContext,
+  ): Promise<BrowserPageHtmlResult>;
   /**
    * Whether these clicks, or a click or key on the screen, would complete a purchase, without acting.
    * A browser that cannot tell, such as an older computer image, answers none. A check that started
