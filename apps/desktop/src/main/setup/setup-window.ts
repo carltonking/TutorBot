@@ -46,11 +46,17 @@ function createSetupWindow(show: boolean) {
   markOnce("rk:main:setup-window-created");
   return win;
 }
-/** Phases of a quiet start that need the window: a long download, or something the person must fix. */
-const VISIBLE_STACK_PHASES = new Set(["pulling", "docker-missing", "docker-not-running", "failed"]);
-/** A quiet start that takes longer than this shows its progress after all. */
+/** Phases of a quiet start that need the window: something the person must fix. */
+const VISIBLE_STACK_PHASES = new Set(["docker-missing", "docker-not-running", "failed"]);
+/** A quiet start that takes longer than this, such as a long download, shows its progress. */
 const QUIET_START_LIMIT_MS = 45_000;
 let quietTimer: NodeJS.Timeout | undefined;
+let quietStart = false;
+
+/** True while a quiet start keeps the setup window hidden; activating the app leaves it so. */
+export function setupStartingQuietly(): boolean {
+  return quietStart && desktop.setupWindow !== null && !desktop.setupWindow.isDestroyed();
+}
 
 /**
  * Relaunching a saved "This computer" setup: the window loads hidden and opens the app once the
@@ -58,6 +64,7 @@ let quietTimer: NodeJS.Timeout | undefined;
  */
 export function startSetupQuietly() {
   const win = showSetupWindow(null, { quiet: true });
+  quietStart = true;
   clearTimeout(quietTimer);
   quietTimer = setTimeout(() => revealSetupWindow(win), QUIET_START_LIMIT_MS);
 }
@@ -70,6 +77,7 @@ export function stackPhaseChanged(phase: string) {
 
 function revealSetupWindow(win: BrowserWindow) {
   clearTimeout(quietTimer);
+  quietStart = false;
   if (win.isDestroyed() || win.isVisible() || desktop.setupWindow !== win) return;
   win.show();
   win.focus();
@@ -78,7 +86,10 @@ function revealSetupWindow(win: BrowserWindow) {
 /** Hide the app while setup is open; do not clear the saved target until a new one opens. */
 export function showSetupWindow(error: string | null = null, options: { quiet?: boolean } = {}) {
   desktop.setupError = error;
-  if (!options.quiet) clearTimeout(quietTimer);
+  if (!options.quiet) {
+    clearTimeout(quietTimer);
+    quietStart = false;
+  }
 
   let win: BrowserWindow;
   if (desktop.setupWindow !== null && !desktop.setupWindow.isDestroyed()) {

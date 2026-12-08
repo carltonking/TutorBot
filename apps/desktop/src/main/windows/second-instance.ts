@@ -1,5 +1,6 @@
 import type { App, BrowserWindow } from "electron";
 import { desktop } from "../desktop-state.js";
+import { setupStartingQuietly } from "../setup/setup-window.js";
 import type { ParsedDeepLink } from "./deep-link.js";
 import { extractDeepLinkFromArgv, navigateWindowToDeepLink, parseDeepLink } from "./deep-link.js";
 
@@ -44,6 +45,8 @@ export function registerDeepLinkHandlers(
   function revealWindow() {
     const win = secondInstanceWindow(desktop.setupWindow, desktop.mainWindow);
     if (win === null) return false;
+    // macOS activates the app as it launches; a quiet start stays hidden until the app opens.
+    if (win === desktop.setupWindow && setupStartingQuietly()) return true;
     if (win === desktop.mainWindow) clearTimeout(desktop.warmWindowTimer);
     revealSecondInstanceWindow(win);
     return true;
