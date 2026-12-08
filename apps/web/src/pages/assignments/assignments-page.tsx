@@ -22,15 +22,10 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, GraduationCap, RefreshCw } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { IconTooltip } from "../../components/IconTooltip";
 import { Notice } from "../../components/Notice";
 import { WindowChrome } from "../../components/WindowChrome";
-import {
-  composerDraftKey,
-  readComposerDraft,
-  replaceComposerDraft,
-} from "../../lib/composer/composer-draft";
 import { formatRelativeTime } from "../../lib/locale/relative-time";
 import { desktopBridge } from "../../lib/platform/desktop";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
@@ -47,7 +42,6 @@ import {
 import { AssignmentDetailDialog } from "./assignment-detail-dialog";
 import { AssignmentList } from "./assignment-list";
 import { CourseCards, NextUpCard, StatTiles } from "./assignment-overview";
-import { StudyPlanCard, WeekCard } from "./assignment-week";
 
 /** Connect apps opens over the chat screen; the School sites section sits at its top. */
 const SCHOOL_SITES_PATH = `/app${searchString(
@@ -204,9 +198,7 @@ function Dashboard({
   now: Date;
   syncNow: SyncNow;
 }) {
-  const { t } = useLingui();
   const { courses, assignments, sync } = dashboard;
-  const navigate = useNavigate();
   const [tab, setTab] = useState<AssignmentTab>("upcoming");
   const [query, setQuery] = useState("");
   const [courseId, setCourseId] = useState<string | null>(null);
@@ -232,17 +224,6 @@ function Dashboard({
   const opened = openId ? assignments.find((a) => a.id === openId) : undefined;
   const open = (assignment: Assignment) => setOpenId(assignment.id);
 
-  function buildStudyPlan() {
-    if (!sync.counselorBotId) return;
-    const key = composerDraftKey({ botId: sync.counselorBotId });
-    // Drafts the request in the Counselor's message box; the student still presses send. A
-    // draft they already started is kept as it is.
-    if (!readComposerDraft(key).trim()) {
-      replaceComposerDraft(key, t`Build today's study plan from my assignments.`, []);
-    }
-    navigate(`/app/${sync.counselorBotId}`);
-  }
-
   return (
     <>
       <SyncNotice sync={sync} syncNow={syncNow} />
@@ -255,34 +236,28 @@ function Dashboard({
         }}
       />
       <StatTiles stats={stats} onPick={setTab} />
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
-        <div className="flex min-w-0 flex-col gap-6">
-          {best ? (
-            <NextUpCard
-              next={best}
-              course={coursesById.get(best.assignment.courseId)}
-              now={now}
-              onOpen={open}
-            />
-          ) : null}
-          <AssignmentList
-            rows={rows}
-            tab={tab}
-            onTabChange={setTab}
-            overdueCount={stats.overdue}
-            query={query}
-            onQueryChange={setQuery}
-            course={course}
-            onClearCourse={() => setCourseId(null)}
-            coursesById={coursesById}
+      <div className="flex min-w-0 flex-col gap-6">
+        {best ? (
+          <NextUpCard
+            next={best}
+            course={coursesById.get(best.assignment.courseId)}
             now={now}
             onOpen={open}
           />
-        </div>
-        <aside className="flex flex-col gap-4">
-          <WeekCard assignments={assignments} coursesById={coursesById} now={now} onOpen={open} />
-          {sync.counselorBotId ? <StudyPlanCard onBuild={buildStudyPlan} /> : null}
-        </aside>
+        ) : null}
+        <AssignmentList
+          rows={rows}
+          tab={tab}
+          onTabChange={setTab}
+          overdueCount={stats.overdue}
+          query={query}
+          onQueryChange={setQuery}
+          course={course}
+          onClearCourse={() => setCourseId(null)}
+          coursesById={coursesById}
+          now={now}
+          onOpen={open}
+        />
       </div>
       {opened ? (
         <AssignmentDetailDialog
