@@ -7,7 +7,6 @@ import type { Assignment, AssignmentCourse } from "@rakazo/contracts";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
-const DAY = 24 * HOUR;
 
 /** Midnight at the start of `date`'s day. */
 export function startOfDay(date: Date): Date {
@@ -61,7 +60,9 @@ export type DashboardStats = {
 };
 
 export function dashboardStats(assignments: readonly Assignment[], now: Date): DashboardStats {
-  const weekEnd = new Date(now.getTime() + 7 * DAY);
+  // Seven calendar days from now at the same clock time. Adding 7 * 24 hours instead would end
+  // an hour early or late in a week where the clocks change, and disagree with the day groups.
+  const weekEnd = addDays(now, 7);
   const stats: DashboardStats = { dueToday: 0, thisWeek: 0, completed: 0, overdue: 0 };
   for (const assignment of assignments) {
     if (assignment.completed) {
@@ -104,21 +105,29 @@ export function assignmentsForTab(
   return assignments.filter((a) => !a.completed && !isOverdue(a, now)).sort(byDueThenTitle);
 }
 
+/**
+ * Lower-cases and strips accents so "resume" finds "Résumé" and "CAFE" finds "Café". Splitting
+ * each letter from its accent mark (NFD) lets the marks be removed; either way of writing an
+ * accented letter gives the same result.
+ */
+function searchable(text: string): string {
+  return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+}
+
 /** Keeps the assignments whose title, course name or code, or platform contains the query. */
 export function searchAssignments(
   assignments: readonly Assignment[],
   query: string,
   coursesById: ReadonlyMap<string, AssignmentCourse>,
 ): Assignment[] {
-  const needle = query.trim().toLowerCase();
+  const needle = searchable(query.trim());
   if (!needle) return [...assignments];
   return assignments.filter((assignment) => {
     const course = coursesById.get(assignment.courseId);
     const haystack = [assignment.title, assignment.platformName, course?.name, course?.code]
       .filter(Boolean)
-      .join(" ")
-      .toLowerCase();
-    return haystack.includes(needle);
+      .join(" ");
+    return searchable(haystack).includes(needle);
   });
 }
 
