@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.18] - 2026-12-08
+
+### Fixed
+
+- Continue with Google signs you in to an account you made with the same email address. When that account's email was never confirmed, Google's sign-in replaces its password and signs out its other sessions.
+
 ## [0.17.17] - 2026-12-08
 
 ### Changed
