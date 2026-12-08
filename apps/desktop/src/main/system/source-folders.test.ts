@@ -59,6 +59,49 @@ describe("linked source folders", () => {
     folders.close();
   });
 
+  it("links a folder reached again through a link to it as the same folder", async () => {
+    const picked = folder();
+    const alias = path.join(folder(), "alias");
+    symlinkSync(picked, alias);
+    let choice = picked;
+    const folders = createSourceFolders({
+      userDataDir: folder(),
+      origin: () => "https://app.example",
+      chooseFolder: async () => choice,
+      notify: () => {},
+    });
+    const first = await folders.link("bot-a", "space-a");
+    choice = alias;
+    expect(await folders.link("bot-a", "space-a")).toEqual(first);
+    expect(await folders.list()).toHaveLength(1);
+    folders.close();
+  });
+
+  it("keeps every removal when several folders are removed at once", async () => {
+    const userDataDir = folder();
+    const picks = [folder(), folder(), folder()];
+    let next = 0;
+    const open = () =>
+      createSourceFolders({
+        userDataDir,
+        origin: () => "https://app.example",
+        chooseFolder: async () => picks[next++]!,
+        notify: () => {},
+      });
+    const folders = open();
+    const linked = [];
+    for (const _ of picks) linked.push((await folders.link("bot-a", "space-a"))!);
+    // Two removals at the same moment, as when two folder rows are removed quickly.
+    expect(
+      await Promise.all([folders.unlink(linked[0]!.id), folders.unlink(linked[1]!.id)]),
+    ).toEqual([true, true]);
+    folders.close();
+    // What was saved, as the app reads it after a restart.
+    const reopened = open();
+    expect((await reopened.list()).map((entry) => entry.id)).toEqual([linked[2]!.id]);
+    reopened.close();
+  });
+
   it("hides a folder from pages of another server", async () => {
     const { folders, switchTo } = setup(folder());
     const linked = (await folders.link("bot-a", "space-a"))!;

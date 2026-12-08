@@ -54,10 +54,22 @@ export function createSourceFolders(deps: SourceFolderDeps) {
     return linked;
   }
 
+  /**
+   * Changes to the list run one at a time. Two at once (removing two folders quickly) each
+   * read the same list, and the second write put back the folder the first had removed; they
+   * also shared one temporary file, so one of the renames failed.
+   */
+  let changes: Promise<unknown> = Promise.resolve();
+  function change<T>(work: (all: Linked[]) => Promise<T>): Promise<T> {
+    const next = changes.then(async () => work(await load()));
+    changes = next.catch(() => undefined);
+    return next;
+  }
+
   async function save(next: Linked[]) {
     linked = next;
     await mkdir(deps.userDataDir, { recursive: true });
-    const temporary = `${file}.${process.pid}.tmp`;
+    const temporary = `${file}.${process.pid}.${randomUUID()}.tmp`;
     await writeFile(temporary, JSON.stringify(next, null, 2));
     await rename(temporary, file);
   }
@@ -143,22 +155,23 @@ export function createSourceFolders(deps: SourceFolderDeps) {
       const chosen = await deps.chooseFolder();
       if (chosen === null) return null;
       const folder = await realpath(chosen);
-      const all = await load();
-      const existing = all.find(
-        (entry) => entry.origin === origin && entry.botId === botId && entry.path === folder,
-      );
-      if (existing) return view(existing);
-      const entry: Linked = {
-        id: randomUUID(),
-        botId,
-        spaceId,
-        name: path.basename(folder),
-        origin,
-        path: folder,
-      };
-      await save([...all, entry]);
-      startWatching(entry);
-      return view(entry);
+      return change(async (all) => {
+        const existing = all.find(
+          (entry) => entry.origin === origin && entry.botId === botId && entry.path === folder,
+        );
+        if (existing) return view(existing);
+        const entry: Linked = {
+          id: randomUUID(),
+          botId,
+          spaceId,
+          name: path.basename(folder),
+          origin,
+          path: folder,
+        };
+        await save([...all, entry]);
+        startWatching(entry);
+        return view(entry);
+      });
     },
 
     /** The folders linked on this server, which are watched from now on. */
@@ -205,7 +218,7 @@ export function createSourceFolders(deps: SourceFolderDeps) {
       const entry = await own(folderId);
       if (!entry) return false;
       stopWatching(entry.id);
-      await save((await load()).filter((other) => other.id !== entry.id));
+      await change((all) => save(all.filter((other) => other.id !== entry.id)));
       return true;
     },
 
