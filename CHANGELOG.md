@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.16] - 2026-12-08
+
+### Changed
+
+- The Assignments page is now called Dashboard, and opens from the icons at the top of the sidebar, beside Search.
+
 ## [0.17.15] - 2026-12-08
 
 ### Added
