@@ -28,6 +28,7 @@ import {
   resolveMentionPickerKey,
   serializeComposerPrompt,
   truncateSlashDescription,
+  WEB_ONLY_SLASH_ACTIONS,
 } from "@rakazo/core";
 import { MAX_FONT_SCALE } from "@rakazo/ui-tokens";
 import type { Ref } from "react";
@@ -307,11 +308,18 @@ export function ThreadComposer({
         return t`Settings: General`;
       case "settings-usage":
         return t`Settings: Usage`;
+      case "code-editor":
+        return t`Code editor`;
     }
   }
   const { skills: slashSkillOptions, actions: slashActionOptions } =
     slashQuery !== null && mentionQuery === null
-      ? composerSlashOptions(slashQuery, agentSkills, (action) => slashActionLabel(action.id))
+      ? composerSlashOptions(
+          slashQuery,
+          agentSkills,
+          (action) => slashActionLabel(action.id),
+          WEB_ONLY_SLASH_ACTIONS,
+        )
       : { skills: [], actions: [] };
   const pickerScroll = useRef<ScrollViewInstance>(null);
   const pickerRowOffsets = useRef<number[]>([]);

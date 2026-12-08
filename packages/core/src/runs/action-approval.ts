@@ -308,6 +308,7 @@ const OWN_STATE_RESULT_TOOLS = new Set([
   "attach_file",
   // Only confirms the bot's own address.
   "claim_email_address",
+  "code_editor",
   "delete_email",
   "end_call",
   "feedback",

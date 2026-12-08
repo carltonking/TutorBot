@@ -204,6 +204,8 @@ function replyBlockText(block: MessageBlock): string {
       return block.name;
     case "app":
       return block.server;
+    case "code_editor":
+      return block.title || block.code;
     case "tool_question":
       return block.question.source;
     case "feedback_receipt":

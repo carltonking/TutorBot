@@ -1,0 +1,182 @@
+import { randomUUID } from "node:crypto";
+import type { AdapterContext, ComputerRef, SandboxProvider } from "@rakazo/adapter-kit";
+import type { CodeEditorLanguage, ComputerMode, RunCodeResult } from "@rakazo/contracts";
+import { CODE_RUN_TIMEOUT_SECONDS } from "@rakazo/contracts";
+import { deadlineSignal } from "@rakazo/core";
+import { resolveBotWorkspaceCwd, resolveBotWorkspacePath } from "./screens/computer-support.js";
+
+/** How long a card's program may run before it is stopped. */
+export const CODE_RUN_TIMEOUT_MS = CODE_RUN_TIMEOUT_SECONDS * 1000;
+/** How much of each output stream the card is sent; the rest is cut. */
+export const CODE_RUN_OUTPUT_MAX_CHARS = 16_000;
+/** Past this much output the program is stopped, so an endless print loop ends early. */
+const CODE_RUN_READ_MAX_CHARS = 1_000_000;
+/** Time for the computer to stop the program itself before the server stops waiting. */
+const CODE_RUN_GRACE_MS = 5_000;
+
+/** Each card's code runs in its own folder under the bot's workspace, removed when it ends. */
+const CODE_RUN_PARENT = ".code-runs";
+
+/** How each language runs: the file the code is saved as and the programs it needs. */
+const RUNNERS: Partial<Record<CodeEditorLanguage, { file: string; needs: string[] }>> = {
+  python: { file: "main.py", needs: ["python3"] },
+  javascript: { file: "main.js", needs: ["node"] },
+  typescript: { file: "main.ts", needs: ["node"] },
+  java: { file: "Main.java", needs: ["java"] },
+  c: { file: "main.c", needs: ["cc"] },
+  cpp: { file: "main.cpp", needs: ["c++"] },
+  sql: { file: "main.sql", needs: ["sqlite3"] },
+};
+
+/** Prints the name of each program in its arguments that is not installed. */
+const MISSING_PROGRAMS =
+  'for program in "$@"; do command -v "$program" >/dev/null 2>&1 || echo "$program"; done';
+
+/**
+ * Runs the saved file for its language, then removes its folder. `timeout` (from coreutils) stops
+ * the program at the limit and exits 124; where it is missing, the server's own wait still ends
+ * the run. Arguments: language, file, seconds allowed.
+ */
+const RUN_SCRIPT = `
+lang="$1"; file="$2"; seconds="$3"
+trap 'cd .. && rm -rf "$OLDPWD"' EXIT
+limit() { if command -v timeout >/dev/null 2>&1; then timeout -k 2 "$seconds" "$@"; else "$@"; fi; }
+case "$lang" in
+  python) limit python3 "$file" ;;
+  javascript) limit node "$file" ;;
+  typescript) limit node --experimental-strip-types --no-warnings "$file" ;;
+  java) limit java "$file" ;;
+  c) limit cc -O0 -o main "$file" -lm && limit ./main ;;
+  cpp) limit c++ -O0 -o main "$file" && limit ./main ;;
+  sql) limit sqlite3 -bail -header -column :memory: < "$file" ;;
+  *) echo "cannot run $lang" >&2; exit 2 ;;
+esac
+`;
+
+export function canRunLanguage(language: CodeEditorLanguage): boolean {
+  return Boolean(RUNNERS[language]);
+}
+
+type CodeRunTarget = {
+  sandbox: Pick<SandboxProvider, "execute" | "writeFile">;
+  computer: ComputerRef;
+  computerMode: ComputerMode;
+  botId: string;
+  context: AdapterContext;
+};
+
+/** Collects one output stream, keeping only its first `max` characters. */
+function outputStream(max: number) {
+  let text = "";
+  let cut = false;
+  return {
+    add(data: string) {
+      if (text.length + data.length <= max) text += data;
+      else {
+        text += data.slice(0, Math.max(0, max - text.length));
+        cut = true;
+      }
+    },
+    get text() {
+      return text;
+    },
+    get cut() {
+      return cut;
+    },
+  };
+}
+
+async function missingPrograms(target: CodeRunTarget, programs: string[]): Promise<string[]> {
+  let stdout = "";
+  for await (const event of target.sandbox.execute(
+    target.computer,
+    { argv: ["bash", "-c", MISSING_PROGRAMS, "tutorbot-code-check", ...programs] },
+    target.context,
+  )) {
+    if (event.type === "stdout") stdout += event.data;
+  }
+  return stdout.split("\n").filter(Boolean);
+}
+
+/**
+ * Runs a code editor card's code on the bot's computer, the way the bot's own write_file and shell
+ * tools do: the code is saved as a file in the bot's workspace, then run there. The program gets
+ * `timeoutMs` and its output is cut at `maxOutputChars` per stream.
+ */
+export async function runCodeOnComputer(
+  target: CodeRunTarget,
+  input: { language: CodeEditorLanguage; code: string },
+  limits: { timeoutMs: number; maxOutputChars: number; graceMs?: number } = {
+    timeoutMs: CODE_RUN_TIMEOUT_MS,
+    maxOutputChars: CODE_RUN_OUTPUT_MAX_CHARS,
+  },
+): Promise<RunCodeResult> {
+  const runner = RUNNERS[input.language];
+  if (!runner) return { status: "not_runnable" };
+  const [missing] = await missingPrograms(target, runner.needs);
+  if (missing) return { status: "missing_runtime", runtime: missing };
+  const folder = `${CODE_RUN_PARENT}/${randomUUID()}`;
+  await target.sandbox.writeFile(
+    target.computer,
+    {
+      path: resolveBotWorkspacePath(target.computerMode, target.botId, `${folder}/${runner.file}`),
+      content: new TextEncoder().encode(input.code),
+    },
+    target.context,
+  );
+  const stdout = outputStream(limits.maxOutputChars);
+  const stderr = outputStream(limits.maxOutputChars);
+  // The computer stops the program at the limit; this stops waiting on one that never answers.
+  const waitMs = limits.timeoutMs + (limits.graceMs ?? CODE_RUN_GRACE_MS);
+  const signal = deadlineSignal(waitMs, target.context.signal);
+  const started = Date.now();
+  let exitCode: number | null = null;
+  let read = 0;
+  let stoppedForOutput = false;
+  let stoppedWaiting = false;
+  try {
+    for await (const event of target.sandbox.execute(
+      target.computer,
+      {
+        argv: [
+          "bash",
+          "-c",
+          RUN_SCRIPT,
+          "tutorbot-code-run",
+          input.language,
+          runner.file,
+          String(Math.ceil(limits.timeoutMs / 1000)),
+        ],
+        cwd: resolveBotWorkspaceCwd(target.computerMode, target.botId, folder),
+        timeoutMs: waitMs,
+      },
+      { ...target.context, signal },
+    )) {
+      if (event.type === "exit") {
+        exitCode = event.code;
+        continue;
+      }
+      (event.type === "stdout" ? stdout : stderr).add(event.data);
+      read += event.data.length;
+      if (read > CODE_RUN_READ_MAX_CHARS) {
+        // Leaving the loop ends the command, as the shell tool's stop does.
+        stoppedForOutput = true;
+        break;
+      }
+    }
+  } catch (error) {
+    // Only our own wait running out is expected here; anything else is a real failure.
+    if (!signal.aborted || target.context.signal.aborted) throw error;
+    stoppedWaiting = true;
+  }
+  const timedOut = stoppedWaiting || exitCode === 124;
+  return {
+    status: "ran",
+    stdout: stdout.text,
+    stderr: stderr.text,
+    exitCode: stoppedForOutput || stoppedWaiting ? null : exitCode,
+    durationMs: Date.now() - started,
+    timedOut,
+    truncated: stoppedForOutput || stdout.cut || stderr.cut,
+  };
+}

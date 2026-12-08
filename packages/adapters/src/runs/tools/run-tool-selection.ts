@@ -14,6 +14,7 @@ import { READ_MEETING_TRANSCRIPT } from "../../meetings/meeting-chat.tool-defini
 import { selectMemoryTools } from "../../memory/memory-tools.js";
 import { filterImageReturningComputerTools } from "../../models/model-vision.js";
 import { agentConnectionTools, builtinAgentTools } from "../../tools/builtin.tool-definition.js";
+import { CODE_EDITOR_TOOL } from "../../tools/builtin-code-editor.tool-definition.js";
 import { shellDescription } from "../../tools/builtin-computer.tool-definition.js";
 import { searchHistoryThisChat } from "../../tools/builtin-memory.tool-definition.js";
 import { TEACHING_TOOL_NAME_SET } from "../../tools/builtin-teaching.tool-definition.js";
@@ -109,6 +110,8 @@ const CREATED_RUN_TOOL_NAMES = new Set(["ask_user", "update_bot"]);
 /** Messaging and media tools a background run is not offered (see selectBuiltinToolsForRun). */
 const BACKGROUND_DROPPED_TOOL_NAMES: ReadonlySet<string> = new Set([
   "message_user",
+  // A ticket run posts no chat messages, so its card would never show.
+  CODE_EDITOR_TOOL,
   "message_bot",
   "handoff_to_bot",
   "message_agent",
@@ -121,6 +124,7 @@ export const SUBAGENT_HIDDEN_TOOLS: ReadonlySet<string> = new Set([
   "run_subagent",
   "spawn_bot",
   "message_user",
+  CODE_EDITOR_TOOL,
   "call_user",
   "end_call",
   "request_takeover",
@@ -259,6 +263,8 @@ export function selectBuiltinToolsForRun(options: {
       (options.voiceCall || tool.name !== "end_call") &&
       (options.sources || !(SOURCES_TOOL_NAMES as readonly string[]).includes(tool.name)) &&
       (options.teaching || !TEACHING_TOOL_NAME_SET.has(tool.name)) &&
+      // Chat apps and other people's chats could not show the editor card or run its code.
+      (!options.messagingChannelRun || tool.name !== CODE_EDITOR_TOOL) &&
       (emailMailbox || !EMAIL_INBOX_TOOL_NAMES.has(tool.name)) &&
       ((emailMailbox && options.emailSend) || tool.name !== "send_email") &&
       (emailClaimOffered || tool.name !== "claim_email_address") &&

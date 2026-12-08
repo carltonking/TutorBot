@@ -6,6 +6,7 @@ import {
   removeComposerSlashQuery,
   serializeComposerPrompt,
   truncateSlashDescription,
+  WEB_ONLY_SLASH_ACTIONS,
 } from "./composer-slash.js";
 
 describe("composerSlashOptions", () => {
@@ -25,7 +26,15 @@ describe("composerSlashOptions", () => {
     expect(
       composerSlashOptions({ start: 0, end: 4, query: "konf" }, skills, () => "Konfiguration")
         .actions,
-    ).toHaveLength(3);
+    ).toHaveLength(4);
+  });
+
+  it("leaves out actions this client cannot do", () => {
+    const query = { start: 0, end: 5, query: "code" };
+    expect(composerSlashOptions(query, skills, label).actions.map((a) => a.id)).toEqual([
+      "code-editor",
+    ]);
+    expect(composerSlashOptions(query, skills, label, WEB_ONLY_SLASH_ACTIONS).actions).toEqual([]);
   });
 });
 

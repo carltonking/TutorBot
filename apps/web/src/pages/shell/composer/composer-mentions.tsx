@@ -15,6 +15,8 @@ export function slashActionLabel(id: SlashActionId) {
       return t`Settings: General`;
     case "settings-usage":
       return t`Settings: Usage`;
+    case "code-editor":
+      return t`Code editor`;
   }
 }
 

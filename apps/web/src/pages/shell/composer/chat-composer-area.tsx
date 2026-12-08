@@ -1,7 +1,16 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { AgentSkillCatalogEntry, Bot, Group, ThreadSnapshot } from "@rakazo/contracts";
+import type {
+  AgentSkillCatalogEntry,
+  Bot,
+  CodeEditorBlock,
+  Group,
+  ThreadSnapshot,
+} from "@rakazo/contracts";
 import { channelMessageSender, otherAuthor } from "@rakazo/core";
 import type { ComponentProps } from "react";
+import { useState } from "react";
+import { CodeEditorCard } from "../../../components/code-editor/CodeEditorCard";
+import { codeEditorDraftKey } from "../../../lib/code-editor/code-editor-storage";
 import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
 import type { Panel } from "../right-panel-state";
 import type { SettingsSection } from "../shell-overlay-url";
@@ -10,6 +19,15 @@ import { ComposerModelPicker } from "./composer-model-picker";
 import type { useComposerActions } from "./use-composer-actions";
 
 type ComposerProps = ComponentProps<typeof Composer>;
+
+/** The editor a person opens from the composer starts empty; its code is kept on this device. */
+const DRAFT_CODE_EDITOR: CodeEditorBlock = {
+  kind: "code_editor",
+  id: "draft",
+  title: "",
+  language: "python",
+  code: "",
+};
 
 /** The open chat's composer, under the transcript, with the teaching notice above it. */
 export function ChatComposerArea({
@@ -68,6 +86,8 @@ export function ChatComposerArea({
   setModelFocusRequest: (request: number) => void;
 }) {
   const { t } = useLingui();
+  // The chat whose own code editor is open; one opened in another chat stays closed here.
+  const [codeEditorChat, setCodeEditorChat] = useState<string | null>(null);
   if (!active && !activeGroup) return null;
   const { replyTarget } = composer;
   const replyTargetName = replyTarget
@@ -84,6 +104,21 @@ export function ChatComposerArea({
       {recordingSkill ? (
         <div className="pointer-events-auto bg-background px-6 pb-2 text-center text-body-sm text-destructive">
           <Trans>Teaching in progress. Stop teaching before sending a new message.</Trans>
+        </div>
+      ) : null}
+      {codeEditorChat === chatKey ? (
+        <div className="pointer-events-auto flex justify-center px-3 pb-2 md:px-[max(1.5rem,calc((100%_-_60rem)/2))]">
+          <CodeEditorCard
+            key={chatKey}
+            draft
+            block={DRAFT_CODE_EDITOR}
+            storageKey={codeEditorDraftKey(chatKey)}
+            // In a group there is no one bot whose computer it would run on, so it is send-only.
+            runBotId={inGroup ? undefined : active?.id}
+            sendTarget={artifactTarget}
+            onSent={() => setCodeEditorChat(null)}
+            onClose={() => setCodeEditorChat(null)}
+          />
         </div>
       ) : null}
       <Composer
@@ -156,7 +191,9 @@ export function ChatComposerArea({
           }
           if (action === "settings-usage") {
             openSettings("usage");
+            return;
           }
+          if (action === "code-editor") setCodeEditorChat(chatKey);
         }}
       />
     </div>

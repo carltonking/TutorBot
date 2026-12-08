@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { ORPCError } from "@orpc/server";
 import type { AgentHomeStore, SandboxProvider } from "@rakazo/adapter-kit";
 import { computerControlExpireJobKey, SandboxFileTooLargeError } from "@rakazo/adapter-kit";
@@ -14,16 +13,13 @@ import {
   ensureComputerWorkspaceLayout,
   isSandboxGoneError,
   ObjectAgentHomeStore,
-  provisionComputer,
   queueComputerUpdate,
   rateLimitEnds,
-  releaseComputerExecutionLease,
   resolveBotUploadPath,
   resolveBotWorkspaceCwd,
   resolveBotWorkspacePath,
   sandboxKindCapabilities,
   scheduleComputerSleep,
-  screenLeaseIdForRun,
   sleepDeferReason,
   toComputerRef,
   touchRunningComputer,
@@ -42,13 +38,13 @@ import type { ComputerRunEnd } from "@rakazo/db";
 import {
   expireComputerExecutionLeases,
   IsolationError,
-  isRecordNotFound,
   parseComputerMode,
   recordComputerRunEnd,
 } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
+import { runCodeForChatOwner } from "../computers/code-run.js";
+import { bootBotComputer } from "../computers/computer-boot.js";
 import {
-  acquireBootLease,
   answerComputerRequest,
   assertNotAnotherPersonsControl,
   clearGoneSandbox,
@@ -111,49 +107,12 @@ export function computerRoutes(ctx: RouterContext) {
       boot: authed.computer.boot.handler(async ({ context, input }) => {
         const bot = await repos.getBot(context.actor, input.botId);
         if (!bot.computer) throw new IsolationError();
-        if (bot.computer.state === "running" && bot.computer.providerRef) {
-          try {
-            await ensureComputerWorkspaceLayout(
-              deps.sandbox,
-              await wakeableComputerRef(deps.prisma, bot.computer),
-              parseComputerMode(bot.computer.scope),
-              bot.id,
-              computerContext(context.actor, bot.id, "boot"),
-            );
-            scheduleComputerSleep(deps.jobs, bot.computer.id);
-            return computerStatus(deps, context.actor, input.botId);
-          } catch (error) {
-            await clearGoneSandbox(deps, bot.computer, error);
-          }
-        }
-        const ctx = computerContext(context.actor, bot.id, "boot");
-        const manualRunId = `boot:${randomUUID()}`;
-        const lease = await acquireBootLease(deps.prisma, {
-          computerId: bot.computer.id,
-          runId: manualRunId,
-          botId: bot.id,
-        });
-        const computerId = bot.computer.id;
-        try {
-          await getLogger().withContext({ reason: "manual" }, () =>
-            provisionComputer(deps, computerId, {
-              ...ctx,
-              screenLeaseId: screenLeaseIdForRun(lease, manualRunId),
-            }),
-          );
-          scheduleComputerSleep(deps.jobs, bot.computer.id);
-        } catch (error) {
-          // The bot was deleted or moved to another computer while this boot waited.
-          if (isRecordNotFound(error)) {
-            throw new ClientError("NOT_FOUND", "Computer no longer exists");
-          }
-          throw error;
-        } finally {
-          await releaseComputerExecutionLease(deps.prisma, lease);
-          await deps.events.publishSpaceChange?.(context.actor.spaceId, "computerUpdates");
-        }
+        await bootBotComputer(deps, context.actor, { ...bot, computer: bot.computer });
         return computerStatus(deps, context.actor, input.botId);
       }),
+      runCode: authed.computer.runCode.handler(async ({ context, input }) =>
+        runCodeForChatOwner(deps, context.actor, input),
+      ),
       stop: authed.computer.stop.handler(async ({ context, input }) => {
         const bot = await repos.getBot(context.actor, input.botId);
         if (!bot.computer) throw new IsolationError();

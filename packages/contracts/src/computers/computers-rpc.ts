@@ -2,6 +2,7 @@ import { oc } from "@orpc/contract";
 import * as z from "zod";
 import { Id } from "../ids.js";
 import { botId } from "../rpc/inputs.js";
+import { RunCodeInput, RunCodeResult } from "../threads/code-editor.js";
 import {
   CloudComputersSchema,
   ComputerHomeVersionSchema,
@@ -122,5 +123,7 @@ export const computersRpc = {
       )
       .output(z.object({ image: z.string().nullable() })),
     heartbeat: oc.input(botId).output(z.object({ ok: z.literal(true) })),
+    /** Runs a code editor card's code on the bot's computer, starting it if it is asleep. */
+    runCode: oc.input(RunCodeInput).output(RunCodeResult),
   },
 };

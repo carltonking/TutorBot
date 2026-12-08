@@ -8,9 +8,13 @@ export const SLASH_ACTIONS = [
   { id: "chat-settings" as const, label: "Chat Settings" },
   { id: "settings-general" as const, label: "Settings: General" },
   { id: "settings-usage" as const, label: "Settings: Usage" },
+  { id: "code-editor" as const, label: "Code editor" },
 ] as const;
 
 export type SlashActionId = (typeof SLASH_ACTIONS)[number]["id"];
+
+/** Actions only the web and desktop app can do: the mobile app has no code editor. */
+export const WEB_ONLY_SLASH_ACTIONS: ReadonlySet<SlashActionId> = new Set(["code-editor"]);
 
 /** Keep inline mentions in the draft; only a selected skill adds a prefix. */
 export function serializeComposerPrompt(draft: string, skill: { name: string } | null): string {
@@ -70,6 +74,8 @@ export function composerSlashOptions<S extends { name: string; description: stri
   query: ComposerMentionQuery,
   skills: readonly S[],
   actionLabel: (action: (typeof SLASH_ACTIONS)[number]) => string,
+  /** Actions this client cannot do, left out of the menu. */
+  unavailable: ReadonlySet<SlashActionId> = new Set(),
 ) {
   const needle = query.query.trim().toLowerCase();
   const matches = (value: string) => value.toLowerCase().includes(needle);
@@ -80,7 +86,9 @@ export function composerSlashOptions<S extends { name: string; description: stri
       .slice(0, 8),
     actions: atStart
       ? SLASH_ACTIONS.filter(
-          (action) => !needle || matches(action.label) || matches(actionLabel(action)),
+          (action) =>
+            !unavailable.has(action.id) &&
+            (!needle || matches(action.label) || matches(actionLabel(action))),
         )
       : [],
   };

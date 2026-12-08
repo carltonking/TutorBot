@@ -10,6 +10,7 @@ import type {
   SpaceNavigation,
   ThreadSnapshot,
 } from "@rakazo/contracts";
+import { codeEditorBlockMarkdown } from "@rakazo/contracts";
 import type { LiveThreadMessage, LiveThreadRun, ThreadHistory } from "@rakazo/core";
 import { channelMessageLine, prependThreadHistoryPage } from "@rakazo/core";
 
@@ -157,6 +158,7 @@ export function blockText(message: MobileMessage) {
         return `${block.status === "archived" ? "Archived" : block.status === "deleted" ? "Deleted" : "Bot"} ${block.name ?? ""}`;
       }
       if (block.kind === "chart") return `[chart: ${block.name ?? "chart"}]`;
+      if (block.kind === "code_editor") return codeEditorBlockMarkdown(block);
       if (block.kind === "app") return `[app: ${block.server}]`;
       if (block.kind === "tool_question") return `[question: ${block.question.source}]`;
       if (block.kind === "page") return `[page: ${block.title}]`;

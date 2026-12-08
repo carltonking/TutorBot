@@ -17,6 +17,7 @@ import { UserRound } from "lucide-react";
 import { memo, useCallback, useMemo } from "react";
 import { CollaborationMarker } from "../../../components/ai/CollaborationMarker";
 import { BuiCard } from "../../../components/ai/primitives";
+import { CodeEditorCard } from "../../../components/code-editor/CodeEditorCard";
 import { ComputerCard } from "../../../components/computers/ComputerCard";
 import { ArtifactFileCard } from "../../../components/messages/ArtifactFileCard";
 import { AskCard } from "../../../components/messages/AskCard";
@@ -41,6 +42,7 @@ import {
   shouldRenderToolCard,
   toolStepCount,
 } from "../../../lib/chat/tool-activity-view";
+import { codeEditorCardKey } from "../../../lib/code-editor/code-editor-storage";
 import { messageProviderLabel } from "../../../lib/integrations/messaging";
 import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
 import type { PageBlock } from "../../../lib/pages/page-cards";
@@ -516,6 +518,21 @@ export const MessageView = memo(function MessageView({
             return (
               <div key={i} className="flex justify-start">
                 <ChartBlockView name={block.name} spec={block.spec} data={block.data} />
+              </div>
+            );
+          }
+          if (block.kind === "code_editor") {
+            // The computer that runs it is the posting bot's, even in a group.
+            const runBotId =
+              message.botId ?? ("botId" in artifactTarget ? artifactTarget.botId : undefined);
+            return (
+              <div key={i} className="flex justify-start">
+                <CodeEditorCard
+                  block={block}
+                  storageKey={codeEditorCardKey(message.id, block.id)}
+                  runBotId={runBotId}
+                  sendTarget={artifactTarget}
+                />
               </div>
             );
           }
