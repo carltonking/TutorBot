@@ -93,3 +93,18 @@ describe("sources_search by meaning", () => {
     );
   });
 });
+
+describe("reading a range of a course document", () => {
+  it("continues a cut-off read within the range that was asked for", async () => {
+    readBotSourceChunks.mockResolvedValueOnce({
+      source: { id: "s1", name: "Week 1.pdf" },
+      chunks: [{ chunk: 4, locator: "p. 3", text: "..." }],
+      next: 7,
+    } as never);
+    const result = await runWith("user").call("sources_read", { source_id: "s1", from: 3, to: 5 });
+    expect(result).toMatchObject({
+      truncated: true,
+      continueWith: { source_id: "s1", from_chunk: 7, to: 5 },
+    });
+  });
+});

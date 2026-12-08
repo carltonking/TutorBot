@@ -120,7 +120,12 @@ export const sourcesTools: ToolHandlers = {
       ...(read.chunks.length === 0 ? { note: "Nothing in that range." } : {}),
       ...(read.next === undefined
         ? {}
-        : { truncated: true, continueWith: { source_id, from_chunk: read.next } }),
+        : {
+            truncated: true,
+            // Keeps the end of the range asked for, so continuing stops where it was meant to
+            // instead of running on through the rest of the document.
+            continueWith: { source_id, from_chunk: read.next, ...(to === undefined ? {} : { to }) },
+          }),
     });
   },
 };
