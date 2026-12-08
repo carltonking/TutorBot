@@ -53,4 +53,29 @@ describe("readCengage", () => {
     expect(readings[1]?.status).toBe("not_started");
     expect(readings[2]?.score).toBeUndefined();
   });
+
+  it("does not count a Not submitted or Unsubmitted activity as submitted", () => {
+    for (const label of ["Not submitted", "Unsubmitted"]) {
+      const page = `<div id="mtevo-ui"><div role="heading" aria-level="1">Sample MIS</div><div class="activity"><button id="activity-heading-9">Quiz</button><span id="activity-status-9">${label}</span></div></div>`;
+      expect(read(page).result.readings[0]?.status).toBe("not_started");
+    }
+  });
+
+  it("matches a 5,000-row gradebook to activities without slowing down", () => {
+    const n = 5000;
+    const acts = Array.from(
+      { length: n },
+      (_, i) =>
+        `<div class="activity"><button id="activity-heading-${i}">Act ${i}</button><span id="activity-status-${i}">Submitted</span><span class="node-info__number">0/10</span></div>`,
+    ).join("");
+    const grid = Array.from(
+      { length: n },
+      (_, i) =>
+        `<div class="ag-row"><span class="activity-name-button">Act ${i}</span><div colid="score">50%</div></div>`,
+    ).join("");
+    const started = Date.now();
+    const { result } = read(`<h1>Sample</h1>${acts}${grid}`);
+    expect(result.readings[4999]?.score).toBe(5);
+    expect(Date.now() - started).toBeLessThan(5000);
+  });
 });

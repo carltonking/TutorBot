@@ -37,9 +37,14 @@ export function readCengage(
 
     // A zero on a closed activity nobody opened is not evidence of a submission.
     let status: AssignmentStatus = "unknown";
-    if (/submitted/i.test(statusText)) status = score !== undefined ? "graded" : "submitted";
-    else if (/closed|not started/i.test(statusText)) status = "not_started";
-    else if (/progress/i.test(statusText)) status = "in_progress";
+    // "Not submitted" / "Unsubmitted" must be checked before "submitted", which they contain.
+    if (/\b(?:not submitted|unsubmitted|not started|closed|missing)\b/i.test(statusText)) {
+      status = "not_started";
+    } else if (/\bsubmitted\b/i.test(statusText)) {
+      status = score !== undefined ? "graded" : "submitted";
+    } else if (/progress/i.test(statusText)) {
+      status = "in_progress";
+    }
 
     // "Due Sep 20, 2026 @ 11:59 PM EDT" -> "Sep 20, 2026 at 11:59 PM EDT"
     const dueAt = parseDate(dateText.replace(/^Due\s*/, "").replace("@", "at"));
@@ -65,6 +70,15 @@ export function readCengage(
   } catch {
     // A frame on another origin cannot be read; the learning-path scores are used instead.
   }
+  // Group readings by title once, so a long gradebook is not compared against every activity
+  // (that was quadratic: 10,000 rows took minutes).
+  const byTitle = new Map<string, AssignmentReading[]>();
+  for (const reading of readings) {
+    const key = normalize(reading.title);
+    const group = byTitle.get(key);
+    if (group) group.push(reading);
+    else byTitle.set(key, [reading]);
+  }
   let gradebookRead = false;
   for (const gradeDocument of gradeDocuments) {
     for (const row of gradeDocument.querySelectorAll(".ag-row")) {
@@ -74,7 +88,7 @@ export function readCengage(
       const percent = text(row.querySelector('[colid="score"]')).match(/^(\d+(?:\.\d+)?)\s*%$/);
       if (!percent) continue;
       // Skip titles that match no activity or more than one, rather than guess.
-      const matches = readings.filter((reading) => normalize(reading.title) === normalize(title));
+      const matches = byTitle.get(normalize(title)) ?? [];
       if (matches.length !== 1) continue;
       const reading = matches[0];
       if (!reading) continue;

@@ -122,4 +122,10 @@ describe("brightspaceDate", () => {
     }
     expect(brightspaceDate("Oct 15, 2026 11:59 PM", "invalid")).toBeUndefined();
   });
+
+  it("does not count Not Completed or Unsubmitted as submitted", () => {
+    for (const completion of ["Not Completed", "Unsubmitted"]) {
+      expect(read(row("1", completion)).readings[0]?.status).toBe("not_started");
+    }
+  });
 });

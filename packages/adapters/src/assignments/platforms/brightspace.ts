@@ -142,7 +142,10 @@ export function readBrightspace({
     const completion = text(row.children[1]);
     const { score, points } = parseScore(text(row.querySelector(".d2l-grades-score")));
     let status: AssignmentStatus = "unknown";
-    if (/not submitted|no submissions?/i.test(completion)) status = "not_started";
+    if (
+      /\b(?:not submitted|unsubmitted|no submissions?|not completed|incomplete)\b/i.test(completion)
+    )
+      status = "not_started";
     else if (score !== undefined) status = "graded";
     else if (/\b[1-9]\d*\s+submissions?\b|\bcompleted\b/i.test(completion)) status = "submitted";
 
