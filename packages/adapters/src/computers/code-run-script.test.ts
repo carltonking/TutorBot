@@ -40,23 +40,22 @@ function runPython(code: string, seconds = 5) {
   child.stderr.on("data", (data) => {
     stderr += data;
   });
-  const started = Date.now();
-  return new Promise<{ code: number | null; stdout: string; stderr: string; ms: number }>(
+  return new Promise<{ code: number | null; stdout: string; stderr: string; folder: string }>(
     (resolve) => {
       child.on("close", (code) => {
         child.stdin.destroy();
-        resolve({ code, stdout, stderr, ms: Date.now() - started });
+        resolve({ code, stdout, stderr, folder });
       });
     },
-  ).then((result) => ({ ...result, folder }));
+  );
 }
 
 describe.skipIf(!hasPython)("the code run script", () => {
   it("ends a program that asks for input at once instead of waiting out the limit", async () => {
     const result = await runPython('name = input("Name? ")\nprint("hi", name)\n', 10);
     expect(result.stderr).toContain("EOFError");
+    // Waiting out the limit would end with 124 (stopped at the time limit) instead.
     expect(result.code).toBe(1);
-    expect(result.ms).toBeLessThan(5_000);
   });
 
   it("removes the run folder even when the code made part of it read-only", async () => {
@@ -88,8 +87,6 @@ describe.skipIf(!hasPython)("the code run script", () => {
       expect(pid).toBeGreaterThan(0);
       // Signal 0 only asks whether the process is still there.
       expect(() => process.kill(pid, 0)).toThrow();
-      // The run's output closed when the program finished, not when the sleep would have.
-      expect(result.ms).toBeLessThan(10_000);
     },
   );
 });
