@@ -46,7 +46,12 @@ function cutAt(text: string, max: number): number {
   const sentence = Math.max(window.lastIndexOf(". "), window.lastIndexOf("\n"));
   if (sentence > max / 2) return sentence + 1;
   const space = window.lastIndexOf(" ");
-  return space > max / 2 ? space : max;
+  if (space > max / 2) return space;
+  // No break to cut at (Chinese, Japanese, a long formula): cut at the width, but never between
+  // the two halves of an emoji or other character stored as a surrogate pair, which would
+  // leave a broken character at the end of one chunk and the start of the next.
+  const code = text.charCodeAt(max - 1);
+  return code >= 0xd800 && code <= 0xdbff ? max - 1 : max;
 }
 
 /** Splits text over `max` characters on paragraph, then line, then sentence or word boundaries. */
