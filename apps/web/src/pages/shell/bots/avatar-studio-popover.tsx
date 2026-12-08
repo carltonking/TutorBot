@@ -28,6 +28,7 @@ import { Button } from "@rakazo/ui-web/components/ui/button";
 import { Check, Pencil, Upload, X } from "lucide-react";
 import type { ClipboardEvent, DragEvent } from "react";
 import { useRef, useState } from "react";
+import { useEventListener } from "../../../lib/use-event-listener";
 
 /**
  * The shape grid and color row for a bot's look. With `organicIdentities`, the grid also offers
@@ -154,9 +155,56 @@ export function BotLookPicker({
               />
             );
           })}
+          <CustomColorSwatch
+            color={currentColor}
+            selected={
+              !photo &&
+              !BOT_COLORS.some((color) => color.toLowerCase() === currentColor.toLowerCase())
+            }
+            onPick={(color) => onChange(botLookWithColor(value, color))}
+          />
         </div>
       </div>
     </div>
+  );
+}
+
+/** Any color, from the system color picker; saved once the picker closes, not on every drag. */
+function CustomColorSwatch({
+  color,
+  selected,
+  onPick,
+}: {
+  color: string;
+  selected: boolean;
+  onPick: (color: string) => void;
+}) {
+  const [input, setInput] = useState<HTMLInputElement | null>(null);
+  useEventListener(input, "change", () => {
+    if (input) onPick(input.value.toUpperCase());
+  });
+  return (
+    <label
+      title={t`Custom color`}
+      className={`relative size-6 cursor-pointer rounded-full border transition-transform hover:scale-110 active:scale-95 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring ${
+        selected
+          ? "scale-105 border-transparent ring-2 ring-foreground ring-offset-2 ring-offset-popover"
+          : "border-border"
+      }`}
+      style={{
+        background: selected
+          ? color
+          : "conic-gradient(red, yellow, lime, aqua, blue, magenta, red)",
+      }}
+    >
+      <input
+        ref={setInput}
+        type="color"
+        aria-label={t`Custom color`}
+        defaultValue={color}
+        className="absolute inset-0 size-full cursor-pointer opacity-0"
+      />
+    </label>
   );
 }
 
