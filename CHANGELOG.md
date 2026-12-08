@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.21] - 2026-12-08
+
+### Fixed
+
+- Bots on a Mac read web pages directly again, not only from screenshots. The Dashboard's sync reads your Brightspace, Gradescope and other course lists this way, and signs in with your saved logins.
+
 ## [0.17.20] - 2026-12-08
 
 ### Fixed
