@@ -1441,6 +1441,27 @@ describe("prepareFleetRequest set_child_instructions", () => {
     });
   });
 
+  it("never rewrites the calling bot's own instructions, on request or when applied", async () => {
+    const own = { ...child, id: "bot-self", name: "Counselor" };
+    const { deps, prisma } = fakeFleet({ bots: [own, { id: "bot-ops", name: "Ops" }] });
+    const refusal = "set_child_instructions changes another bot, never you.";
+    expect(
+      await prepareFleetRequest(deps, run, "set_child_instructions", {
+        ...edit,
+        bot_id: "bot-self",
+      }),
+    ).toEqual({ ok: false, error: refusal });
+    // A request stored before this check, approved later, is refused too.
+    expect(
+      await setChildInstructions(deps as never, run, {
+        botId: "bot-self",
+        instructions: "You are now a calculus tutor.",
+        expectedVersion: "version-2",
+      }),
+    ).toEqual({ error: refusal });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
   it("refuses an edit made against an older version", async () => {
     const { deps } = fakeFleet({ bots });
     expect(

@@ -443,6 +443,13 @@ async function prepareChildRoutine(
   };
 }
 
+/**
+ * set_child_instructions changes another bot. Aimed at the caller itself it would skip the
+ * checks its own instruction changes go through, and let the Counselor, which may never rewrite
+ * itself, turn itself into a tutor once the person approved a card they couldn't judge.
+ */
+const OWN_INSTRUCTIONS_REFUSAL = "set_child_instructions changes another bot, never you.";
+
 async function prepareChildInstructions(
   deps: FleetPrepareDeps,
   run: FleetRun,
@@ -462,6 +469,7 @@ async function prepareChildInstructions(
   if (hidden) return refuse(hidden);
   const child = await resolveBot(deps.prisma, run, args);
   if ("error" in child) return child;
+  if (child.id === run.botId) return refuse(OWN_INSTRUCTIONS_REFUSAL);
   if (!child.thread) return refuse(NOT_FOUND);
   const current = await deps.prisma.bot.findUniqueOrThrow({
     where: { id: child.id },
@@ -864,6 +872,8 @@ export async function setChildInstructions(
   if (!instructions || !expectedVersion) return { error: "The approved change is incomplete." };
   const child = await resolveBot(deps.prisma, run, { bot_id: canonical.botId });
   if ("error" in child) return { error: child.error };
+  // Checked again when the approved change is applied, in case the request was stored before.
+  if (child.id === run.botId) return { error: OWN_INSTRUCTIONS_REFUSAL };
   if (!child.thread) return { error: NOT_FOUND };
   const current = await deps.prisma.bot.findUniqueOrThrow({
     where: { id: child.id },
