@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.19] - 2026-12-08
+
+### Fixed
+
+- The Dashboard fills in on computers where the Counselor reads the screen. Before, its sync signed in and read your courses but couldn't save them.
+
 ## [0.17.18] - 2026-12-08
 
 ### Fixed
