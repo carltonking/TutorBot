@@ -33,8 +33,8 @@ Given a course's own materials, a TutorBot tutor teaches the concept the way the
 
 ## 6. What one run costs
 
-- **Cost per run:** [filled in from TEST_LOG.md, check 6]
-- **How you measured it:** [filled in from TEST_LOG.md]
+- **Cost per run:** about $0.04 per tutor reply on average ($0.01 to $0.10), on Claude Sonnet 5.5. The five-check study session cost $0.26, against $0.34 for the same session in a plain AI chat.
+- **How you measured it:** I added up TutorBot's own usage records (tokens and dollar cost for every model call) for the check runs on December 8, 2026. TEST_LOG.md check 6 has the totals. The dollars are the app's estimate from the model's list prices, not a bill. A reply that has to load the slides into the model's cache costs the most; later replies reuse it.
 
 ## 7. Your first 50 users
 

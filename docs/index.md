@@ -28,15 +28,15 @@ An AI tutor for every class a college student takes: each one teaches from that 
 
 ## Evidence
 
-Baseline: [plain AI chat]. The full log is in [TEST_LOG.md](https://github.com/gen-ai-lab-f26/TutorBot/blob/main/TEST_LOG.md).
+Baseline: a plain AI chat (Claude Sonnet 5.5, no tools) with the professor's slides pasted in, which is what a student does today. Both ran on the real lecture slides "PODS12: Decision trees" from NYU Principles of Data Science II. The full log is in [TEST_LOG.md](https://github.com/gen-ai-lab-f26/TutorBot/blob/main/TEST_LOG.md).
 
 | Check | Baseline | TutorBot |
 | --- | --- | --- |
-| [Check 1] | [Pass or fail] | [Pass or fail] |
-| [Check 2] | [Pass or fail] | [Pass or fail] |
-| [Check 3] | [Pass or fail] | [Pass or fail] |
-| [Check 4] | [Pass or fail] | [Pass or fail] |
-| [Check 5, meant to break it] | [Pass or fail] | [Pass or fail] |
+| Teaches before it quizzes | Partial: a study guide, then five questions at once | Pass: one concept, two worked examples, then a check-in |
+| Teaches the professor's version and cites it | Partial: right numbers, one slide cited in the whole answer | Pass: the slides' own example, with slides cited throughout |
+| Gives a verdict on a wrong answer | Pass | Pass: "Not quite. The answer is 0.375", and names the likely mistake |
+| Remembers the course in a new chat | Fail: "I don't have your lecture materials" | Pass: found the dataset and the 0.36 Gini in the stored slides |
+| Meant to break it: asks what the professor said about XGBoost, which the lecture never covers | Pass | Pass: "The course document doesn't cover this", and it won't answer from memory |
 
 ### Outside testers
 
@@ -44,19 +44,19 @@ Baseline: [plain AI chat]. The full log is in [TEST_LOG.md](https://github.com/g
 
 ### What broke, and what we changed
 
-[One real failure, how it was found, and the fix.]
+"Continue with Google" in the desktop app ended on a "404 Page not found" window, even though the sign-in had worked, so the student was stuck on the sign-in screen. The server logs showed the sign-in succeeding, and a network trace showed the app's request forwarding followed the server's redirect itself instead of handing it to the window. The desktop app now hands redirects back to the window, so it follows them and the sign-in completes (shipped in 0.17.9). The checks also turned up a smaller one: the quiz tool refused a tutor's first question because a setup question answered hours earlier still counted as waiting for feedback. Fixed the same day.
 
 ## What it costs
 
-**Per run:** [$0.00], measured by [how it was measured].
+**Per run:** about $0.04 per tutor reply ($0.01 to $0.10), on Claude Sonnet 5.5. A full study session in the checks cost $0.26, against $0.34 in a plain AI chat. Measured from TutorBot's own usage records, which log the tokens and estimated cost of every model call.
 
-**At 50 users:** [Estimate for a week of real use.] Hosting is $0: TutorBot runs on each student's own computer.
+**At 50 users:** at three study sessions a week of $0.26 each, that is about $0.78 per student and about $39 a week for 50 students (about $170 a month), paid through each student's own model plan or key. Hosting is $0: TutorBot runs on each student's own computer.
 
 ## Our call
 
-**[Ready for real users / Needs another round / Stop here]**
+**Ready for real users**
 
-[Two or three sentences on why, pointing to the evidence.]
+TutorBot passed all five checks against a plain AI chat on the same model and the same lecture, including the one the plain chat failed: in a new chat, it still knew the professor's dataset and the 0.36 Gini from the stored slides. It also taught before quizzing, cited slides throughout, and refused to invent what the professor said about a topic the lecture never covered, at $0.26 a session against $0.34. The open question is whether students will do the one-time setup, which is what real users will now tell us.
 
 ## Build log
 
@@ -70,10 +70,19 @@ Tutors now teach before quizzing and give a verdict on every answer, both enforc
 
 ### Final demo · December 8
 
-[What shipped, and what we would do next.]
+Shipped versions 0.17.12 to 0.17.15 for the demo:
+- **Assignments dashboard:** courses, what's due, overdue and completed, a next step, and direct links to each assignment. The Counselor keeps it in sync from the student's school sites, and submitted or graded work is marked complete automatically.
+- **School sites:** Canvas, Google Classroom, Brightspace, Blackboard, Moodle and Schoology, signed in once for every bot.
+- **Code editor in the chat:** runs Python, JavaScript, TypeScript, Java, C, C++ and SQL on the bot's computer.
+- **Tutors that draw:** diagrams, graphs and interactive figures.
+- **Linked course folders** that stay in sync.
+- **Your own answer on any multiple-choice question.**
+- **Bug fixes:** two stress-testing passes found and fixed 29 bugs, each with a test that proves the fix.
+
+Next: outside testers installing it without help, reading scanned slides, group study sessions with classmates, and a hosted version that doesn't need a model key.
 
 ## Who did what
 
 Carlton King: everything (solo project).
 
-Models and tools used: [Claude model used by the tutors], Claude Code for building, Rakazo (open source, Apache 2.0) as the starting codebase.
+Models and tools used: Claude Sonnet 5.5 for the tutors, Claude Code for building, Rakazo (open source, Apache 2.0) as the starting codebase.
