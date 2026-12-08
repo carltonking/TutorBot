@@ -161,3 +161,12 @@ it("summarizes each course's counts and next deadline", () => {
   );
   expect(summary).toMatchObject({ total: 3, completed: 1, remaining: 2, nextDue: next });
 });
+
+it("counts days left in calendar days, so the same day reads the same at any hour", () => {
+  const morning = new Date(2026, 11, 8, 10, 0);
+  // Tomorrow just past noon is 26 hours away but still one day.
+  expect(timeLeft(assignment({ dueAt: at(9, 12) }), morning)).toEqual({ kind: "days", value: 1 });
+  // Early and late on the same day two days out read the same.
+  expect(timeLeft(assignment({ dueAt: at(10, 2) }), morning)).toEqual({ kind: "days", value: 2 });
+  expect(timeLeft(assignment({ dueAt: at(10, 14) }), morning)).toEqual({ kind: "days", value: 2 });
+});

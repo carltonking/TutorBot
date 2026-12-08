@@ -226,7 +226,10 @@ export function timeLeft(assignment: Assignment, now: Date): TimeLeft {
   if (minutes < 0) return { kind: "overdue" };
   if (minutes < 60) return { kind: "minutes", value: minutes };
   if (minutes < 24 * 60) return { kind: "hours", value: Math.floor(minutes / 60) };
-  return { kind: "days", value: Math.ceil(minutes / (24 * 60)) };
+  // Whole calendar days, like the Today, Tomorrow and Later groups: something due tomorrow reads
+  // "1 day left" at any hour. Rounding covers a 23- or 25-hour day at a clock change.
+  const days = Math.round((startOfDay(due).getTime() - startOfDay(now).getTime()) / (24 * HOUR));
+  return { kind: "days", value: Math.max(1, days) };
 }
 
 /** Seven days starting today, each with how many unfinished assignments are due that day. */
