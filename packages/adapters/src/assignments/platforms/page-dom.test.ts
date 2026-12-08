@@ -82,3 +82,50 @@ describe("safeAssignmentUrl", () => {
     ).toBeUndefined();
   });
 });
+
+describe("parseDate refuses text it cannot read exactly", () => {
+  it("returns undefined for words, impossible dates and loose text", () => {
+    for (const raw of [
+      "Due soon 2026 EST",
+      "Tomorrow 2026 Z",
+      "2026 Z",
+      "Jan 2026 EST",
+      "Feb 30, 2026 11:59 PM EST",
+      "2026-02-30T10:00:00Z",
+      "Sep 20, 2026 25:00 EDT",
+      "Sep 20, 2026 13:00 PM EDT",
+      "Sep 20, 2026 EDT",
+    ]) {
+      expect(parseDate(raw)).toBeUndefined();
+    }
+  });
+
+  it("still reads midnight and noon", () => {
+    expect(parseDate("Sep 20, 2026 at 12:00 AM EDT")).toBe("2026-09-20T04:00:00.000Z");
+    expect(parseDate("Friday, September 25, 2026 at 12:00 PM EDT")).toBe(
+      "2026-09-25T16:00:00.000Z",
+    );
+  });
+});
+
+describe("parseStatus never counts negatives as done", () => {
+  it("keeps not submitted, unsubmitted, missing and not graded out of submitted and graded", () => {
+    expect(parseStatus("Unsubmitted")).toBe("not_started");
+    expect(parseStatus("Missing")).toBe("not_started");
+    expect(parseStatus("Not completed")).toBe("not_started");
+    expect(parseStatus("0 / 10 not graded")).not.toBe("graded");
+    expect(parseStatus("Ungraded")).not.toBe("graded");
+    expect(parseStatus("Submitted, not graded yet")).toBe("submitted");
+    expect(parseStatus("Submitted")).toBe("submitted");
+    expect(parseStatus("Graded")).toBe("graded");
+  });
+});
+
+describe("safeAssignmentUrl ports", () => {
+  it("refuses a non-standard port", () => {
+    expect(
+      safeAssignmentUrl("https://www.gradescope.com:8443/courses/1", "gradescope"),
+    ).toBeUndefined();
+    expect(safeAssignmentUrl("https://www.gradescope.com/courses/1", "gradescope")).toBeDefined();
+  });
+});

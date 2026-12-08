@@ -34,12 +34,29 @@ export function parseScore(raw: string): { score?: number; points?: number } {
   return { score: Number(match[1]), points: Number(match[2]) };
 }
 
-/** A status guessed from a row's text. A score such as "0 / 25" means graded, even at zero. */
+/**
+ * A status guessed from a row's text. A score such as "0 / 25" means graded, even at zero.
+ *
+ * Negative wording is checked FIRST and with whole words. Otherwise "Not submitted" would match
+ * /submitted/, "Unsubmitted" would match /submitted/ too, and "0 / 10 not graded" would look like
+ * a grade because of the score and the word "graded".
+ */
 export function parseStatus(raw: string): AssignmentStatus {
-  if (/no submission|not submitted|not started|not attempted/i.test(raw)) return "not_started";
-  if (/graded|\d\s*\/\s*\d/i.test(raw)) return "graded";
-  if (/submitted|completed/i.test(raw)) return "submitted";
-  if (/in progress|started|attempted/i.test(raw)) return "in_progress";
+  if (
+    /\b(?:no submissions?|not submitted|unsubmitted|not started|not attempted|not completed|incomplete|missing)\b/i.test(
+      raw,
+    )
+  ) {
+    return "not_started";
+  }
+  // "Not graded", "Ungraded" and "Graded: pending" are not grades, so a score beside them is
+  // not trusted either; the work may still have been submitted.
+  if (/\b(?:not graded|ungraded|grade pending|pending grade)\b/i.test(raw)) {
+    return /\bsubmitted\b/i.test(raw) ? "submitted" : "unknown";
+  }
+  if (/\bgraded\b|\d\s*\/\s*\d/i.test(raw)) return "graded";
+  if (/\b(?:submitted|completed)\b/i.test(raw)) return "submitted";
+  if (/\b(?:in progress|started|attempted)\b/i.test(raw)) return "in_progress";
   return "unknown";
 }
 
@@ -55,23 +72,92 @@ const ZONE_OFFSETS: Record<string, string> = {
   PST: "GMT-0800",
 };
 
+/** Fixed UTC offset in minutes for a "+0530", "-04:00" or "Z" ending. */
+function offsetMinutes(raw: string): number {
+  if (raw.toUpperCase() === "Z") return 0;
+  const sign = raw.startsWith("-") ? -1 : 1;
+  const digits = raw.replace(/[^0-9]/g, "");
+  return sign * (Number(digits.slice(0, 2)) * 60 + Number(digits.slice(2, 4)));
+}
+
+/** UTC milliseconds of a calendar date and time, or undefined if it is impossible (Feb 30, 25:00). */
+function checkedUtc(
+  year: number,
+  month: number,
+  day: number,
+  hour: number,
+  minute: number,
+  second = 0,
+): number | undefined {
+  if (month < 1 || month > 12 || day < 1 || hour > 23 || minute > 59 || second > 59) {
+    return undefined;
+  }
+  const ms = Date.UTC(year, month - 1, day, hour, minute, second);
+  // Date.UTC rolls Feb 30 into March; refuse that instead of silently moving the deadline.
+  return new Date(ms).getUTCDate() === day ? ms : undefined;
+}
+
+const MONTH_NAMES = [
+  "january",
+  "february",
+  "march",
+  "april",
+  "may",
+  "june",
+  "july",
+  "august",
+  "september",
+  "october",
+  "november",
+  "december",
+];
+
 /**
  * A date the page shows together with its zone, as an ISO time. Undefined when the year or the
- * zone is missing, so a deadline is never guessed in the wrong zone.
+ * zone is missing, or when the text is not one of the shapes below, so a deadline is never
+ * guessed. Only two shapes are accepted (not whatever `new Date()` happens to tolerate, which
+ * turns "Due soon 2026 EST" into January 1st and rolls "Feb 30" into March):
+ *  - "2026-05-04 23:59:00 -0400" / "2026-05-04T23:59:00Z" (a numeric offset or Z);
+ *  - "[Friday,] Oct 15, 2026 [at] 11:59 PM EDT" (a US zone abbreviation).
  */
 export function parseDate(raw: string | undefined | null): string | undefined {
-  if (!raw) return undefined;
-  // Gradescope writes "2026-05-04 23:59:00 -0400"; turn it into a standard ISO time.
-  let value = raw
-    .trim()
-    .replace(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) ([+-]\d{2})(\d{2})$/, "$1T$2$3:$4");
-  if (!/\b\d{4}\b/.test(value)) return undefined;
-  if (!/(Z|[+-]\d{2}:?\d{2}|[ECMP][DS]T)\b/.test(value)) return undefined;
-  value = value
-    .replace(/\bat\b/, "")
-    .replace(/\b[ECMP][DS]T\b/, (zone) => ZONE_OFFSETS[zone] ?? zone);
-  const date = new Date(value);
-  return Number.isFinite(date.getTime()) ? date.toISOString() : undefined;
+  if (!raw || raw.length > 100) return undefined;
+  const value = raw.trim();
+
+  const iso = value.match(
+    /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?\s?(Z|[+-]\d{2}:?\d{2})$/,
+  );
+  if (iso) {
+    const ms = checkedUtc(
+      Number(iso[1]),
+      Number(iso[2]),
+      Number(iso[3]),
+      Number(iso[4]),
+      Number(iso[5]),
+      Number(iso[6] ?? 0),
+    );
+    if (ms === undefined) return undefined;
+    return new Date(ms - offsetMinutes(iso[7] ?? "Z") * 60_000).toISOString();
+  }
+
+  const text = value.match(
+    /^(?:[A-Za-z]{3,9},?\s+)?([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4}),?\s+(?:at\s+)?(\d{1,2}):(\d{2})\s?(AM|PM)?\s+([ECMP][DS]T)$/i,
+  );
+  if (!text) return undefined;
+  const word = (text[1] ?? "").toLowerCase();
+  const month = MONTH_NAMES.findIndex((name) => word.length >= 3 && name.startsWith(word));
+  if (month < 0) return undefined;
+  let hour = Number(text[4]);
+  if (text[6]) {
+    const converted = hour24(hour, text[6]);
+    if (converted === undefined) return undefined;
+    hour = converted;
+  }
+  const offset = ZONE_OFFSETS[(text[7] ?? "").toUpperCase()];
+  if (!offset) return undefined;
+  const ms = checkedUtc(Number(text[3]), month + 1, Number(text[2]), hour, Number(text[5]));
+  if (ms === undefined) return undefined;
+  return new Date(ms - offsetMinutes(offset.replace("GMT", "")) * 60_000).toISOString();
 }
 
 /**
@@ -168,7 +254,8 @@ export function safeAssignmentUrl(
 ): string | undefined {
   if (!URL.canParse(raw)) return undefined;
   const url = new URL(raw);
-  if (url.protocol !== "https:" || url.username || url.password) return undefined;
+  // A non-standard port (":8443") is never a platform's own page.
+  if (url.protocol !== "https:" || url.username || url.password || url.port) return undefined;
   const onPlatformHost = ownOrigin
     ? url.origin === ownOrigin
     : assignmentPlatform(platform).hosts.some((host) => hostWithin(url.hostname, host));
