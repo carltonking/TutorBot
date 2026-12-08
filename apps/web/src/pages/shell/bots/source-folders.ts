@@ -1,4 +1,5 @@
 import { SOURCE_READABLE_EXTENSIONS } from "@rakazo/contracts";
+import { sanitizeSourceName } from "@rakazo/core";
 
 /** A file to add as a source, named with the folders it came from: "Week 3 › Lecture 5.pdf". */
 export type PickedSource = { file: File; name: string };
@@ -12,10 +13,20 @@ export function isReadableSourceFile(name: string): boolean {
   return (SOURCE_READABLE_EXTENSIONS as readonly string[]).includes(extension);
 }
 
-/** A display name for a file at `path` ("Week 3/Lecture 5.pdf"), keeping its file name if cut. */
+/**
+ * A display name for a file at `path` ("Week 3/Lecture 5.pdf"), keeping its file name if cut.
+ * It is cleaned exactly as the server cleans a name it stores, so a file found again (in a
+ * linked folder, or a folder added twice) matches the source it was uploaded as. Without that,
+ * a file named with a double space or an invisible right-to-left mark never matched its source,
+ * and each change to it added another copy instead of replacing the old one.
+ */
 export function sourceNameFromPath(path: string): string {
   const name = path.split("/").filter(Boolean).join(" › ");
-  return name.length > NAME_MAX ? `…${name.slice(name.length - NAME_MAX + 1)}` : name;
+  let start = name.length - NAME_MAX + 1;
+  // Never start the kept end with the second half of an emoji.
+  if (start > 0 && /[\uDC00-\uDFFF]/.test(name[start] ?? "")) start += 1;
+  const cut = start > 0 ? `…${name.slice(start)}` : name;
+  return sanitizeSourceName(cut);
 }
 
 /** Files from a picker: a folder pick carries each file's path inside the folder. */

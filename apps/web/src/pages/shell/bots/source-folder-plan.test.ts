@@ -1,6 +1,6 @@
 import type { BotSource } from "@rakazo/contracts";
 import { describe, expect, it } from "vitest";
-import { groupSources, planFile } from "./source-folder-plan";
+import { folderSourceName, groupSources, planFile } from "./source-folder-plan";
 
 function source(id: string, name: string, size: number, createdAt: string): BotSource {
   return {
@@ -40,6 +40,16 @@ describe("planning a folder sync", () => {
       kind: "upload",
       removeIds: ["old"],
     });
+  });
+
+  it("replaces the source of a changed file whose name the server cleaned", () => {
+    // The server stored "Course › Week 2 › Notes.pdf" for "Week  2/Notes.pdf" (double space).
+    const stored = source("old", "Course › Week 2 › Notes.pdf", 10, "2026-12-07T01:00:00Z");
+    const changed = { path: "Week  2/Notes.pdf", size: 12, modified: 5 };
+    const before = { modified: 1, size: 10, sourceId: "old" };
+    expect(
+      planFile(changed, folderSourceName("Course", changed.path), before, [stored]),
+    ).toMatchObject({ kind: "upload", removeIds: ["old"] });
   });
 
   it("leaves a file whose source the person removed", () => {

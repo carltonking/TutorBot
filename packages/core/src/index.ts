@@ -43,6 +43,7 @@ export { identitySource } from "./bots/identity-source.js";
 export * from "./bots/instruction-diff.js";
 export * from "./bots/open-work-list.js";
 export * from "./bots/room-settings.js";
+export * from "./bots/source-name.js";
 export * from "./bots/teaching-gate.js";
 export * from "./bots/teaching-gate.prompt.js";
 export * from "./calls/barge-in.js";

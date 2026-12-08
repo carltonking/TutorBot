@@ -40,16 +40,8 @@ export function sourceKind(name: string, mimeType: string): BotSourceKind | null
   return EXTENSION_KINDS[extension] ?? MIME_KINDS[baseType] ?? null;
 }
 
-/** A display name with no path separators or control characters. */
-export function sanitizeSourceName(name: string): string {
-  return (
-    name
-      .replace(/[\p{Cc}/\\]+/gu, " ")
-      .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, 255) || "Untitled"
-  );
-}
+/** Shared with the apps, which must name a file the way the server stores it. */
+export { sanitizeSourceName } from "@rakazo/core";
 
 const TEXT_MIME_TYPES: Record<string, string> = {
   md: "text/markdown",
