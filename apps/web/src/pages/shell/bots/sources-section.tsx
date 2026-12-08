@@ -15,7 +15,7 @@ import { useQueryUserId, useSave, useSpaceQueries } from "../../../lib/query/que
 import { selectedSpaceId } from "../../../lib/query/rpc";
 import { useBoundSpaceId } from "../../../lib/query/space-rpc";
 import { PanelSection } from "./bot-settings-sections";
-import { groupSources } from "./source-folder-plan";
+import { groupSources, sourceFolderName } from "./source-folder-plan";
 import { SourceFolderRow } from "./source-folder-row";
 import {
   LINKED_FOLDERS_KEY,
@@ -173,7 +173,11 @@ export function SourcesSection({ botId }: { botId: string }) {
         await unlinkSourceFolder(entry.id);
       }
       await queryClient.invalidateQueries({ queryKey: LINKED_FOLDERS_KEY });
-      const group = groups.find((candidate) => candidate.folder === folder)?.sources ?? [];
+      // Read the list again rather than use the one on screen: a file the sync was uploading
+      // when the folder was removed is only in the fresh list, and would otherwise stay behind.
+      const group = (await rpc.sources.list({ botId })).filter(
+        (source) => sourceFolderName(source.name) === folder,
+      );
       for (const source of group) {
         await rpc.sources.remove({ botId, sourceId: source.id });
         await writeSaved(queryClient, list.queryKey, (current) =>

@@ -39,6 +39,11 @@ type SyncContext = { userId: string | null; queryClient: QueryClient };
 /** A sync per folder at a time; a change while one runs starts one more after it. */
 const running = new Map<string, Promise<void>>();
 const again = new Set<string>();
+/**
+ * Folders being unlinked. A sync that is still running for one stops at its next step and
+ * remembers nothing, so it can't add files back or leave its record behind once the folder goes.
+ */
+const unlinking = new Set<string>();
 
 async function syncOnce(folder: RakazoDesktopSourceFolder, context: SyncContext) {
   const bridge = desktopBridge()?.sourceFolders;
@@ -50,7 +55,7 @@ async function syncOnce(folder: RakazoDesktopSourceFolder, context: SyncContext)
   const synced = readSynced(folder.id);
   // Each file shows in the bot's Sources as soon as it is in, not after the whole folder.
   const showChange = () => {
-    writeSynced(folder.id, synced);
+    if (!unlinking.has(folder.id)) writeSynced(folder.id, synced);
     const list = spaceQueries(context.userId, folder.spaceId).sources.list;
     return context.queryClient.invalidateQueries({
       queryKey: list.queryKey({ input: { botId: folder.botId } }),
@@ -67,6 +72,7 @@ async function syncOnce(folder: RakazoDesktopSourceFolder, context: SyncContext)
   // What the bot already has, so files it holds (even from before the link) aren't sent again.
   const existing = await rpc.sources.list({ botId: folder.botId });
   for (const file of files) {
+    if (unlinking.has(folder.id)) return;
     const step = planFile(
       file,
       folderSourceName(folder.name, file.path),
@@ -98,6 +104,7 @@ async function syncOnce(folder: RakazoDesktopSourceFolder, context: SyncContext)
       // A file the server refuses is tried again when it changes or the app restarts.
     }
   }
+  if (unlinking.has(folder.id)) return;
   // A listing at the desktop app's cap may have left files out: missing is not deleted then,
   // or a folder that grew past the cap would drop sources the bot still needs.
   const complete = files.length < SOURCE_FOLDER_MAX_FILES;
@@ -107,7 +114,7 @@ async function syncOnce(folder: RakazoDesktopSourceFolder, context: SyncContext)
     delete synced[path];
     await showChange();
   }
-  writeSynced(folder.id, synced);
+  if (!unlinking.has(folder.id)) writeSynced(folder.id, synced);
 }
 
 export function syncSourceFolder(
@@ -130,13 +137,23 @@ export function syncSourceFolder(
   return run;
 }
 
-/** Stops following a folder; the sources it added stay. */
+/**
+ * Stops following a folder; the sources it added stay. Resolves only once a sync that was
+ * running for it has stopped, so an upload it had already sent is in the bot's list by then
+ * and a caller removing the folder's sources removes that one too.
+ */
 export async function unlinkSourceFolder(folderId: string) {
-  await desktopBridge()?.sourceFolders?.unlink(folderId);
+  unlinking.add(folderId);
   try {
-    window.localStorage.removeItem(KEY + folderId);
-  } catch {
-    // Nothing was stored.
+    await desktopBridge()?.sourceFolders?.unlink(folderId);
+    await running.get(folderId);
+    try {
+      window.localStorage.removeItem(KEY + folderId);
+    } catch {
+      // Nothing was stored.
+    }
+  } finally {
+    unlinking.delete(folderId);
   }
 }
 

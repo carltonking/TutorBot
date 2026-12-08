@@ -2,6 +2,7 @@
 
 import type { BotSource, RakazoDesktopSourceFile } from "@rakazo/contracts";
 import { SOURCE_FOLDER_MAX_FILES } from "@rakazo/contracts";
+import { deferred } from "@rakazo/core/test-async";
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -63,6 +64,34 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+it("unlinking a folder mid-sync waits for the upload in flight, then stops and keeps no record", async () => {
+  linkFolder([
+    { path: "a.pdf", size: 12, modified: 1 },
+    { path: "b.pdf", size: 12, modified: 1 },
+  ]);
+  const firstUpload = deferred<BotSource>();
+  rpcMock.sources.upload.mockReturnValueOnce(firstUpload.promise);
+  const context = { userId: "user-fixture", queryClient: new QueryClient() };
+
+  const sync = syncSourceFolder(folder, context);
+  await vi.waitFor(() => expect(rpcMock.sources.upload).toHaveBeenCalledTimes(1));
+
+  let unlinked = false;
+  const unlink = unlinkSourceFolder(folder.id).then(() => {
+    unlinked = true;
+  });
+  await Promise.resolve();
+  // The upload already sent is still out, so the folder is not reported gone yet.
+  expect(unlinked).toBe(false);
+
+  firstUpload.resolve(uploaded("source-a", "Course › a.pdf"));
+  await unlink;
+  await sync;
+  // The second file was never sent, and nothing about the folder is remembered.
+  expect(rpcMock.sources.upload).toHaveBeenCalledTimes(1);
+  expect(window.localStorage.getItem(storeKey)).toBeNull();
 });
 
 it("removes the source of a deleted file, but not when the listing was cut at the cap", async () => {
