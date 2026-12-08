@@ -2,7 +2,7 @@
 
 An AI tutor for every class a college student takes: each one teaches from that course's own slides and readings, and a Counselor keeps them on track and watches deadlines.
 
-[See it work](#see-it-work) · [Try it](https://gen-ai-lab-f26.github.io/TutorBot/download/) · [Code](https://github.com/gen-ai-lab-f26/TutorBot)
+[See it work](#see-it-work) · [Slides](https://claude.ai/artifact/7wYQULGsuqnQBgpF5ViFxN) · [Try it](https://gen-ai-lab-f26.github.io/TutorBot/download/) · [Code](https://github.com/gen-ai-lab-f26/TutorBot)
 
 ## Who it's for
 
@@ -16,7 +16,7 @@ An AI tutor for every class a college student takes: each one teaches from that 
 
 ![A student's course tutors in TutorBot, with the Data Science Internship Tutor asking what to work on](demo.png)
 
-[Watch our 90-second demo video](https://youtu.be/Ap7nOmQ7RJ8)
+[Watch our 90-second demo video](https://youtu.be/Ap7nOmQ7RJ8) · [See the slides](https://claude.ai/artifact/7wYQULGsuqnQBgpF5ViFxN)
 
 ## How it works
 
