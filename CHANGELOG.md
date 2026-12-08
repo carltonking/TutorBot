@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.12] - 2026-12-07
+
+### Fixed
+
+- TutorBot opens straight to the app when its local server restarts, without the "Welcome to TutorBot" setup screen. The setup screen shows only when something needs your help.
+- An agent's screen no longer shows "Internal server error" after its Sandbox computer stopped: TutorBot starts a fresh computer for it instead.
+- Recover computer works while your agents are waiting for your answers, instead of saying "Computer is busy".
+
 ## [0.17.11] - 2026-12-07
 
 ### Added
