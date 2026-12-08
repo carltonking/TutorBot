@@ -431,8 +431,8 @@ describe("background computer maintenance", () => {
     const { row, deps, computer } = fixture();
     computer.updateMany.mockResolvedValueOnce({ count: 0 });
     await queueComputerUpdate(deps, row.computerId, row.botId, "recover").catch(() => {});
-    const claim = computer.updateMany.mock.calls
-      .map(([args]) => args as { where?: { bots?: unknown } })
+    const claim = (computer.updateMany.mock.calls as unknown as [{ where?: { bots?: unknown } }][])
+      .map(([args]) => args)
       .find((args) => args.where?.bots)!;
     const blocking = JSON.stringify(claim.where!.bots);
     expect(blocking).toContain("running");

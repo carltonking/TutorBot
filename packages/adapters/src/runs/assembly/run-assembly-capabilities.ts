@@ -1,10 +1,6 @@
 import type { AgentRunRequest } from "@rakazo/adapter-kit";
 import type { MessageBlock } from "@rakazo/contracts";
-import {
-  COLLEGE_COUNSELOR_SPAWN_KEY,
-  disabledBuiltinToolSet,
-  FLEET_TOOL_NAMES,
-} from "@rakazo/contracts";
+import { COLLEGE_COUNSELOR_SPAWN_KEY, disabledBuiltinToolSet } from "@rakazo/contracts";
 import {
   BACKGROUND_HELPER_TRIGGER,
   chatAppConnectNote,
@@ -735,7 +731,8 @@ export async function selectRunTools(
   const disabledForRun = [
     ...(bot.disabledBuiltinTools ?? []),
     ...(groupReplyOptional ? ["handoff_to_bot"] : []),
-    ...(bot.spawnKey === COLLEGE_COUNSELOR_SPAWN_KEY ? ["update_bot", ...FLEET_TOOL_NAMES] : []),
+    // The Counselor creates and briefs separate tutors; it never turns itself into one.
+    ...(bot.spawnKey === COLLEGE_COUNSELOR_SPAWN_KEY ? ["update_bot"] : []),
   ];
   const builtins = [
     ...selectBuiltinToolsForRun({
