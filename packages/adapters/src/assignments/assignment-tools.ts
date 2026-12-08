@@ -40,6 +40,10 @@ export interface AssignmentSyncRun {
 
 export const NOT_A_SCHOOL_SITE =
   "This page isn't on one of the learner's saved school sites or a homework platform. Open the assignment list there first.";
+const NOT_ON_A_SCHOOL_SITE =
+  "its url must be its own page on one of the learner's saved school sites or a homework platform.";
+export const NO_PAGE_READER =
+  "The page reader isn't available on this computer. Read the assignment list on screen and save it with save_assignments, each with its own link.";
 export const NO_READER =
   "No built-in reader for this page. Read the page with browser_snapshot and save what it lists with save_assignments.";
 
@@ -116,18 +120,48 @@ async function save(
   return saved;
 }
 
-/** save_assignments: what the bot read on the page, checked against the page's own site. */
+/**
+ * save_assignments: what the bot read on the page, checked against the page's own site. A run
+ * that reads the screen has no page address to check, so each item is checked against the site
+ * its own link is on instead: it still saves only links on the learner's school sites and
+ * homework platforms.
+ */
 export async function saveAssignmentsFromPage(
   deps: AssignmentToolDeps,
   run: AssignmentSyncRun,
-  pageUrl: string | undefined,
+  page: { url: string } | "screen" | undefined,
   items: readonly unknown[],
 ) {
-  const site = pageUrl
-    ? platformForPage(pageUrl, await loadSchoolSites(deps.prisma, run.owner))
-    : undefined;
+  const sites = await loadSchoolSites(deps.prisma, run.owner);
+  if (page === "screen") return saveScreenItems(deps, run, sites, items);
+  const site = page ? platformForPage(page.url, sites) : undefined;
   if (!site) return { error: NOT_A_SCHOOL_SITE };
   const { readings, rejected } = readingsFromItems(items, site);
+  const saved = await save(deps, run, readings);
+  return { ...saved, ...(rejected.length ? { rejected } : {}) };
+}
+
+async function saveScreenItems(
+  deps: AssignmentToolDeps,
+  run: AssignmentSyncRun,
+  sites: Parameters<typeof platformForPage>[1],
+  items: readonly unknown[],
+) {
+  const readings: AssignmentReading[] = [];
+  const rejected: string[] = [];
+  items.forEach((raw, index) => {
+    const url = (raw as { url?: unknown } | null)?.url;
+    const site = typeof url === "string" ? platformForPage(url, sites) : undefined;
+    if (!site) {
+      rejected.push(`Item ${index + 1}: ${NOT_ON_A_SCHOOL_SITE}`);
+      return;
+    }
+    const one = readingsFromItems([raw], site);
+    readings.push(...one.readings);
+    rejected.push(
+      ...one.rejected.map((reason) => reason.replace(/^Item 1:/, `Item ${index + 1}:`)),
+    );
+  });
   const saved = await save(deps, run, readings);
   return { ...saved, ...(rejected.length ? { rejected } : {}) };
 }

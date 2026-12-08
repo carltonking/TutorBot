@@ -2,6 +2,7 @@ import { redactSecrets } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging";
 import type { AssignmentSyncRun, AssignmentToolDeps } from "../../assignments/assignment-tools.js";
 import {
+  NO_PAGE_READER,
   reportAssignmentSync,
   saveAssignmentsFromPage,
   syncAssignmentsFromHtml,
@@ -50,6 +51,7 @@ export const assignmentTools: ToolHandlers = {
     const run = syncRun(ctx);
     if (!run) return OWNER_ONLY();
     const browser = ctx.providers.browser;
+    if (!ctx.computer.pageBrowserAllowed) return call.finish({ error: NO_PAGE_READER });
     if (!browser.pageHtml || !ctx.tools.offered.some((tool) => tool.name === "browser_snapshot"))
       return call.finish({ error: "Your browser isn't available in this chat." });
     const blocked = await screenBlocked(ctx, true);
@@ -77,9 +79,15 @@ export const assignmentTools: ToolHandlers = {
     const items = Array.isArray(call.args.items) ? call.args.items : [];
     if (!items.length) return call.finish({ error: "items: add at least one assignment." });
     // Where the browser says it is, never an address the bot names: items are checked against it.
+    // Without the page browser the run reads the screen, and each item's own link is checked.
     const pageUrl = ctx.state.pageUrlUncertain ? undefined : ctx.state.pageUrl;
+    const page = !ctx.computer.pageBrowserAllowed
+      ? "screen"
+      : pageUrl
+        ? { url: pageUrl }
+        : undefined;
     return call.finish(
-      await saveAssignmentsFromPage(toolDeps(ctx, run.owner.spaceId), run, pageUrl, items),
+      await saveAssignmentsFromPage(toolDeps(ctx, run.owner.spaceId), run, page, items),
     );
   },
   async [REPORT_ASSIGNMENT_SYNC_TOOL](ctx, call) {

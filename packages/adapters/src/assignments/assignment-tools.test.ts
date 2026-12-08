@@ -70,7 +70,9 @@ describe("items a bot read", () => {
 describe("saving from the open page", () => {
   it("refuses a page that is not a saved school site or a homework platform, saving nothing", async () => {
     const { deps, prisma } = fakeDeps();
-    const result = await saveAssignmentsFromPage(deps, run, "https://evil.example/list", [item]);
+    const result = await saveAssignmentsFromPage(deps, run, { url: "https://evil.example/list" }, [
+      item,
+    ]);
     expect(result).toEqual({ error: NOT_A_SCHOOL_SITE });
     expect(prisma.assignment.upsert).not.toHaveBeenCalled();
   });
@@ -80,7 +82,7 @@ describe("saving from the open page", () => {
     const result = await saveAssignmentsFromPage(
       deps,
       run,
-      "https://www.gradescope.com/courses/1",
+      { url: "https://www.gradescope.com/courses/1" },
       [item],
     );
     expect(result).toEqual({ added: 1, updated: 0 });
@@ -90,6 +92,18 @@ describe("saving from the open page", () => {
       }),
     );
     expect(changed).toHaveBeenCalled();
+  });
+
+  it("on a screen-only computer, saves each item by its own link and turns away the rest", async () => {
+    const { deps, prisma } = fakeDeps();
+    const elsewhere = { ...item, title: "Elsewhere", url: "https://evil.example/assignments/1" };
+    const result = await saveAssignmentsFromPage(deps, run, "screen", [item, elsewhere]);
+    expect(result).toMatchObject({
+      added: 1,
+      updated: 0,
+      rejected: [expect.stringMatching(/^Item 2:/)],
+    });
+    expect(prisma.assignment.upsert).toHaveBeenCalledTimes(1);
   });
 });
 
