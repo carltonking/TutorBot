@@ -16,11 +16,21 @@ export const assignmentsRpc = {
     update: oc.input(UpdateAssignmentInput).output(AssignmentSchema),
     syncStatus: oc.output(AssignmentSyncStatusSchema),
     /**
-     * Starts the Counselor's assignment sync now, setting up its routine first when it has none.
+     * Starts the Counselor's assignment sync now, setting up its routine first when it has none
+     * and bringing an existing one's instructions and default schedule up to date.
      * The time zone is the student's, for the routine's schedule.
      */
     syncNow: oc
-      .input(z.object({ timezone: TimeZoneSchema.optional() }))
+      .input(
+        z.object({
+          timezone: TimeZoneSchema.optional(),
+          /**
+           * Opening the dashboard: starts a sync only when none started in the last half hour,
+           * and answers with the status instead of refusing when nothing can sync yet.
+           */
+          whenDue: z.boolean().optional(),
+        }),
+      )
       .output(AssignmentSyncStatusSchema),
   },
 };

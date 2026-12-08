@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { assignmentSyncStatus, SYNC_STOPPED_REASON } from "./assignment-sync.js";
+import type { AssignmentSyncStatus } from "@rakazo/contracts";
+import {
+  AUTO_SYNC_AFTER_MS,
+  assignmentSyncStatus,
+  autoSyncDue,
+  SYNC_STOPPED_REASON,
+} from "./assignment-sync.js";
 
 const owner = { spaceId: "space-1", userId: "student-1" };
 
@@ -29,5 +35,32 @@ describe("assignmentSyncStatus", () => {
       state: "failed",
       reason: SYNC_STOPPED_REASON,
     });
+  });
+});
+
+describe("autoSyncDue", () => {
+  const now = Date.parse("2026-12-08T15:00:00.000Z");
+  const sync = (state: AssignmentSyncStatus["state"], startedAgoMs: number | null) =>
+    ({
+      state,
+      reason: null,
+      startedAt: startedAgoMs === null ? null : new Date(now - startedAgoMs).toISOString(),
+      lastSyncedAt: null,
+      hasSchoolSites: true,
+      counselorBotId: "counselor-1",
+    }) satisfies AssignmentSyncStatus;
+
+  it("starts a sync that never ran", () => {
+    expect(autoSyncDue(sync("never", null), now)).toBe(true);
+  });
+
+  it("waits half an hour after the last sync started before starting another", () => {
+    expect(autoSyncDue(sync("done", AUTO_SYNC_AFTER_MS - 60_000), now)).toBe(false);
+    expect(autoSyncDue(sync("failed", AUTO_SYNC_AFTER_MS + 60_000), now)).toBe(true);
+  });
+
+  it("leaves a sync at work or waiting for the student's sign-in alone", () => {
+    expect(autoSyncDue(sync("running", AUTO_SYNC_AFTER_MS * 4), now)).toBe(false);
+    expect(autoSyncDue(sync("needs_sign_in", AUTO_SYNC_AFTER_MS * 4), now)).toBe(false);
   });
 });

@@ -116,7 +116,7 @@ export const AssignmentSyncStatusSchema = z.object({
   reason: z.string().nullable(),
   startedAt: IsoDate.nullable(),
   lastSyncedAt: IsoDate.nullable(),
-  /** The student has saved at least one school site to sync from. */
+  /** The Counselor has a login to sync with: a saved school site or a login it saved in chat. */
   hasSchoolSites: z.boolean(),
   /** The Counselor that runs the sync, and its chat, when the Space has one. */
   counselorBotId: Id.nullable(),

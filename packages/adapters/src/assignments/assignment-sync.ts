@@ -9,6 +9,7 @@ import type {
   SchoolSite,
 } from "@rakazo/contracts";
 import {
+  BotSecretAuth,
   COLLEGE_COUNSELOR_SPAWN_KEY,
   isCompletedAssignmentStatus,
   AssignmentPlatformId as PlatformIdSchema,
@@ -19,10 +20,18 @@ import {
 import { assignmentPlatformName } from "@rakazo/core";
 import type { AssignmentOwner, PrismaClient } from "@rakazo/db";
 import { getAssignmentSync, listAssignments } from "@rakazo/db";
-import { savedSchoolSite, schoolSite, vaultFields } from "../secrets/vault/vault-access.js";
+import {
+  savedSchoolSite,
+  schoolSite,
+  usableVaultFields,
+  vaultFields,
+} from "../secrets/vault/vault-access.js";
 
 /** A run still at work: anything else has ended, whether or not it reported. */
 const LIVE_RUN_STATUSES = new Set(["queued", "leased", "running", "waiting_input"]);
+
+/** Opening the dashboard starts a sync when none has started for this long. */
+export const AUTO_SYNC_AFTER_MS = 30 * 60_000;
 
 /** How long Sync now may take to start the Counselor's run after marking the sync running. */
 const SYNC_START_MS = 2 * 60_000;
@@ -50,6 +59,33 @@ export async function loadSchoolSites(
   });
 }
 
+/**
+ * Whether the sync has a login to sign in with: any login in the Vault the Counselor's runs may
+ * use, saved as a school site or by the Counselor in chat. Read as the Counselor's runs read it,
+ * so a login blocked or chosen for other bots doesn't count. Without a Counselor, the owner's view.
+ */
+export async function hasSyncLogin(
+  prisma: Pick<PrismaClient, "vaultCredential" | "spaceSettingOverride">,
+  owner: AssignmentOwner,
+  counselorId: string | undefined,
+): Promise<boolean> {
+  const rows = await prisma.vaultCredential.findMany({
+    where: await usableVaultFields(prisma, { ...owner, botId: counselorId }),
+    select: { auth: true },
+  });
+  return rows.some((row) => BotSecretAuth.safeParse(row.auth).data?.type === "login");
+}
+
+/**
+ * Whether opening the dashboard should start a sync: none is at work or waiting for the student,
+ * and none started in the last half hour.
+ */
+export function autoSyncDue(sync: AssignmentSyncStatus, now = Date.now()): boolean {
+  if (sync.state === "running" || sync.state === "needs_sign_in") return false;
+  if (!sync.startedAt) return true;
+  return now - Date.parse(sync.startedAt) > AUTO_SYNC_AFTER_MS;
+}
+
 /** The Space's Counselor, the bot that runs the sync, when the student has one. */
 export function findCounselor(prisma: Pick<PrismaClient, "bot">, owner: AssignmentOwner) {
   return prisma.bot.findFirst({
@@ -75,11 +111,11 @@ export async function assignmentSyncStatus(
   >,
   owner: AssignmentOwner,
 ): Promise<AssignmentSyncStatus> {
-  const [row, sites, counselor] = await Promise.all([
+  const [row, counselor] = await Promise.all([
     getAssignmentSync(prisma, owner),
-    loadSchoolSites(prisma, owner),
     findCounselor(prisma, owner),
   ]);
+  const hasLogin = await hasSyncLogin(prisma, owner, counselor?.id);
   let state = (row?.state ?? "never") as AssignmentSyncStatus["state"];
   let reason = row?.reason ?? null;
   if (row && state === "running" && !row.runId) {
@@ -108,7 +144,7 @@ export async function assignmentSyncStatus(
     reason,
     startedAt: row?.startedAt?.toISOString() ?? null,
     lastSyncedAt: row?.lastSyncedAt?.toISOString() ?? null,
-    hasSchoolSites: sites.length > 0,
+    hasSchoolSites: hasLogin,
     counselorBotId: counselor?.id ?? null,
   };
 }

@@ -34,7 +34,7 @@ export function assignmentsRoutes(ctx: RouterContext) {
         assignmentSyncStatus(deps.prisma, ownerOf(context.actor)),
       ),
       syncNow: authed.assignments.syncNow.handler(({ context, input }) =>
-        syncAssignmentsNow(deps, repos, context.actor, input.timezone),
+        syncAssignmentsNow(deps, repos, context.actor, input),
       ),
     },
   };

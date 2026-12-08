@@ -1,6 +1,8 @@
 import type { Actor } from "@rakazo/contracts";
+import { ASSIGNMENT_SYNC_ROUTINE_CRON, ASSIGNMENT_SYNC_ROUTINE_PROMPT } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import { describe, expect, it, vi } from "vitest";
+import { refreshSyncRoutine } from "../assignments/assignment-sync-now.js";
 import type { RouterDeps } from "../router.js";
 import { appHandler, handle } from "../router-test-support.js";
 
@@ -52,7 +54,13 @@ function fakePrisma() {
           { id: "c-1", name: "Calculus II", code: "MATH-UA 122", term: "Fall 2026" },
         ]),
     },
-    assignmentSync: { findUnique: vi.fn().mockResolvedValue(null) },
+    assignmentSync: {
+      findUnique: vi.fn().mockResolvedValue(null),
+      upsert: vi.fn().mockResolvedValue({}),
+    },
+    routine: { findFirst: vi.fn().mockResolvedValue(null) },
+    $executeRaw: vi.fn().mockResolvedValue(1),
+    $transaction: vi.fn(),
     run: { findFirst: vi.fn().mockResolvedValue(null) },
     bot: { findFirst: vi.fn().mockResolvedValue({ id: "counselor-1" }) },
     vaultCredential: { findMany: vi.fn().mockResolvedValue([]) },
@@ -131,5 +139,59 @@ describe("assignments routes", () => {
     const { status, json } = await rpc(prisma, "syncNow", {});
     expect(status).toBe(400);
     expect(json.message).toContain("school site");
+  });
+
+  it("starts no sync on opening the dashboard when one started under half an hour ago", async () => {
+    const prisma = fakePrisma();
+    prisma.$transaction.mockImplementation((work: (tx: unknown) => unknown) => work(prisma));
+    // A login the Counselor saved in chat, with no school site marked.
+    prisma.vaultCredential.findMany.mockResolvedValue([{ auth: { type: "login" } }]);
+    prisma.assignmentSync.findUnique.mockResolvedValue({
+      state: "done",
+      reason: null,
+      runId: "run-1",
+      startedAt: new Date(Date.now() - 10 * 60_000),
+      lastSyncedAt: null,
+    });
+    const { status, json } = await rpc(prisma, "syncNow", { whenDue: true });
+    expect(status).toBe(200);
+    expect(json).toMatchObject({ state: "done", hasSchoolSites: true });
+    // Decided under the student's sync lock, and nothing was marked running.
+    expect(prisma.$executeRaw).toHaveBeenCalled();
+    expect(prisma.assignmentSync.upsert).not.toHaveBeenCalled();
+  });
+});
+
+describe("refreshSyncRoutine", () => {
+  const routine = {
+    id: "routine-1",
+    prompt: "An older sync prompt",
+    crons: ["0 */4 * * *"],
+    timezone: "America/New_York",
+    active: true,
+    endsAt: null,
+  };
+
+  it("brings a routine created by an earlier release to the current prompt and schedule", async () => {
+    const update = vi.fn().mockResolvedValue({});
+    const refreshed = await refreshSyncRoutine({ routine: { update } } as never, routine);
+    expect(refreshed).toMatchObject({
+      prompt: ASSIGNMENT_SYNC_ROUTINE_PROMPT,
+      crons: [ASSIGNMENT_SYNC_ROUTINE_CRON],
+    });
+    expect(update).toHaveBeenCalledWith({
+      where: { id: "routine-1" },
+      data: expect.objectContaining({ nextRunAt: expect.any(Date) }),
+    });
+  });
+
+  it("keeps a schedule the student chose", async () => {
+    const update = vi.fn().mockResolvedValue({});
+    const crons = ["0 8 * * *"];
+    await refreshSyncRoutine({ routine: { update } } as never, { ...routine, crons });
+    expect(update).toHaveBeenCalledWith({
+      where: { id: "routine-1" },
+      data: { prompt: ASSIGNMENT_SYNC_ROUTINE_PROMPT },
+    });
   });
 });

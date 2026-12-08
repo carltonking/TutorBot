@@ -1,5 +1,6 @@
 import { encodeLoginSecret } from "@rakazo/contracts";
 import { describe, expect, it, vi } from "vitest";
+import { hasSyncLogin } from "../../assignments/assignment-sync.js";
 import { loadSchoolSitesNote } from "../../runs/assembly/school-sites-note.js";
 import { listBotSecrets, storeBotSecret } from "../bot-secrets.js";
 import { fakeDatabase } from "../bot-secrets.test-support.js";
@@ -69,6 +70,14 @@ describe("school sites", () => {
     const db = fakeDatabase();
     await saveLogin(db, "github", "https://github.com");
     expect(await loadSchoolSitesNote(db.prisma, bot)).toBeUndefined();
+  });
+
+  it("lets the assignment sync use a login the Counselor saved in chat, but not a blocked one", async () => {
+    const db = fakeDatabase();
+    await saveLogin(db, "moodle", "https://moodle.example.edu", { policy: "off" });
+    expect(await hasSyncLogin(db.prisma, scope, bot.botId)).toBe(false);
+    await saveLogin(db, "albert", "https://albert.example.edu");
+    expect(await hasSyncLogin(db.prisma, scope, bot.botId)).toBe(true);
   });
 
   it("marks only a login whose page is on its own site, and never from a bot", async () => {
