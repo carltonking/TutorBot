@@ -34,14 +34,48 @@ const MISSING_PROGRAMS =
   'for program in "$@"; do command -v "$program" >/dev/null 2>&1 || echo "$program"; done';
 
 /**
- * Runs the saved file for its language, then removes its folder. `timeout` (from coreutils) stops
- * the program at the limit and exits 124; where it is missing, the server's own wait still ends
- * the run. Arguments: language, file, seconds allowed.
+ * Runs the saved file for its language, then cleans up. Arguments: language, file, seconds allowed.
+ *
+ * - Input is closed: a program that asks for input (Python's input(), Java's Scanner, C's scanf)
+ *   gets "end of input" at once instead of waiting on a keyboard nobody is at until the limit.
+ * - `timeout` (from coreutils) stops the program at the limit and exits 124; where it is missing,
+ *   the server's own wait still ends the run. The seconds are one budget for the whole run, so a
+ *   slow compile leaves less time for the program instead of doubling the limit. 137 means
+ *   `timeout` had to force-stop a program that ignored the polite stop: that is a time-out too.
+ * - Every process the run starts carries a mark (TUTORBOT_CODE_RUN) in its environment, which it
+ *   keeps even when it leaves the program's process group (a daemon, a detached subprocess).
+ *   At the end every marked process is stopped, so nothing the code started keeps running after
+ *   the run, or keeps the output open and makes the run look like it never finished. The mark is
+ *   read with bash built-ins only, which need no new process: a fork bomb can't block the clean-up.
+ * - The folder is removed even when the code made parts of it read-only.
  */
-const RUN_SCRIPT = `
+export const RUN_SCRIPT = `
 lang="$1"; file="$2"; seconds="$3"
-trap 'cd .. && rm -rf "$OLDPWD"' EXIT
-limit() { if command -v timeout >/dev/null 2>&1; then timeout -k 2 "$seconds" "$@"; else "$@"; fi; }
+exec </dev/null
+run_dir="$PWD"
+export TUTORBOT_CODE_RUN="\${run_dir##*/}"
+stop_run_processes() {
+  for proc in /proc/[0-9]*; do
+    pid="\${proc#/proc/}"
+    [ "$pid" = "$$" ] && continue
+    while IFS= read -r -d '' entry; do
+      if [ "$entry" = "TUTORBOT_CODE_RUN=$TUTORBOT_CODE_RUN" ]; then kill -9 "$pid" 2>/dev/null; break; fi
+    done 2>/dev/null < "$proc/environ"
+  done
+}
+finish() {
+  status=$?
+  if [ "$status" = 137 ] && [ "$SECONDS" -ge "$seconds" ]; then status=124; fi
+  stop_run_processes; stop_run_processes
+  cd .. && { chmod -R u+rwx "$run_dir" 2>/dev/null; rm -rf "$run_dir"; }
+  exit "$status"
+}
+trap finish EXIT
+limit() {
+  left=$(( seconds - SECONDS ))
+  if [ "$left" -le 0 ]; then exit 124; fi
+  if command -v timeout >/dev/null 2>&1; then timeout -k 2 "$left" "$@"; else "$@"; fi
+}
 case "$lang" in
   python) limit python3 "$file" ;;
   javascript) limit node "$file" ;;

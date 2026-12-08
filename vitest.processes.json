@@ -5,6 +5,7 @@
   "infra/sandboxes/supervisor/src/focus-or-launch.test.ts",
   "infra/sandboxes/supervisor/src/index.test.ts",
   "infra/sandboxes/supervisor/src/page-browser-helper.test.ts",
+  "packages/adapters/src/computers/code-run-script.test.ts",
   "packages/adapters/src/computers/computer-idle.test.ts",
   "packages/adapters/src/mcp/mcp-package-installer.test.ts",
   "packages/adapters/src/providers/computer/createos/createos-sandbox.test.ts",
