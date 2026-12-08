@@ -55,6 +55,8 @@ export function schoolSiteAssignmentPlatform(id: SchoolPlatformId): AssignmentPl
 export function hostWithin(host: string, site: string): boolean {
   const h = host.toLowerCase();
   const s = site.toLowerCase();
+  // An empty site would make ".".endsWith match any host written with a trailing dot.
+  if (!s || s.startsWith(".")) return false;
   return h === s || h.endsWith(`.${s}`);
 }
 
@@ -82,21 +84,31 @@ export function platformForPage(
   return undefined;
 }
 
+/** Query parameters that carry a login or session; they change every visit, so they are never saved. */
+const SECRET_QUERY_PARAM =
+  /token|session|sess|sid$|ticket|auth|secret|csrf|jwt|signature|^sig$|key|password|^code$/i;
+
 /**
- * The assignment's own page as it may be saved: HTTPS, no user name or password, no fragment, and
- * on the platform's host. Undefined for anything else, including a link to another site.
+ * The assignment's own page as it may be saved: HTTPS, no user name or password, no fragment, no
+ * session-like query parameters (they would make every sync save the same page as a new
+ * assignment), and on the platform's host. Undefined for anything else, including a link to
+ * another site or to a non-standard port.
  */
 export function assignmentDeepLink(raw: string, host: string): string | undefined {
   const url = httpsUrl(raw);
   if (!url || !hostWithin(url.hostname, host)) return undefined;
   url.hash = "";
+  for (const key of [...url.searchParams.keys()]) {
+    if (SECRET_QUERY_PARAM.test(key)) url.searchParams.delete(key);
+  }
   return url.href;
 }
 
 function httpsUrl(raw: string): URL | undefined {
   if (!URL.canParse(raw)) return undefined;
   const url = new URL(raw);
-  if (url.protocol !== "https:" || url.username || url.password) return undefined;
+  // A custom port (":8443") is not the platform's own site.
+  if (url.protocol !== "https:" || url.username || url.password || url.port) return undefined;
   return url;
 }
 

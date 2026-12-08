@@ -3,6 +3,7 @@ import {
   assignmentCourseKey,
   assignmentDeepLink,
   courseCodeIn,
+  hostWithin,
   platformForPage,
 } from "./assignment-platforms.js";
 
@@ -26,9 +27,31 @@ describe("assignment deep links", () => {
       "http://school.instructure.com/a",
       "https://user:pass@school.instructure.com/a",
       "javascript:alert(1)",
+      "data:text/html,hi",
+      "https://school.instructure.com:8443/a",
+      "https://school.instructure.com@evil.example/a",
+      "https://evil.example\\@school.instructure.com/a",
+      "https://school.instructure.com./a",
+      "//school.instructure.com/a",
     ]) {
       expect(assignmentDeepLink(raw, "school.instructure.com")).toBeUndefined();
     }
+  });
+});
+
+describe("deep link source stability", () => {
+  it("drops session-like query parameters but keeps ids, so a sync never saves duplicates", () => {
+    const link = (token: string) =>
+      assignmentDeepLink(
+        `https://school.instructure.com/courses/1/assignments/2?id=7&session_token=${token}&sid=${token}`,
+        "school.instructure.com",
+      );
+    expect(link("aaa")).toBe("https://school.instructure.com/courses/1/assignments/2?id=7");
+    expect(link("aaa")).toBe(link("bbb"));
+  });
+
+  it("treats an empty site as matching nothing", () => {
+    expect(hostWithin("school.instructure.com.", "")).toBe(false);
   });
 });
 
