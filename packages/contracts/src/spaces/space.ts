@@ -153,6 +153,7 @@ export const SpaceChangeKind = z.enum([
   "preferences",
   "integrations",
   "sources",
+  "assignments",
 ]);
 export type SpaceChangeKind = z.infer<typeof SpaceChangeKind>;
 

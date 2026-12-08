@@ -1,0 +1,147 @@
+import { z } from "zod";
+import { Id, IsoDate } from "../ids.js";
+
+/**
+ * The sites an assignment can come from: the learning platforms a school site can be, plus the
+ * homework platforms a course links to. Core's catalog names each one and lists its hosts.
+ */
+export const AssignmentPlatformId = z.enum([
+  "canvas",
+  "brightspace",
+  "google_classroom",
+  "moodle",
+  "blackboard",
+  "schoology",
+  "gradescope",
+  "webassign",
+  "mindtap",
+  "cengage",
+  "pearson",
+  "other",
+]);
+export type AssignmentPlatformId = z.infer<typeof AssignmentPlatformId>;
+
+/**
+ * What the platform itself says about the student's work. Submitted and graded count as complete,
+ * so the student never checks anything off by hand.
+ */
+export const ASSIGNMENT_STATUSES = [
+  "not_started",
+  "in_progress",
+  "submitted",
+  "graded",
+  "missing",
+  "unknown",
+] as const;
+export const AssignmentStatus = z.enum(ASSIGNMENT_STATUSES);
+export type AssignmentStatus = z.infer<typeof AssignmentStatus>;
+
+/** The statuses that mean the work is done. */
+export const COMPLETED_ASSIGNMENT_STATUSES: ReadonlySet<AssignmentStatus> = new Set([
+  "submitted",
+  "graded",
+]);
+
+export function isCompletedAssignmentStatus(status: AssignmentStatus): boolean {
+  return COMPLETED_ASSIGNMENT_STATUSES.has(status);
+}
+
+export const ASSIGNMENT_TYPES = [
+  "homework",
+  "quiz",
+  "exam",
+  "project",
+  "reading",
+  "discussion",
+  "lab",
+  "other",
+] as const;
+export const AssignmentType = z.enum(ASSIGNMENT_TYPES);
+export type AssignmentType = z.infer<typeof AssignmentType>;
+
+/** The student's own priority for an assignment; automatic lets the dashboard rank it. */
+export const AssignmentPriority = z.enum(["auto", "high", "medium", "low"]);
+export type AssignmentPriority = z.infer<typeof AssignmentPriority>;
+
+export const ASSIGNMENT_NOTES_MAX_LENGTH = 4_000;
+export const ASSIGNMENT_MINUTES_MAX = 1_440;
+
+export const AssignmentSchema = z.object({
+  id: Id,
+  courseId: Id,
+  platform: AssignmentPlatformId,
+  /** The platform's name as users know it, sent by the server. */
+  platformName: z.string(),
+  title: z.string(),
+  type: AssignmentType,
+  dueAt: IsoDate.nullable(),
+  status: AssignmentStatus,
+  /** True when the platform shows it submitted or graded. */
+  completed: z.boolean(),
+  score: z.number().nullable(),
+  points: z.number().nullable(),
+  /** The assignment's own page on its platform. */
+  url: z.string().nullable(),
+  firstSeenAt: IsoDate,
+  lastSeenAt: IsoDate,
+  lastSyncedAt: IsoDate,
+  // The student's own fields: a sync never changes these.
+  estimatedMinutes: z.number().int().nullable(),
+  priority: AssignmentPriority,
+  notes: z.string(),
+});
+export type Assignment = z.infer<typeof AssignmentSchema>;
+
+export const AssignmentCourseSchema = z.object({
+  id: Id,
+  name: z.string(),
+  /** The catalog code, such as "MATH-UA 122", when a platform shows one. */
+  code: z.string().nullable(),
+  /** The term, such as "Fall 2026", when a platform shows one. */
+  term: z.string().nullable(),
+  platforms: z.array(z.object({ id: AssignmentPlatformId, name: z.string() })),
+});
+export type AssignmentCourse = z.infer<typeof AssignmentCourseSchema>;
+
+/**
+ * Where the assignment sync is. `needs_sign_in` means a site asked for the student (a login, Duo
+ * or another check) and the Counselor is waiting in its chat.
+ */
+export const AssignmentSyncState = z.enum(["never", "running", "done", "failed", "needs_sign_in"]);
+export type AssignmentSyncState = z.infer<typeof AssignmentSyncState>;
+
+export const AssignmentSyncStatusSchema = z.object({
+  state: AssignmentSyncState,
+  /** Why it failed or what needs the student, in the bot's words. */
+  reason: z.string().nullable(),
+  startedAt: IsoDate.nullable(),
+  lastSyncedAt: IsoDate.nullable(),
+  /** The student has saved at least one school site to sync from. */
+  hasSchoolSites: z.boolean(),
+  /** The Counselor that runs the sync, and its chat, when the Space has one. */
+  counselorBotId: Id.nullable(),
+});
+export type AssignmentSyncStatus = z.infer<typeof AssignmentSyncStatusSchema>;
+
+export const AssignmentDashboardSchema = z.object({
+  courses: z.array(AssignmentCourseSchema),
+  assignments: z.array(AssignmentSchema),
+  sync: AssignmentSyncStatusSchema,
+});
+export type AssignmentDashboard = z.infer<typeof AssignmentDashboardSchema>;
+
+/** The fields a student edits. Everything else comes from the platform. */
+export const UpdateAssignmentInput = z.object({
+  assignmentId: Id,
+  estimatedMinutes: z.number().int().min(1).max(ASSIGNMENT_MINUTES_MAX).nullable().optional(),
+  priority: AssignmentPriority.optional(),
+  notes: z.string().max(ASSIGNMENT_NOTES_MAX_LENGTH).optional(),
+});
+export type UpdateAssignmentInput = z.infer<typeof UpdateAssignmentInput>;
+
+/** The bot tools that sync the dashboard. They write only the dashboard, never a school site. */
+export const ASSIGNMENT_TOOL_NAMES = [
+  "sync_assignments_page",
+  "save_assignments",
+  "report_assignment_sync",
+] as const;

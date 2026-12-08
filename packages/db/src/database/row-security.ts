@@ -102,6 +102,9 @@ function within<T>(context: DbContext, fn: () => T | PromiseLike<T>): Promise<T>
 }
 
 export const ROW_SECURITY_MODELS: ReadonlySet<string> = new Set([
+  "Assignment",
+  "AssignmentCourse",
+  "AssignmentSync",
   "BillingAuditEvent",
   "BotConcept",
   "BotSource",

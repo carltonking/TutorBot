@@ -1,0 +1,163 @@
+import type {
+  AssignmentPlatformId,
+  AssignmentStatus,
+  AssignmentType,
+  SchoolPlatformId,
+} from "@rakazo/contracts";
+
+/**
+ * A site assignments come from. Homework platforms every school shares list their hosts here; a
+ * learning platform a school runs on its own address (Canvas, Brightspace, Moodle and so on) has
+ * no fixed host, so its assignments are only read from the student's saved school site.
+ */
+export type AssignmentPlatform = {
+  id: AssignmentPlatformId;
+  name: string;
+  /** Hosts the platform serves every school from; a subdomain of one counts too. */
+  hosts: readonly string[];
+};
+
+export const ASSIGNMENT_PLATFORMS: readonly AssignmentPlatform[] = [
+  { id: "canvas", name: "Canvas", hosts: ["instructure.com"] },
+  { id: "brightspace", name: "Brightspace", hosts: ["brightspace.com"] },
+  { id: "google_classroom", name: "Google Classroom", hosts: ["classroom.google.com"] },
+  { id: "moodle", name: "Moodle", hosts: [] },
+  { id: "blackboard", name: "Blackboard", hosts: ["blackboard.com"] },
+  { id: "schoology", name: "Schoology", hosts: ["schoology.com"] },
+  { id: "gradescope", name: "Gradescope", hosts: ["gradescope.com"] },
+  { id: "webassign", name: "WebAssign", hosts: ["webassign.net"] },
+  { id: "mindtap", name: "MindTap", hosts: ["cengage.com"] },
+  { id: "cengage", name: "Cengage", hosts: ["cengage.com"] },
+  {
+    id: "pearson",
+    name: "Pearson",
+    hosts: ["pearson.com", "pearsoned.com", "mylabmastering.com", "pearsoncmg.com"],
+  },
+  { id: "other", name: "Other", hosts: [] },
+];
+
+export function assignmentPlatform(id: AssignmentPlatformId): AssignmentPlatform {
+  return (
+    ASSIGNMENT_PLATFORMS.find((platform) => platform.id === id) ?? ASSIGNMENT_PLATFORMS.at(-1)!
+  );
+}
+
+export function assignmentPlatformName(id: AssignmentPlatformId): string {
+  return assignmentPlatform(id).name;
+}
+
+/** A school site's platform is also an assignment platform under the same id. */
+export function schoolSiteAssignmentPlatform(id: SchoolPlatformId): AssignmentPlatformId {
+  return id;
+}
+
+/** Whether `host` is `site` or one of its subdomains (never a look-alike such as `evilsite.com`). */
+export function hostWithin(host: string, site: string): boolean {
+  const h = host.toLowerCase();
+  const s = site.toLowerCase();
+  return h === s || h.endsWith(`.${s}`);
+}
+
+/**
+ * The platform a page belongs to, from its address: a homework platform by its shared host, or a
+ * saved school site by its own host. Undefined when the page is on neither, so nothing is saved
+ * from a site the student never added.
+ */
+export function platformForPage(
+  pageUrl: string,
+  schoolSites: readonly { platform: SchoolPlatformId; url: string }[],
+): { platform: AssignmentPlatformId; host: string } | undefined {
+  const page = httpsUrl(pageUrl);
+  if (!page) return undefined;
+  // A saved school site wins: its host is exactly what the student added.
+  for (const site of schoolSites) {
+    const siteUrl = httpsUrl(site.url);
+    if (siteUrl && hostWithin(page.hostname, siteUrl.hostname))
+      return { platform: schoolSiteAssignmentPlatform(site.platform), host: siteUrl.hostname };
+  }
+  for (const platform of ASSIGNMENT_PLATFORMS) {
+    const host = platform.hosts.find((candidate) => hostWithin(page.hostname, candidate));
+    if (host) return { platform: platform.id, host };
+  }
+  return undefined;
+}
+
+/**
+ * The assignment's own page as it may be saved: HTTPS, no user name or password, no fragment, and
+ * on the platform's host. Undefined for anything else, including a link to another site.
+ */
+export function assignmentDeepLink(raw: string, host: string): string | undefined {
+  const url = httpsUrl(raw);
+  if (!url || !hostWithin(url.hostname, host)) return undefined;
+  url.hash = "";
+  return url.href;
+}
+
+function httpsUrl(raw: string): URL | undefined {
+  if (!URL.canParse(raw)) return undefined;
+  const url = new URL(raw);
+  if (url.protocol !== "https:" || url.username || url.password) return undefined;
+  return url;
+}
+
+/**
+ * One assignment as read from a platform page, by a parser or by a bot. The sync turns readings
+ * into saved assignments and never deletes one a reading leaves out.
+ */
+export type AssignmentReading = {
+  platform: AssignmentPlatformId;
+  /** The platform's own id for the assignment, when the page shows one. */
+  externalId?: string;
+  courseName: string;
+  courseCode?: string;
+  term?: string;
+  title: string;
+  type?: AssignmentType;
+  /** ISO time; undefined when the page shows none or one that can't be read exactly. */
+  dueAt?: string;
+  status: AssignmentStatus;
+  score?: number;
+  points?: number;
+  /** The assignment's own page on the platform. */
+  url?: string;
+};
+
+/** A course code as catalogs write it, such as "MATH-UA 122" or "CS 101". */
+const COURSE_CODE = /\b([A-Z]{2,5}(?:-[A-Z]{2})?)\s?(\d{2,4}[A-Z]?)\b/;
+
+/** The course code in a course's name, when it has one. */
+export function courseCodeIn(text: string): string | undefined {
+  const match = text.match(COURSE_CODE);
+  return match ? `${match[1]} ${match[2]}` : undefined;
+}
+
+/**
+ * The key that puts one course's assignments together across platforms: its code when known
+ * (each platform names a course differently but shows the same code), else its name.
+ */
+export function assignmentCourseKey(reading: Pick<AssignmentReading, "courseName" | "courseCode">) {
+  const code = reading.courseCode ?? courseCodeIn(reading.courseName);
+  if (code) return `code:${code.toUpperCase().replace(/\s+/g, " ")}`;
+  return `name:${reading.courseName.trim().toLowerCase().replace(/\s+/g, " ")}`;
+}
+
+/**
+ * The key that makes a sync idempotent: the platform's id for the assignment, else its page, else
+ * its course and title (a platform that shows neither, such as a list without links).
+ */
+export function assignmentSourceKey(reading: AssignmentReading): string {
+  if (reading.externalId) return `id:${reading.externalId}`;
+  if (reading.url) return `url:${reading.url}`;
+  return `title:${assignmentCourseKey(reading)}:${reading.title.trim().toLowerCase()}`;
+}
+
+/** A guess at the kind of work from its title, for pages that don't say. */
+export function assignmentTypeFromTitle(title: string): AssignmentType {
+  if (/quiz/i.test(title)) return "quiz";
+  if (/exam|final|midterm/i.test(title)) return "exam";
+  if (/project/i.test(title)) return "project";
+  if (/\blab\b/i.test(title)) return "lab";
+  if (/reading|read chapter/i.test(title)) return "reading";
+  if (/discussion|reflection/i.test(title)) return "discussion";
+  return "homework";
+}

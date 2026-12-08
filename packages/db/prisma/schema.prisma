@@ -958,6 +958,9 @@ model Space {
   botSources                  BotSource[]
   botSourceChunks             BotSourceChunk[]
   botConcepts                 BotConcept[]
+  assignmentCourses           AssignmentCourse[]
+  assignments                 Assignment[]
+  assignmentSyncs             AssignmentSync[]
   taughtSkills                TaughtSkill[]
   agentSkills                 AgentSkill[]
   agentImports                AgentImport[]
@@ -2047,6 +2050,88 @@ model BotEmailSend {
 
   @@index([userId, sentAt])
   @@map("bot_email_sends")
+}
+
+/// A course on a student's Assignments dashboard, gathered from what their school sites show.
+model AssignmentCourse {
+  id          String       @id @default(cuid())
+  spaceId     String
+  space       Space        @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  /// The student whose dashboard it is: only they see it.
+  userId      String
+  /// The course code when a platform shows one, else its name, so one course on several
+  /// platforms is one card.
+  key         String
+  name        String
+  code        String?
+  term        String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  assignments Assignment[]
+
+  @@unique([spaceId, userId, key])
+  @@map("assignment_courses")
+}
+
+/// One assignment a sync read from a school site or homework platform. A sync updates what the
+/// platform shows and never the student's own fields, and never deletes a row it did not see.
+model Assignment {
+  id               String           @id @default(cuid())
+  spaceId          String
+  space            Space            @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  userId           String
+  courseId         String
+  course           AssignmentCourse @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  platform         String
+  /// What makes a sync idempotent: "id:" the platform's id, else "url:" its page, else
+  /// "title:" its course and title.
+  sourceKey        String
+  externalId       String?
+  title            String
+  type             String
+  dueAt            DateTime?
+  /// What the platform says: submitted and graded count as complete.
+  status           String
+  score            Float?
+  points           Float?
+  /// The assignment's own page on its platform.
+  url              String?
+  firstSeenAt      DateTime         @default(now())
+  lastSeenAt       DateTime
+  lastSyncedAt     DateTime
+  /// The student's own fields. A sync never writes them.
+  estimatedMinutes Int?
+  priority         String           @default("auto")
+  notes            String           @default("")
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  @@unique([spaceId, userId, platform, sourceKey])
+  @@index([spaceId, userId, dueAt])
+  @@index([courseId])
+  @@map("assignments")
+}
+
+/// Where a student's assignment sync is, for the dashboard: one row per student and Space.
+model AssignmentSync {
+  id           String    @id @default(cuid())
+  spaceId      String
+  space        Space     @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  userId       String
+  /// never, running, done, failed or needs_sign_in.
+  state        String    @default("never")
+  /// Why it failed or what needs the student, in the bot's words.
+  reason       String?
+  /// The run doing the sync, so a run that ends without reporting shows as stopped.
+  runId        String?
+  startedAt    DateTime?
+  finishedAt   DateTime?
+  lastSyncedAt DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([spaceId, userId])
+  @@map("assignment_syncs")
 }
 
 model ScratchpadItem {

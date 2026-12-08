@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+import {
+  assignmentCourseKey,
+  assignmentDeepLink,
+  courseCodeIn,
+  platformForPage,
+} from "./assignment-platforms.js";
+
+const sites = [{ platform: "canvas" as const, url: "https://school.instructure.com" }];
+
+describe("assignment deep links", () => {
+  it("keeps a link on the platform's host and drops its fragment", () => {
+    expect(
+      assignmentDeepLink(
+        "https://school.instructure.com/courses/1/assignments/2#submit",
+        "school.instructure.com",
+      ),
+    ).toBe("https://school.instructure.com/courses/1/assignments/2");
+  });
+
+  it("refuses links to another site, look-alike hosts, plain HTTP and embedded logins", () => {
+    for (const raw of [
+      "https://evil.example/courses/1",
+      "https://school.instructure.com.evil.example/a",
+      "https://evilschool.instructure.com/a",
+      "http://school.instructure.com/a",
+      "https://user:pass@school.instructure.com/a",
+      "javascript:alert(1)",
+    ]) {
+      expect(assignmentDeepLink(raw, "school.instructure.com")).toBeUndefined();
+    }
+  });
+});
+
+describe("the platform a page belongs to", () => {
+  it("is the saved school site when the page is on its host", () => {
+    expect(platformForPage("https://school.instructure.com/courses/1/assignments", sites)).toEqual({
+      platform: "canvas",
+      host: "school.instructure.com",
+    });
+  });
+
+  it("is a homework platform by its shared host", () => {
+    expect(platformForPage("https://www.gradescope.com/courses/1", sites)).toEqual({
+      platform: "gradescope",
+      host: "gradescope.com",
+    });
+  });
+
+  it("is nothing for a site the student never added", () => {
+    expect(
+      platformForPage("https://other-school.instructure.org/courses/1", sites),
+    ).toBeUndefined();
+  });
+});
+
+describe("course keys", () => {
+  it("finds a catalog code in a course name", () => {
+    expect(courseCodeIn("Calculus II, MATH-UA 122 Fall 2026")).toBe("MATH-UA 122");
+  });
+
+  it("matches one course across platforms by its code, else by its name", () => {
+    expect(assignmentCourseKey({ courseName: "MATH-UA 122 Calculus II" })).toBe(
+      assignmentCourseKey({ courseName: "Calculus II (MATH-UA 122)" }),
+    );
+    expect(assignmentCourseKey({ courseName: "Sample  Course" })).toBe("name:sample course");
+  });
+});
