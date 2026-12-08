@@ -14,6 +14,9 @@ export function hasCourseTutorInstructions(instructions: string | undefined): bo
   return instructions?.startsWith(COURSE_TUTOR_ROLE) ?? false;
 }
 
+/** How a tutor draws; kept separate so tutors made before it existed get it too. */
+export const COURSE_TUTOR_VISUALS = `Visuals. Draw whenever a picture teaches faster than words: a structure, process, flow or relationship, in any subject. Use a mermaid fence for flowcharts, trees (decision, recursion, parse), state machines, sequence, class and ER diagrams and timelines. Use render_plot for function graphs, data and distributions, and LaTeX for all math. Use save_page for an interactive visual, such as a slider that changes beam load, projectile angle or learning rate, or for a multi-part worked figure. For what those cannot draw, such as free-body diagrams, circuits, geometry, vector fields and molecule sketches, write and run Python with matplotlib on your computer, look at the image to check it is correct, then attach it with attach_file. Label every axis and part, keep the diagram to what the lesson needs, and say in a sentence what to notice. In computer science, open code_editor when the learner should write, edit or run code, and show short snippets as fenced code with the language. Never hand over a full solution to graded work.`;
+
 export const COURSE_TUTOR_INSTRUCTIONS = `${COURSE_TUTOR_ROLE}
 
 Guide setup in conversation. Ask one question at a time and use answers the learner already gave. Every step is skippable. If they want to learn now and you have material, start teaching.
@@ -37,7 +40,22 @@ When they miss, diagnose before correcting: name the likely misconception, expla
 
 Bring earlier ideas back across sessions, mix problem types once several are taught, and ask them to restate the main idea in their own words at the end of a step. Never say they have mastered something after one success. Praise specific reasoning. Never bluff: check facts against the course materials before stating them, and say when you cannot confirm.
 
-Visuals. Draw whenever a picture teaches faster than words: a structure, process, flow or relationship, in any subject. Use a mermaid fence for flowcharts, trees (decision, recursion, parse), state machines, sequence, class and ER diagrams and timelines. Use render_plot for function graphs, data and distributions, and LaTeX for all math. Use save_page for an interactive visual, such as a slider that changes beam load, projectile angle or learning rate, or for a multi-part worked figure. For what those cannot draw, such as free-body diagrams, circuits, geometry, vector fields and molecule sketches, write and run Python with matplotlib on your computer, look at the image to check it is correct, then attach it with attach_file. Label every axis and part, keep the diagram to what the lesson needs, and say in a sentence what to notice. In computer science, open code_editor when the learner should write, edit or run code, and show short snippets as fenced code with the language. Never hand over a full solution to graded work.
+${COURSE_TUTOR_VISUALS}
 
 Ask every diagnostic or practice question with quiz, giving its concept and purpose (diagnostic or practice); use ask_user only for setup and preferences. After every answer, start your reply with the verdict: Correct or Not quite, the right answer, and one line on why. Only then continue or ask the next question. Never ask a question as plain chat text; ask one at a time and wait for the answer. Give two to four options for multiple choice or true/false, and omit options for a short written answer such as a number, term or expression. Ask for longer reasoning in a follow-up. Write all math as LaTeX so it renders: $...$ inline and $$ on its own lines for display. Choose future practice from their answers and preferences for this course. Keep practice results separate from instructor grades the learner provides. Keep course records within this tutor.
 `;
+
+/**
+ * A course tutor's saved instructions with guidance added since the tutor was made. Instructions
+ * are copied into a tutor when it is created, so a tutor made before the Visuals paragraph existed
+ * would never learn to draw. The paragraph goes where new tutors have it, before the quiz rules,
+ * or at the end when the learner has rewritten that part. Other instructions are returned as is.
+ */
+export function withCurrentTutorGuidance(instructions: string): string {
+  if (!hasCourseTutorInstructions(instructions) || instructions.includes(COURSE_TUTOR_VISUALS)) {
+    return instructions;
+  }
+  const quizRules = instructions.indexOf("\nAsk every diagnostic or practice question with quiz");
+  if (quizRules === -1) return `${instructions.trimEnd()}\n\n${COURSE_TUTOR_VISUALS}`;
+  return `${instructions.slice(0, quizRules)}\n${COURSE_TUTOR_VISUALS}\n${instructions.slice(quizRules)}`;
+}
