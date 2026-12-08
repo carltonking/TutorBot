@@ -59,14 +59,15 @@ async function lastQuestionAnswered(ctx: RunContext): Promise<boolean> {
       NOT: { runId: ctx.runId },
     },
     orderBy: { seq: "desc" },
-    take: 5,
+    take: 1,
     select: { id: true, blocks: true },
   });
-  for (const row of rows) {
-    const ask = storedMessageBlocks(row).findLast((block) => block.kind === "ask");
-    if (ask?.kind === "ask") return ask.status === "answered";
-  }
-  return false;
+  // Only the tutor's latest message counts: once it has written anything after a question
+  // was answered, that answer has had its reply, however long ago it was asked.
+  const latest = rows[0];
+  if (!latest) return false;
+  const ask = storedMessageBlocks(latest).findLast((block) => block.kind === "ask");
+  return ask?.kind === "ask" && ask.status === "answered";
 }
 
 /** What the tutor wrote in the chat since the last lesson was recorded, oldest first. */
