@@ -169,7 +169,8 @@ export function StatTiles({
             <Icon aria-hidden className={`size-4 ${tone ?? ""}`} />
           </span>
           <span className="text-heading1 font-medium tabular-nums text-foreground">{value}</span>
-          <span className="truncate text-caption text-muted-foreground">{line}</span>
+          {/* Wraps instead of truncating: on a phone the caption would otherwise be cut mid-sentence. */}
+          <span className="text-caption text-muted-foreground">{line}</span>
         </button>
       ))}
     </div>
