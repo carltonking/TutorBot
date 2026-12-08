@@ -1,0 +1,26 @@
+import { oc } from "@orpc/contract";
+import * as z from "zod";
+import { TimeZoneSchema } from "../account/preferences.js";
+import {
+  AssignmentDashboardSchema,
+  AssignmentSchema,
+  AssignmentSyncStatusSchema,
+  UpdateAssignmentInput,
+} from "./assignments.js";
+
+export const assignmentsRpc = {
+  assignments: {
+    /** The caller's own courses, assignments and sync state in the current Space. */
+    list: oc.output(AssignmentDashboardSchema),
+    /** Saves the student's own fields (minutes, priority, notes); platform fields are read-only. */
+    update: oc.input(UpdateAssignmentInput).output(AssignmentSchema),
+    syncStatus: oc.output(AssignmentSyncStatusSchema),
+    /**
+     * Starts the Counselor's assignment sync now, setting up its routine first when it has none.
+     * The time zone is the student's, for the routine's schedule.
+     */
+    syncNow: oc
+      .input(z.object({ timezone: TimeZoneSchema.optional() }))
+      .output(AssignmentSyncStatusSchema),
+  },
+};

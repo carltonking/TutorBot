@@ -14,6 +14,9 @@ const SPACE_CHANGE_PROCEDURES: Record<string, readonly SpaceChangeKind[]> = {
   "routines.testRun": ["runs"],
   "sources.upload": ["sources"],
   "sources.remove": ["sources"],
+  "assignments.update": ["assignments"],
+  // Starting the sync queues the Counselor's run, and can set up its routine.
+  "assignments.syncNow": ["assignments", "runs", "routines"],
   // These can queue a run.
   "threads.sendWithRoutines": ["runs"],
   "threads.react": ["runs"],

@@ -5,6 +5,7 @@ import type {
 } from "@orpc/contract";
 import { accountRpc } from "../account/account-rpc.js";
 import { artifactsRpc } from "../artifacts/artifacts-rpc.js";
+import { assignmentsRpc } from "../assignments/assignments-rpc.js";
 import { billingRpc } from "../billing/billing-rpc.js";
 import { botsRpc } from "../bots/bots-rpc.js";
 import { serverRpc } from "../clients/server-rpc.js";
@@ -37,6 +38,7 @@ export const appContract = {
   ...sourcesRpc,
   ...integrationsRpc,
   ...runsRpc,
+  ...assignmentsRpc,
 };
 
 export type AppContract = typeof appContract;
