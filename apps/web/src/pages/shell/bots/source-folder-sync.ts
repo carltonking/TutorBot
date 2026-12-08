@@ -2,12 +2,13 @@ import type { RakazoDesktopSourceFolder } from "@rakazo/contracts";
 import { SOURCE_MAX_BYTES } from "@rakazo/contracts";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import type { QueryClient } from "@tanstack/react-query";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { desktopBridge } from "../../../lib/platform/desktop";
 import { spaceQueries, useQueryUserId } from "../../../lib/query/query";
 import { rpcForSpace } from "../../../lib/query/rpc";
-import { sourceNameFromPath } from "./source-folders";
+import type { Synced } from "./source-folder-plan";
+import { folderSourceName, goneFiles, planFile } from "./source-folder-plan";
 
 /**
  * Keeps a bot's sources in step with the folders linked to it on this computer: a file added or
@@ -15,8 +16,6 @@ import { sourceNameFromPath } from "./source-folders";
  * removes its source. What was uploaded from each file is remembered on this computer, beside the
  * folder it came from. A source the person removed in the app stays removed until its file changes.
  */
-type Synced = Record<string, { modified: number; size: number; sourceId: string }>;
-
 const KEY = "tutorbot:source-folder:";
 
 function readSynced(folderId: string): Synced {
@@ -57,41 +56,55 @@ async function syncOnce(folder: RakazoDesktopSourceFolder, context: SyncContext)
       queryKey: list.queryKey({ input: { botId: folder.botId } }),
     });
   };
+  const removeAll = async (ids: string[]) => {
+    for (const sourceId of ids) {
+      await bestEffort(
+        "remove a replaced or duplicate source",
+        rpc.sources.remove({ botId: folder.botId, sourceId }),
+      );
+    }
+  };
+  // What the bot already has, so files it holds (even from before the link) aren't sent again.
+  const existing = await rpc.sources.list({ botId: folder.botId });
   for (const file of files) {
-    const before = synced[file.path];
-    if (before && before.modified === file.modified && before.size === file.size) continue;
+    const step = planFile(
+      file,
+      folderSourceName(folder.name, file.path),
+      synced[file.path],
+      existing,
+    );
+    if (step.kind === "skip") continue;
+    if (step.kind === "keep") {
+      const changed = synced[file.path]?.sourceId !== step.sourceId || step.removeIds.length > 0;
+      await removeAll(step.removeIds);
+      synced[file.path] = { modified: file.modified, size: file.size, sourceId: step.sourceId };
+      if (changed) await showChange();
+      continue;
+    }
     if (file.size > SOURCE_MAX_BYTES) continue;
     const contentBase64 = await bridge.read(folder.id, file.path);
     if (contentBase64 === null) continue;
     try {
       const created = await rpc.sources.upload({
         botId: folder.botId,
-        name: sourceNameFromPath(`${folder.name}/${file.path}`),
+        name: step.name,
         mimeType: "application/octet-stream",
         contentBase64,
       });
-      if (before) {
-        await bestEffort(
-          "remove the source a changed file replaced",
-          rpc.sources.remove({ botId: folder.botId, sourceId: before.sourceId }),
-        );
-      }
+      await removeAll(step.removeIds);
       synced[file.path] = { modified: file.modified, size: file.size, sourceId: created.id };
       await showChange();
     } catch {
       // A file the server refuses is tried again when it changes or the app restarts.
     }
   }
-  const present = new Set(files.map((file) => file.path));
-  for (const [path, entry] of Object.entries(synced)) {
-    if (present.has(path)) continue;
-    await bestEffort(
-      "remove the source of a deleted file",
-      rpc.sources.remove({ botId: folder.botId, sourceId: entry.sourceId }),
-    );
+  for (const path of goneFiles(files, synced)) {
+    const entry = synced[path];
+    if (entry) await removeAll([entry.sourceId]);
     delete synced[path];
     await showChange();
   }
+  writeSynced(folder.id, synced);
 }
 
 export function syncSourceFolder(
@@ -142,4 +155,20 @@ export function useSourceFolderSync() {
       void bestEffort("sync a changed source folder", syncAll(folderId));
     });
   }, [userId, queryClient]);
+}
+
+/** The folders on this computer linked to bots; read again after one is linked or unlinked. */
+export const LINKED_FOLDERS_KEY = ["desktop", "source-folders"] as const;
+
+const NO_FOLDERS: RakazoDesktopSourceFolder[] = [];
+
+export function useLinkedFolders(botId: string): RakazoDesktopSourceFolder[] {
+  const bridge = desktopBridge()?.sourceFolders;
+  const all =
+    useQuery({
+      queryKey: LINKED_FOLDERS_KEY,
+      queryFn: () => bridge?.list() ?? Promise.resolve(NO_FOLDERS),
+      enabled: Boolean(bridge),
+    }).data ?? NO_FOLDERS;
+  return all.filter((folder) => folder.botId === botId);
 }

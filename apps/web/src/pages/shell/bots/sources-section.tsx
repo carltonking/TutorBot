@@ -15,7 +15,14 @@ import { useQueryUserId, useSave, useSpaceQueries } from "../../../lib/query/que
 import { selectedSpaceId } from "../../../lib/query/rpc";
 import { useBoundSpaceId } from "../../../lib/query/space-rpc";
 import { PanelSection } from "./bot-settings-sections";
-import { syncSourceFolder } from "./source-folder-sync";
+import { groupSources } from "./source-folder-plan";
+import { SourceFolderRow } from "./source-folder-row";
+import {
+  LINKED_FOLDERS_KEY,
+  syncSourceFolder,
+  unlinkSourceFolder,
+  useLinkedFolders,
+} from "./source-folder-sync";
 import type { PickedSource } from "./source-folders";
 import { isReadableSourceFile, pickedFromDrop, pickedFromList } from "./source-folders";
 
@@ -104,6 +111,12 @@ export function SourcesSection({ botId }: { botId: string }) {
   const [problems, setProblems] = useState<Problem[]>([]);
   const [dragging, setDragging] = useState(false);
   const [removing, setRemoving] = useState<BotSource | null>(null);
+  const [removingFolder, setRemovingFolder] = useState<string | null>(null);
+  const linked = useLinkedFolders(botId);
+  const { groups, loose } = groupSources(
+    sources,
+    linked.map((folder) => folder.name),
+  );
 
   const upload = useSave({
     stale: [list.queryKey],
@@ -152,13 +165,41 @@ export function SourcesSection({ botId }: { botId: string }) {
     onSaved: () => setRemoving(null),
   });
 
+  /** Stops following the folder first, so a sync can't add its files back while they go. */
+  const removeFolder = useSave({
+    stale: [list.queryKey],
+    save: async (folder: string, rpc) => {
+      for (const entry of linked.filter((candidate) => candidate.name === folder)) {
+        await unlinkSourceFolder(entry.id);
+      }
+      await queryClient.invalidateQueries({ queryKey: LINKED_FOLDERS_KEY });
+      const group = groups.find((candidate) => candidate.folder === folder)?.sources ?? [];
+      for (const source of group) {
+        await rpc.sources.remove({ botId, sourceId: source.id });
+        await writeSaved(queryClient, list.queryKey, (current) =>
+          (current ?? []).filter((entry) => entry.id !== source.id),
+        );
+      }
+    },
+    onSaved: () => setRemovingFolder(null),
+  });
+
   /** Files picked one by one are all tried; from a folder, files that can't be read are skipped. */
   function add(picked: PickedSource[], fromFolder: boolean) {
     const readable = fromFolder
       ? picked.filter((entry) => isReadableSourceFile(entry.file.name))
       : picked;
     setSkipped(picked.filter((entry) => !readable.includes(entry)));
-    if (readable.length) upload.run(readable);
+    // Adding a folder again sends only the files the bot doesn't have yet.
+    const fresh = fromFolder
+      ? readable.filter(
+          (entry) =>
+            !sources.some(
+              (source) => source.name === entry.name && source.size === entry.file.size,
+            ),
+        )
+      : readable;
+    if (fresh.length) upload.run(fresh);
   }
 
   const userId = useQueryUserId();
@@ -175,11 +216,39 @@ export function SourcesSection({ botId }: { botId: string }) {
       return;
     }
     void folders.link(botId, spaceId).then((folder) => {
-      if (folder) void syncSourceFolder(folder, { userId, queryClient });
+      if (!folder) return;
+      void queryClient.invalidateQueries({ queryKey: LINKED_FOLDERS_KEY });
+      void syncSourceFolder(folder, { userId, queryClient });
     });
   }
 
-  const empty = !sources.length && !uploading.length;
+  const empty = !sources.length && !uploading.length && !linked.length;
+
+  function sourceRow(source: BotSource, label = source.name) {
+    return (
+      <li key={source.id} className="group flex items-start gap-2 py-1.5">
+        <FileText aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-body" dir="auto" title={source.name}>
+            {label}
+          </div>
+          <div className="text-body-sm text-muted-foreground">
+            <SourceStatus source={source} />
+          </div>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          aria-label={t`Remove ${source.name}`}
+          title={t`Remove`}
+          onClick={() => setRemoving(source)}
+          className="shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+        >
+          <Trash2 />
+        </Button>
+      </li>
+    );
+  }
   const addFiles = (
     <div className="flex items-center gap-1">
       <Button
@@ -310,29 +379,18 @@ export function SourcesSection({ botId }: { botId: string }) {
                   </div>
                 </li>
               ))}
-              {sources.map((source) => (
-                <li key={source.id} className="group flex items-start gap-2 py-1.5">
-                  <FileText aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-body" dir="auto" title={source.name}>
-                      {source.name}
-                    </div>
-                    <div className="text-body-sm text-muted-foreground">
-                      <SourceStatus source={source} />
-                    </div>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label={t`Remove ${source.name}`}
-                    title={t`Remove`}
-                    onClick={() => setRemoving(source)}
-                    className="shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                  >
-                    <Trash2 />
-                  </Button>
-                </li>
+              {groups.map(({ folder, sources: inFolder }) => (
+                <SourceFolderRow
+                  key={`folder:${folder}`}
+                  folder={folder}
+                  sources={inFolder}
+                  linked={linked.some((entry) => entry.name === folder)}
+                  onRemove={() => setRemovingFolder(folder)}
+                >
+                  {(source) => sourceRow(source, source.name.slice(folder.length + 3))}
+                </SourceFolderRow>
               ))}
+              {loose.map((source) => sourceRow(source))}
             </ul>
           )}
         </div>
@@ -393,6 +451,22 @@ export function SourcesSection({ botId }: { botId: string }) {
             busy={remove.pending}
             error={remove.error ? t`Could not remove` : null}
             onConfirm={() => remove.run(removing)}
+          />
+        ) : null}
+        {removingFolder !== null ? (
+          <ConfirmDialog
+            onCancel={() => setRemovingFolder(null)}
+            title={<Trans>Remove folder {removingFolder}?</Trans>}
+            description={
+              <Trans>
+                Its files are removed from this bot, and files added to the folder later aren't
+                added.
+              </Trans>
+            }
+            confirmLabel={<Trans>Remove</Trans>}
+            busy={removeFolder.pending}
+            error={removeFolder.error ? t`Could not remove` : null}
+            onConfirm={() => removeFolder.run(removingFolder)}
           />
         ) : null}
       </div>
