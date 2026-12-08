@@ -54,6 +54,54 @@ describe("schoolSiteUrl", () => {
   });
 });
 
+describe("schoolSiteUrl with odd input", () => {
+  const typed = [
+    "UMich",
+    "umich.instructure.com",
+    "https://umich.instructure.com/courses/1?token=secret#x",
+    "  https://learn.example.edu/a//b//  ",
+    "learn.example.edu:8443/moodle",
+    "https://xn--bcher-kva.example/kurs",
+    "bücher.example/kurs",
+    "https://learn.example.edu/%2e%2e/admin",
+    "https://learn.example.edu/a b",
+    "https://user@learn.example.edu",
+    "https://:pw@learn.example.edu",
+    "https://localhost/a",
+    "https://127.0.0.1",
+    "https://[::1]",
+    "https://metadata.google.internal",
+    "HTTPS://LEARN.EXAMPLE.EDU/Moodle",
+    "data:text/html,hi",
+    "file:///etc/passwd",
+    "//learn.example.edu",
+    "learn.example.edu/\u0000x",
+    "a".repeat(3_000),
+    "learn.example.edu/" + "x/".repeat(1_000),
+  ];
+
+  it("only ever gives an HTTPS address with no login, query or fragment, stable when saved again", () => {
+    for (const platform of SCHOOL_PLATFORMS) {
+      for (const text of typed) {
+        const url = schoolSiteUrl(platform.id, text);
+        if (url === undefined) continue;
+        const parsed = new URL(url);
+        expect(parsed.protocol).toBe("https:");
+        expect(parsed.username + parsed.password + parsed.search + parsed.hash).toBe("");
+        expect(url.endsWith("/")).toBe(false);
+        // Saving the saved address again gives the same address, so editing a site is a no-op.
+        expect(schoolSiteUrl(platform.id, url)).toBe(url);
+      }
+    }
+  });
+
+  it("drops a token in the query of a pasted address", () => {
+    expect(schoolSiteUrl("canvas", "https://umich.instructure.com/courses/1?token=secret#x")).toBe(
+      "https://umich.instructure.com/courses/1",
+    );
+  });
+});
+
 describe("schoolSiteLogin", () => {
   it("saves the login on the site and also fills it on the platform's and the school's sign-in pages", () => {
     expect(
