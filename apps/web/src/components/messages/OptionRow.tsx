@@ -1,6 +1,8 @@
+import { useLingui } from "@lingui/react/macro";
 import { Button, cn } from "@rakazo/ui-web";
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
+import { useState } from "react";
 
 /** A lettered answer row for question cards; it only fills on hover or once chosen. */
 export function OptionRow({
@@ -36,5 +38,46 @@ export function OptionRow({
       <span className="flex-1">{children}</span>
       {selected ? <Check aria-hidden className="text-muted-foreground" /> : null}
     </Button>
+  );
+}
+
+/**
+ * The last row of a question card: the person's own answer instead of one of the options. It
+ * reads "Something else" until they type in it; Enter sends what they typed.
+ */
+export function OtherOptionRow({
+  letter,
+  disabled,
+  onSubmit,
+}: {
+  letter: string;
+  disabled?: boolean;
+  onSubmit: (text: string) => void;
+}) {
+  const { t } = useLingui();
+  const [text, setText] = useState("");
+  return (
+    <form
+      className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-md px-2 py-2 text-body-lg focus-within:bg-accent hover:bg-accent"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (text.trim()) onSubmit(text);
+      }}
+    >
+      <span
+        aria-hidden
+        className="grid size-7 shrink-0 place-items-center rounded-md border border-border bg-muted text-body-sm text-muted-foreground"
+      >
+        {letter}
+      </span>
+      <input
+        aria-label={t`Something else`}
+        placeholder={t`Something else`}
+        value={text}
+        disabled={disabled}
+        onChange={(event) => setText(event.target.value)}
+        className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground"
+      />
+    </form>
   );
 }

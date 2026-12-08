@@ -31,7 +31,7 @@ import { errorText } from "../../lib/query/user-error";
 import { BuiCard } from "../ai/primitives";
 import { MathText } from "./MathText";
 import { asMathAnswer } from "./math-answer";
-import { OptionRow } from "./OptionRow";
+import { OptionRow, OtherOptionRow } from "./OptionRow";
 import { RoutineApprovalDetail } from "./RoutineApprovalDetail";
 import { SecretAskCard } from "./SecretAskCard";
 
@@ -363,6 +363,13 @@ function PromptAskCard({
               )}
             </OptionRow>
           ))}
+          {askActions?.length && !answered && canAnswer ? (
+            <OtherOptionRow
+              letter={askOptionLetter(askActions.length)}
+              disabled={submitting}
+              onSubmit={(text) => void submitAnswer(asMathAnswer(text))}
+            />
+          ) : null}
           {answered ? (
             <span className="sr-only">{block.expired ? t`Expired` : t`Answered`}</span>
           ) : null}

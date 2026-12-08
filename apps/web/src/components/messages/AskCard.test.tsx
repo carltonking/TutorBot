@@ -1172,3 +1172,25 @@ it("typesets a written answer as it is typed and sends it as math", async () => 
   await act(async () => button("Send")?.click());
   expect(onAnswer).toHaveBeenCalledWith("$\\frac{x^2}{2}$");
 });
+
+it("sends the person's own answer to a question with options", async () => {
+  const onAnswer = vi.fn(async () => undefined);
+  await render(
+    {
+      kind: "ask",
+      text: "Which city?",
+      status: "pending",
+      actions: [
+        { id: "berlin", label: "Berlin" },
+        { id: "seoul", label: "Seoul" },
+      ],
+    },
+    undefined,
+    onAnswer,
+  );
+  await type("Something else", "Paris");
+  await act(async () => {
+    container.querySelector('input[aria-label="Something else"]')!.closest("form")!.requestSubmit();
+  });
+  expect(onAnswer).toHaveBeenCalledWith("Paris");
+});
