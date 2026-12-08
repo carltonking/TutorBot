@@ -321,7 +321,28 @@ export function assertPlotDataWithinLimits(spec: PlotSpec, data: unknown[] | und
 // empty chart with no error, which strands the calling model.
 const COLUMN_CHANNELS = ["x", "y", "x1", "x2", "y1", "y2", "fx", "fy"] as const;
 
+/**
+ * A spec is JSON, so a channel can't carry a function: `{"transform": "d=>d.x-1"}` or a
+ * `"d=>..."` string reaches Plot as plain text and draws nothing, with no error.
+ */
+function assertNoFunctionChannels(mark: PlotMarkSpec): void {
+  for (const [key, value] of Object.entries(mark.options ?? {})) {
+    const fn =
+      (typeof value === "string" && /^\s*(\(\s*\w*\s*\)|\w+)\s*=>/.test(value)) ||
+      (value !== null &&
+        typeof value === "object" &&
+        !Array.isArray(value) &&
+        "transform" in value);
+    if (fn) {
+      throw new Error(
+        `Mark "${mark.type}": ${key} is a function, which charts can't run. Compute it as a column in data and name that column instead.`,
+      );
+    }
+  }
+}
+
 function assertChannelsMatchColumns(mark: PlotMarkSpec, data: unknown[]): void {
+  assertNoFunctionChannels(mark);
   const first = data[0];
   if (!first || typeof first !== "object" || Array.isArray(first)) return;
   // A sparse first row can omit a column that later rows provide.

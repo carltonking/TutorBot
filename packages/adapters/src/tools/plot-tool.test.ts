@@ -564,6 +564,16 @@ describe("render_plot", () => {
     ).toThrow(/Unsupported mark type "image"/);
   });
 
+  it("rejects a channel written as a function, naming the fix", () => {
+    const rows = [{ lon: 0, lat: 0, dT: 1 }];
+    const rect = (options: Record<string, unknown>) =>
+      renderPlotSpecToSvg({ marks: [{ type: "rect", options }] }, rows, dom());
+    expect(() => rect({ x1: { transform: "d=>d.lon-1.5" }, y: "lat", fill: "dT" })).toThrow(
+      /x1 is a function.*Compute it as a column/,
+    );
+    expect(() => rect({ x: "d => d.lon", y: "lat" })).toThrow(/x is a function/);
+  });
+
   it("rejects empty data and channel names that match no column", () => {
     expect(() =>
       renderPlotSpecToSvg({ marks: [{ type: "barY", options: { x: "q", y: "v" } }] }, [], dom()),
