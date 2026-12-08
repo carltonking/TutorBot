@@ -124,7 +124,7 @@ export const conversationTools: ConnectorTool[] = [
   {
     name: "ask_user",
     description:
-      "Ask the user one question and wait. `options` (2-4) shows buttons; omit them for a written answer. Use this instead of asking in plain text. Write math as LaTeX: $...$, or $$ on its own lines. Put what they are deciding on, like a draft email, in `detail`.",
+      "Ask the user one question and wait. `options` (2-4) shows buttons; omit them for a written answer. A typed \"Something else\" row is always added; never add your own. Use this instead of asking in plain text. Write math as LaTeX: $...$, or $$ on its own lines. Put what they are deciding on, like a draft email, in `detail`.",
     inputSchema: {
       type: "object",
       properties: {

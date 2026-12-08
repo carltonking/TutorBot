@@ -911,7 +911,7 @@ it("leaves a typed reply in its message and marks a sent draft", async () => {
   expect(container.textContent).toContain("Sent");
 });
 
-it("dims the options a typed answer did not match", async () => {
+it("keeps a typed answer in the card as the chosen row and dims the options", async () => {
   await render({
     kind: "ask",
     text: "Which city?",
@@ -923,9 +923,10 @@ it("dims the options a typed answer did not match", async () => {
     ],
   });
   expect(container.querySelector('[data-testid="ask-answer"]')).toBeNull();
-  expect(container.textContent).not.toContain("Paris");
   expect(button("ABerlin")!.getAttribute("aria-pressed")).toBe("false");
   expect(button("BSeoul")!.getAttribute("aria-pressed")).toBe("false");
+  expect(button("CParis")!.getAttribute("aria-pressed")).toBe("true");
+  expect(container.querySelector('input[aria-label="Something else"]')).toBeNull();
 
   await render({
     kind: "ask",
@@ -1193,4 +1194,6 @@ it("sends the person's own answer to a question with options", async () => {
     container.querySelector('input[aria-label="Something else"]')!.closest("form")!.requestSubmit();
   });
   expect(onAnswer).toHaveBeenCalledWith("Paris");
+  // Once sent, what they wrote stays in the card as the chosen option.
+  expect(button("CParis")!.getAttribute("aria-pressed")).toBe("true");
 });

@@ -363,6 +363,18 @@ function PromptAskCard({
               )}
             </OptionRow>
           ))}
+          {/* An answer the person typed under "Something else" stays in the card, chosen, as
+              its own lettered row, the same way a clicked option stays marked. */}
+          {askActions?.length && answered && displayedAnswer && !chosenOption ? (
+            <OptionRow
+              letter={askOptionLetter(askActions.length)}
+              selected
+              disabled
+              onClick={() => {}}
+            >
+              <MathText>{displayedAnswer}</MathText>
+            </OptionRow>
+          ) : null}
           {askActions?.length && !answered && canAnswer ? (
             <OtherOptionRow
               letter={askOptionLetter(askActions.length)}

@@ -10,7 +10,7 @@ export const teachingTools: ConnectorTool[] = [
   {
     name: QUIZ_TOOL,
     description:
-      "Ask the learner one graded question on a concept and wait. practice needs the concept taught; diagnostic probes what they know, at most 3 per concept. `options` (2-4) shows buttons; omit them for a written answer. Write math as LaTeX: $...$, or $$ on its own lines.",
+      "Ask the learner one graded question on a concept and wait. practice needs the concept taught; diagnostic probes what they know, at most 3 per concept. `options` (2-4) shows buttons; omit them for a written answer. A typed \"Something else\" row is always added; never add your own. Write math as LaTeX: $...$, or $$ on its own lines.",
     inputSchema: {
       type: "object",
       properties: {
