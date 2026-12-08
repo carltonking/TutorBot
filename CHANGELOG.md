@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.13] - 2026-12-08
+
+### Added
+
+- School sites in Connect apps: pick your platform (Canvas, Google Classroom, Brightspace, Blackboard, Moodle, Schoology or another), enter your school's address and sign in once. Every bot can then open the site and sign in with your saved login, and hands it to you for Duo or two-factor.
+- A question with options ends with "Something else", where you can type your own answer.
+- A bot's avatar can use any color from the color picker.
+
+### Fixed
+
+- A bot's folders show as one row each, and you can remove a whole folder at once. Adding a folder again uploads only files the bot doesn't have, and extra copies are removed.
+- The Counselor can list, brief and message the tutors it oversees.
+
 ## [0.17.12] - 2026-12-07
 
 ### Fixed
