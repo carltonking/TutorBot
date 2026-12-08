@@ -144,7 +144,12 @@ export async function syncAssignmentsFromHtml(
 ) {
   const site = platformForPage(page.url, await loadSchoolSites(deps.prisma, run.owner));
   if (!site) return { error: NOT_A_SCHOOL_SITE };
-  const result = readAssignmentPage({ html: page.html, url: page.url, now: new Date(), timeZone });
+  const result = await readAssignmentPage({
+    html: page.html,
+    url: page.url,
+    now: new Date(),
+    timeZone,
+  });
   if (!result) return { error: NO_READER };
   const readings = result.readings.map((reading) => {
     const url = reading.url ? assignmentDeepLink(reading.url, site.host) : undefined;

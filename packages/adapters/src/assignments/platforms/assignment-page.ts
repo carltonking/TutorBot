@@ -1,7 +1,6 @@
 import type { AssignmentPlatformId } from "@rakazo/contracts";
 import type { AssignmentReading } from "@rakazo/core";
 import { assignmentPlatform, hostWithin } from "@rakazo/core";
-import { JSDOM } from "jsdom";
 import { BRIGHTSPACE_ASSIGNMENT_LIST_PATH, readBrightspace } from "./brightspace.js";
 import { readCengage } from "./cengage.js";
 import { readGradescope } from "./gradescope.js";
@@ -87,12 +86,12 @@ function detectPlatform(
  * Reads the assignments shown on a saved page of a supported platform. The page is parsed with
  * scripts off, so nothing in it runs. Undefined when no parser recognises the page.
  */
-export function readAssignmentPage(input: {
+export async function readAssignmentPage(input: {
   html: string;
   url: string;
   now: Date;
   timeZone: string;
-}): AssignmentPageResult | undefined {
+}): Promise<AssignmentPageResult | undefined> {
   if (!URL.canParse(input.url)) return undefined;
   const url = new URL(input.url);
 
@@ -111,6 +110,8 @@ export function readAssignmentPage(input: {
       : undefined;
   }
 
+  // jsdom is loaded only when a page is actually read (it is an optional, heavy package).
+  const { JSDOM } = await import("jsdom");
   const { document } = new JSDOM(input.html, { url: url.href }).window;
   const platform = detectPlatform(url, () => Boolean(document.querySelector("#mtevo-ui")));
   if (!platform) return undefined;
