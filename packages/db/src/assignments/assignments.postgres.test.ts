@@ -3,7 +3,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PrismaClient } from "../database/client.js";
 import { createDb } from "../database/client.js";
 import { asSystem } from "../database/row-security.js";
-import { saveAssignmentReadings, updateAssignmentStudentFields } from "./assignments.js";
+import {
+  claimAssignmentSync,
+  getAssignmentSync,
+  saveAssignmentReadings,
+  updateAssignmentStudentFields,
+} from "./assignments.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 const describePostgres = process.env.VERIFY_DATABASE && databaseUrl ? describe : describe.skip;
@@ -80,5 +85,19 @@ describePostgres("assignments (PostgreSQL)", () => {
     await saveAssignmentReadings(prisma, student, readings(2));
     await saveAssignmentReadings(prisma, student, []);
     expect(await prisma.assignment.count({ where: student })).toBe(5);
+  });
+
+  it("starts one sync when Sync now is pressed several times at once", async () => {
+    const student = owner();
+    const isRunning = async (tx: Pick<PrismaClient, "assignmentSync">) =>
+      (await getAssignmentSync(tx, student))?.state === "running";
+    const started = await Promise.all(
+      Array.from({ length: 5 }, () => claimAssignmentSync(prisma, student, isRunning)),
+    );
+    expect(started.filter(Boolean)).toHaveLength(1);
+    expect(await getAssignmentSync(prisma, student)).toMatchObject({
+      state: "running",
+      runId: null,
+    });
   });
 });

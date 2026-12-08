@@ -207,6 +207,29 @@ export function startAssignmentSync(
   });
 }
 
+/**
+ * Starts a sync for the student unless one is already running, deciding under a lock so two
+ * "Sync now" presses at the same moment (a double click, two open tabs) start one sync, not two
+ * Counselor runs. `isRunning` reads the current sync inside the lock; when nothing is running,
+ * the row is marked running (with no run yet) before the lock is released, so the press that
+ * waited on the lock sees it running. Returns whether this call started the sync.
+ */
+export async function claimAssignmentSync<Tx extends Pick<PrismaClient, "assignmentSync">>(
+  prisma: { $transaction<T>(work: (tx: Tx) => Promise<T>): Promise<T> },
+  owner: AssignmentOwner,
+  isRunning: (tx: Tx) => Promise<boolean>,
+  now: Date = new Date(),
+): Promise<boolean> {
+  return prisma.$transaction(async (tx) => {
+    // Held until this transaction ends; only this student's syncs wait on it.
+    await (tx as unknown as Pick<PrismaClient, "$executeRaw">).$executeRaw`
+      SELECT pg_advisory_xact_lock(hashtextextended(${`assignment-sync:${owner.spaceId}:${owner.userId}`}, 0))`;
+    if (await isRunning(tx)) return false;
+    await startAssignmentSync(tx, owner, null, now);
+    return true;
+  });
+}
+
 /** Some assignments were saved: the dashboard's "Last synced" moves on. */
 export function markAssignmentsSynced(
   prisma: Pick<PrismaClient, "assignmentSync">,

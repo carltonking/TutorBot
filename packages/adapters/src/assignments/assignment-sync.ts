@@ -24,6 +24,9 @@ import { savedSchoolSite, schoolSite, vaultFields } from "../secrets/vault/vault
 /** A run still at work: anything else has ended, whether or not it reported. */
 const LIVE_RUN_STATUSES = new Set(["queued", "leased", "running", "waiting_input"]);
 
+/** How long Sync now may take to start the Counselor's run after marking the sync running. */
+const SYNC_START_MS = 2 * 60_000;
+
 export const SYNC_STOPPED_REASON = "The sync stopped before it finished. Try Sync now again.";
 export const SYNC_SIGN_IN_REASON =
   "A school site is waiting for you to sign in. Open the Counselor to finish.";
@@ -79,7 +82,15 @@ export async function assignmentSyncStatus(
   ]);
   let state = (row?.state ?? "never") as AssignmentSyncStatus["state"];
   let reason = row?.reason ?? null;
-  if (row && state === "running" && row.runId) {
+  if (row && state === "running" && !row.runId) {
+    // Sync now marks the sync running before it starts the Counselor's run. A sync still
+    // without a run a while later never got one (the server stopped in between): it is over.
+    const claimedAt = row.startedAt?.getTime() ?? 0;
+    if (Date.now() - claimedAt > SYNC_START_MS) {
+      state = "failed";
+      reason = SYNC_STOPPED_REASON;
+    }
+  } else if (row && state === "running" && row.runId) {
     const run = await prisma.run.findFirst({
       where: { id: row.runId, spaceId: owner.spaceId },
       select: { status: true },

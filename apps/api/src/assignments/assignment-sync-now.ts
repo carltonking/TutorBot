@@ -3,6 +3,7 @@ import {
   findCounselor,
   loadSchoolSites,
   postRoutineNotice,
+  SYNC_STOPPED_REASON,
   wakeRun,
 } from "@rakazo/adapters";
 import type { Actor, AssignmentSyncStatus } from "@rakazo/contracts";
@@ -13,7 +14,7 @@ import {
   ASSIGNMENT_SYNC_ROUTINE_PROMPT,
   ClientError,
 } from "@rakazo/core";
-import { startAssignmentSync } from "@rakazo/db";
+import { claimAssignmentSync, finishAssignmentSync, startAssignmentSync } from "@rakazo/db";
 import type { RouterDeps } from "../router.js";
 import type { RouterContext } from "../routes/context.js";
 import {
@@ -85,14 +86,30 @@ export async function syncAssignmentsNow(
   if (!counselor) throw new ClientError("NOT_FOUND", NO_COUNSELOR);
   if (!(await loadSchoolSites(deps.prisma, owner)).length)
     throw new ClientError("BAD_REQUEST", NO_SCHOOL_SITES);
-  const current = await assignmentSyncStatus(deps.prisma, owner);
-  if (current.state === "running") return current;
-  const routine = await syncRoutine(deps, repos, actor, counselor.id, timezone);
-  const target = await routineRunNowTarget(deps.prisma, repos, actor, routine.id);
-  const run = await deps.prisma.$transaction((tx) =>
-    createRoutineTestRun(tx, actor, target, routine.prompt, undefined),
+  // Checking and marking the sync as running happen under one lock, so two presses at once
+  // (a double click, two tabs) start one Counselor run instead of two. The press that loses
+  // just answers with the sync the other one started.
+  const started = await claimAssignmentSync(
+    deps.prisma,
+    owner,
+    async (tx) => (await assignmentSyncStatus(tx, owner)).state === "running",
   );
-  await startAssignmentSync(deps.prisma, owner, run.id);
-  await wakeRun(deps.jobs, run.id);
+  if (!started) return assignmentSyncStatus(deps.prisma, owner);
+  try {
+    const routine = await syncRoutine(deps, repos, actor, counselor.id, timezone);
+    const target = await routineRunNowTarget(deps.prisma, repos, actor, routine.id);
+    const run = await deps.prisma.$transaction((tx) =>
+      createRoutineTestRun(tx, actor, target, routine.prompt, undefined),
+    );
+    await startAssignmentSync(deps.prisma, owner, run.id);
+    await wakeRun(deps.jobs, run.id);
+  } catch (error) {
+    // The sync was marked running above; say it stopped instead of leaving it "running".
+    await finishAssignmentSync(deps.prisma, owner, {
+      state: "failed",
+      reason: SYNC_STOPPED_REASON,
+    });
+    throw error;
+  }
   return assignmentSyncStatus(deps.prisma, owner);
 }
