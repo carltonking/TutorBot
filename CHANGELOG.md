@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.11] - 2026-12-07
+
+### Added
+
+- A folder added to a bot in the desktop app stays linked: files you add, change or delete there update the bot's sources while TutorBot is open, and at its next launch.
+
 ## [0.17.10] - 2026-12-07
 
 ### Added
