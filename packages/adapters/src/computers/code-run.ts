@@ -108,7 +108,11 @@ function outputStream(max: number) {
     add(data: string) {
       if (text.length + data.length <= max) text += data;
       else {
-        text += data.slice(0, Math.max(0, max - text.length));
+        let kept = data.slice(0, Math.max(0, max - text.length));
+        // Don't keep half of an emoji or other character made of two UTF-16 units: a lone half
+        // shows as a broken character and is not valid text to send on to the tutor.
+        if (/[\uD800-\uDBFF]$/.test(kept)) kept = kept.slice(0, -1);
+        text += kept;
         cut = true;
       }
     },

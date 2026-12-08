@@ -126,4 +126,17 @@ describe("runCodeOnComputer", () => {
     expect(result).toMatchObject({ status: "ran", exitCode: null, truncated: true });
     expect(result.status === "ran" && result.stdout).toBe("x".repeat(50));
   });
+
+  it("cuts long output between characters, never inside an emoji", async () => {
+    const { target } = fakeComputer(async function* () {
+      yield { type: "stdout", data: "a\u{1F600}\u{1F600}" };
+      yield { type: "exit", code: 0 };
+    });
+    const result = await runCodeOnComputer(
+      target,
+      { language: "python", code: "print('a' + 'U0001F600' * 2)" },
+      { timeoutMs: 20_000, maxOutputChars: 2 },
+    );
+    expect(result).toMatchObject({ status: "ran", stdout: "a", truncated: true });
+  });
 });
