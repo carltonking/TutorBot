@@ -354,6 +354,15 @@ describe.runIf(process.env.VERIFY_LOCAL_VM === "1")("AppleContainerSandboxProvid
         if (process.env.LOCAL_VM_SCREENSHOT) {
           writeFileSync(process.env.LOCAL_VM_SCREENSHOT, observation.image);
         }
+        // The page browser reads a page's markup, as the assignment sync does.
+        const botContext = { ...context, botId: "live-bot" };
+        await provider.pageBrowser(
+          computer,
+          { command: "navigate", url: "https://example.com" },
+          botContext,
+        );
+        const page_ = await provider.pageBrowser(computer, { command: "page_html" }, botContext);
+        expect(JSON.stringify(page_)).toContain("Example Domain");
         const screen = await provider.connectScreen(
           computer,
           { view: "stream" },

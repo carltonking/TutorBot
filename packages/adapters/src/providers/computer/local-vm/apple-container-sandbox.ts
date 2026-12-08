@@ -4,7 +4,7 @@ import { createServer } from "node:net";
 import { networkInterfaces } from "node:os";
 import type { Readable } from "node:stream";
 import { setTimeout as sleep } from "node:timers/promises";
-import type { AdapterContext, ComputerRef } from "@rakazo/adapter-kit";
+import type { AdapterContext, ComputerRef, PageBrowserCommand } from "@rakazo/adapter-kit";
 import { SandboxUnavailableError } from "@rakazo/adapter-kit";
 import { COMPUTER_CACHE_ENV } from "@rakazo/core/node/desktop-runtime";
 import { getLogger } from "@rakazo/logging";
@@ -340,6 +340,11 @@ export class AppleContainerSandboxProvider extends ImageComputerSandbox {
 
   protected async relayBindHost() {
     return "0.0.0.0";
+  }
+
+  /** The image's page browser, so bots read pages (and the assignment sync reads lists) directly. */
+  async pageBrowser(computer: ComputerRef, request: PageBrowserCommand, context: AdapterContext) {
+    return this.desktops.pageBrowser(computer, request, context);
   }
 
   protected override async screenEndpoint(

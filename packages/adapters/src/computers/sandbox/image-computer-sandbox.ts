@@ -1,3 +1,4 @@
+import { Readable } from "node:stream";
 import type {
   AdapterContext,
   AdapterDescriptor,
@@ -15,6 +16,8 @@ import type { RawExec } from "./exec-computer.js";
 import { ExecComputer, COMPUTER_IMAGE_WORKSPACE as WORKSPACE } from "./exec-computer.js";
 
 const DISPLAY_START = 20;
+/** Above the page browser's own output limit, so LinuxDesktop reports an oversized page itself. */
+const PAGE_BROWSER_OUTPUT_BYTES = 1024 * 1024;
 /** The image's screen gateway, which answers once the computer is up. */
 export const READY_PORT = 6080;
 /** The first screen's ports; later screens take the ones after it. */
@@ -49,6 +52,18 @@ export abstract class ImageComputerSandbox extends LinuxDesktopSandbox implement
       }),
       run: (computer, command, context) =>
         this.shell.run(computer, ["bash", "-c", command], context),
+      // The page browser's request goes over stdin, since saved logins ride in it.
+      runWithInput: async (computer, command, input, timeoutMs, context) => {
+        const result = await this.shell.collect(
+          computer,
+          ["bash", "-c", command],
+          context,
+          PAGE_BROWSER_OUTPUT_BYTES,
+          Readable.from([input]),
+          timeoutMs,
+        );
+        return { code: result.code, stdout: result.stdout.toString("utf8") };
+      },
       // Stock vnc.html reads localStorage, which throws in the opaque origin of the sandboxed
       // screen frame and leaves a black screen; the image's embed.html works there.
       screenUrl: async (computer, port, context) => {
