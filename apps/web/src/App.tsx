@@ -86,6 +86,10 @@ const NotFoundPage = lazyComponent(() =>
 const ArtifactsPage = lazyComponent(() =>
   import("./pages/space/Artifacts").then((module) => module.ArtifactsPage),
 );
+// The Assignments dashboard loads only when opened, so it adds nothing to startup.
+const AssignmentsPage = lazyComponent(() =>
+  import("./pages/assignments/assignments-page").then((module) => module.AssignmentsPage),
+);
 const BoardPage = lazyComponent(() =>
   import("./pages/space/Board").then((module) => module.BoardPage),
 );
@@ -452,6 +456,7 @@ function SessionApp() {
                 </Route>
                 <Route element={<CallLayout />}>
                   <Route path="/onboarding/:step?" element={<OnboardingPage />} />
+                  <Route path="/app/assignments" element={<AssignmentsPage />} />
                   <Route path="/app/artifacts" element={<ArtifactsPage />} />
                   <Route path="/app/artifacts/:artifactId" element={<ArtifactsPage />} />
                   <Route path="/app/x/:linkId" element={<NavLinkPage />} />

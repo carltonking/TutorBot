@@ -30,6 +30,9 @@ const READS: Record<ReadChangeKind, readonly Procedure[]> = {
     ["runs", "list"],
     ["routines", "history"],
     ["usage", "breakdown"],
+    // A sync run that ends without reporting shows as stopped.
+    ["assignments", "list"],
+    ["assignments", "syncStatus"],
   ],
   routines: [["routines", "list"]],
   nativeCalendar: [],
@@ -40,6 +43,10 @@ const READS: Record<ReadChangeKind, readonly Procedure[]> = {
   ],
   artifacts: [["artifacts", "listSpace"]],
   sources: [["sources", "list"]],
+  assignments: [
+    ["assignments", "list"],
+    ["assignments", "syncStatus"],
+  ],
   pages: [
     ["pages", "get"],
     ["pages", "list"],

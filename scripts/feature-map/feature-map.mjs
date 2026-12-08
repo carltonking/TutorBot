@@ -536,6 +536,14 @@ export const areas = [
         status: "missing",
       },
       {
+        id: "assignments",
+        name: "See synced assignments, courses and due dates",
+        web: ["/app/assignments"],
+        mobile: [],
+        exact: [],
+        status: "missing",
+      },
+      {
         id: "tool-servers",
         name: "Tool servers, plugins and tool sources",
         web: ["overlay:mcp", "/admin/plugins"],

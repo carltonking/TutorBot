@@ -1,0 +1,215 @@
+// @vitest-environment jsdom
+import { i18n } from "@lingui/core";
+import type { Assignment, AssignmentDashboard } from "@rakazo/contracts";
+import { flush } from "@rakazo/core/test-async";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import { act } from "react";
+import type { Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+// A fake RPC client: every page and dialog call goes to these mocks instead of a server.
+const assignments = vi.hoisted(() => ({
+  list: vi.fn(),
+  update: vi.fn(),
+  syncStatus: vi.fn(),
+  syncNow: vi.fn(),
+}));
+
+vi.mock("../../lib/query/rpc", () => ({
+  rpc: { assignments },
+  rpcForSpace: () => ({ assignments }),
+  createSpaceRpc: () => ({ assignments }),
+  selectedSpaceId: () => null,
+}));
+// The Lingui macros compile away in the app; here `Trans` shows its English children as they are.
+vi.mock("@lingui/react/macro", () => {
+  const t = (parts: TemplateStringsArray, ...values: unknown[]) =>
+    parts.reduce((text, part, index) => `${text}${index > 0 ? values[index - 1] : ""}${part}`, "");
+  return {
+    useLingui: () => ({ t, i18n: { locale: "en" } }),
+    Trans: ({ children }: { children: ReactNode }) => children,
+  };
+});
+
+import { AssignmentDetailDialog } from "./assignment-detail-dialog";
+import { AssignmentsPage } from "./assignments-page";
+
+const stamp = "2026-12-01T00:00:00.000Z";
+const homework: Assignment = {
+  id: "assignment-1",
+  courseId: "course-1",
+  platform: "gradescope",
+  platformName: "Gradescope",
+  title: "Problem Set 14",
+  type: "homework",
+  // Always a few days ahead, so the page (which reads the real clock) lists it as upcoming.
+  dueAt: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),
+  status: "not_started",
+  completed: false,
+  score: null,
+  points: 10,
+  url: "https://example.edu/assignments/14",
+  firstSeenAt: stamp,
+  lastSeenAt: stamp,
+  lastSyncedAt: stamp,
+  estimatedMinutes: 45,
+  priority: "auto",
+  notes: "",
+};
+
+let container: HTMLDivElement;
+let root: Root;
+
+beforeEach(() => {
+  i18n.load("en", {});
+  i18n.activate("en");
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  for (const mock of Object.values(assignments)) mock.mockReset();
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+});
+
+afterEach(async () => {
+  await act(async () => root.unmount());
+  container.remove();
+  vi.unstubAllGlobals();
+});
+
+async function render(children: ReactNode) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>{children}</MemoryRouter>
+      </QueryClientProvider>,
+    ),
+  );
+  await act(flush);
+}
+
+function byTestId<T extends HTMLElement = HTMLElement>(testId: string): T {
+  const found = document.querySelector<T>(`[data-testid="${testId}"]`);
+  if (!found) throw new Error(`Missing element: ${testId}`);
+  return found;
+}
+
+function button(name: string) {
+  const found = [...document.querySelectorAll("button")].find(
+    (item) => item.textContent === name || item.getAttribute("aria-label") === name,
+  );
+  if (!found) throw new Error(`Missing button: ${name}`);
+  return found;
+}
+
+async function click(target: HTMLElement) {
+  await act(async () => target.click());
+  await act(flush);
+}
+
+/** Types into a field the way React notices: set the DOM value, then fire an input event. */
+async function type(target: HTMLInputElement | HTMLTextAreaElement, value: string) {
+  await act(async () => {
+    const proto = Object.getPrototypeOf(target) as object;
+    Object.getOwnPropertyDescriptor(proto, "value")?.set?.call(target, value);
+    target.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+/** The dialog's field labelled `label`, found through its label as a person would. */
+function field<T extends HTMLElement>(label: string): T {
+  const labelled = [...byTestId("assignment-detail").querySelectorAll("label")].find(
+    (item) => item.textContent === label,
+  );
+  if (!labelled) throw new Error(`Missing field: ${label}`);
+  return document.getElementById(labelled.htmlFor) as T;
+}
+
+it("saves only the student's own fields from the detail dialog", async () => {
+  assignments.update.mockResolvedValue({ ...homework, estimatedMinutes: 90 });
+  const onClose = vi.fn();
+  await render(
+    <AssignmentDetailDialog assignment={homework} course={undefined} onClose={onClose} />,
+  );
+
+  await type(field<HTMLInputElement>("Estimated minutes"), "90");
+  await act(async () => byTestId("assignment-priority").click());
+  const low = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+    (option) => option.textContent === "Low",
+  );
+  await click(low!);
+  await type(field<HTMLTextAreaElement>("My notes"), "Start with question 3");
+  await click(button("Save changes"));
+
+  expect(assignments.update).toHaveBeenCalledTimes(1);
+  expect(assignments.update.mock.calls[0]?.[0]).toEqual({
+    assignmentId: "assignment-1",
+    estimatedMinutes: 90,
+    priority: "low",
+    notes: "Start with question 3",
+  });
+  await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
+});
+
+it("does not save an estimate that is not a whole number of minutes", async () => {
+  await render(
+    <AssignmentDetailDialog assignment={homework} course={undefined} onClose={vi.fn()} />,
+  );
+  await type(field<HTMLInputElement>("Estimated minutes"), "2.5");
+  expect(button("Save changes").disabled).toBe(true);
+});
+
+it("points to School sites when none are saved", async () => {
+  const empty: AssignmentDashboard = {
+    courses: [],
+    assignments: [],
+    sync: {
+      state: "never",
+      reason: null,
+      startedAt: null,
+      lastSyncedAt: null,
+      hasSchoolSites: false,
+      counselorBotId: "counselor-1",
+    },
+  };
+  assignments.list.mockResolvedValue(empty);
+  await render(<AssignmentsPage />);
+
+  const emptyState = byTestId("assignments-no-sites");
+  expect(emptyState.textContent).toContain("No school sites yet");
+  expect(emptyState.querySelector("a")?.getAttribute("href")).toBe("/app?integrations");
+  // Nothing to sync from yet, so the header offers no Sync now.
+  expect(document.querySelector('[data-testid="assignments-sync-now"]')).toBeNull();
+});
+
+it("shows a synced course, its next assignment and its row, and opens the row's details", async () => {
+  assignments.list.mockResolvedValue({
+    courses: [
+      {
+        id: "course-1",
+        name: "Calculus",
+        code: "MATH 101",
+        term: "Fall 2026",
+        platforms: [{ id: "gradescope", name: "Gradescope" }],
+      },
+    ],
+    assignments: [homework],
+    sync: {
+      state: "done",
+      reason: null,
+      startedAt: stamp,
+      lastSyncedAt: stamp,
+      hasSchoolSites: true,
+      counselorBotId: "counselor-1",
+    },
+  } satisfies AssignmentDashboard);
+  await render(<AssignmentsPage />);
+
+  expect(byTestId("course-card").textContent).toContain("MATH 101, Gradescope");
+  expect(byTestId("next-up").textContent).toContain("Problem Set 14");
+  await click(byTestId("assignment-row"));
+  expect(byTestId("assignment-detail").textContent).toContain("Problem Set 14");
+});
