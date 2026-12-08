@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.14] - 2026-12-08
+
+### Added
+
+- A code editor in the chat. A tutor can open one for you to write, edit and run code, or you can open one yourself from the / menu. Run uses the bot's computer and supports Python, JavaScript, TypeScript, Java, C, C++ and SQL. Send to tutor posts your code and its output for review.
+- Tutors draw when a picture helps: diagrams for trees, flows and state machines, graphs, interactive pages, and Python figures for things like free-body diagrams and circuits. Tutors made earlier get this too.
+
+### Changed
+
+- An answered multiple-choice question shows only the answer you chose, clicked or typed, with its letter in the bot's color. While you type under "Something else", a send button appears.
+
+### Fixed
+
+- A tutor can quiz you again after a setup question was answered earlier in the chat.
+- Bots no longer add their own "Something else" option next to the built-in one.
+- Course files: UTF-16 text files, HTML text outside paragraphs, and emoji in long lines are read correctly.
+
 ## [0.17.13] - 2026-12-08
 
 ### Added
