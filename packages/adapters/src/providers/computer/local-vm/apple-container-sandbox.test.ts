@@ -5,6 +5,7 @@ import type { AdapterContext, ComputerRef, ProcessEvent } from "@rakazo/adapter-
 import { SandboxUnavailableError } from "@rakazo/adapter-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ExecComputer } from "../../../computers/sandbox/exec-computer.js";
+import { isSandboxGoneError } from "../../../computers/sandbox/sandbox-errors.js";
 import {
   assertSandboxReadLimit,
   assertSandboxWorkspaceContract,
@@ -249,6 +250,14 @@ describe("AppleContainerSandboxProvider", () => {
       ),
     ).rejects.toThrow(/needs a computer image with nft/);
     expect(fake.vms()).toEqual({});
+  });
+
+  it("reports a stopped VM as gone, so the computer is replaced", async () => {
+    const fake = fakeCli({ "rakazo-1": { botId: "bot-a", state: "stopped" } });
+    const error = await collect(
+      fake.provider.execute(ref("rakazo-1"), { argv: ["true"] }, context),
+    ).catch((caught: unknown) => caught);
+    expect(isSandboxGoneError(error)).toBe(true);
   });
 
   it("streams output and the exit code, and passes stdin", async () => {

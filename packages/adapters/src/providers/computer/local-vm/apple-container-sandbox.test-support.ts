@@ -21,7 +21,7 @@ if (command === "exec") {
   const [name, program, ...rest] = argv.slice(index);
   const stdin = argv.includes("--interactive") ? readStdin() : "";
   log(stdin);
-  if (state.vms[name]?.status.state !== "running") { process.stderr.write("not running"); process.exit(1); }
+  if (state.vms[name]?.status.state !== "running") { process.stderr.write("Error: container " + name + " is not running\\n"); process.exit(1); }
   if (program === "nft") {
     if (state.nftMissing) { process.stderr.write("exec failed: nft: not found"); process.exit(127); }
     if (rest[0] === "list") process.stdout.write("table inet rakazo {}\\n");

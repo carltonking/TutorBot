@@ -424,22 +424,46 @@ export class AppleContainerSandboxProvider extends ImageComputerSandbox {
       ],
       { stdio: ["pipe", "pipe", "pipe"] },
     );
+    const name = containerName(computer);
     const channel = new RawExecChannel(signal, timeoutMs, () => child.kill("SIGTERM"));
+    // Enough of stderr to tell the CLI's own refusal from the command's output.
+    let stderrHead = "";
     child.stdout.on("data", (data: Buffer) => channel.push({ type: "stdout", data }));
-    child.stderr.on("data", (data: Buffer) => channel.push({ type: "stderr", data }));
+    child.stderr.on("data", (data: Buffer) => {
+      if (stderrHead.length < 2048) stderrHead += data.toString();
+      channel.push({ type: "stderr", data });
+    });
     child.once("error", (error) => channel.stop(127, `${error.message}\n`));
-    child.once("close", (code) => channel.finish(code ?? 1));
+    child.once("close", (code) => {
+      // A VM stops when the Mac or the stack restarts; callers replace a gone computer.
+      if (code !== 0 && vmNotRunning(stderrHead, name)) {
+        channel.fail(sandboxNotFoundError(`VM computer ${name} is not running`));
+      } else {
+        channel.finish(code ?? 1);
+      }
+    });
     child.stdin.on("error", () => {});
     if (stdin) stdin.pipe(child.stdin);
     else child.stdin.end();
     try {
       yield* channel.drain();
+      if (channel.failure) throw channel.failure;
     } finally {
       channel.close();
       stdin?.unpipe(child.stdin);
       if (child.exitCode === null) child.kill("SIGTERM");
     }
   }
+}
+
+/** The `container exec` refusal for a VM that is stopped or was removed. */
+function vmNotRunning(stderr: string, name: string): boolean {
+  const first = stderr.trimStart().split("\n", 1)[0] ?? "";
+  return (
+    first.startsWith("Error: ") &&
+    (first.endsWith(`container ${name} is not running`) ||
+      first.endsWith(`container ${name} not found`))
+  );
 }
 
 function containerName(computer: ComputerRef): string {
