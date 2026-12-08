@@ -138,6 +138,29 @@ describe("source parsing under stress", () => {
     }
   });
 
+  it("keeps HTML text that sits in divs and spans, not only in paragraphs, under its heading", async () => {
+    // Pages saved from a learning platform often hold their text in plain divs.
+    const html = await parseSource(
+      "html",
+      text(
+        "<body><div>Course overview: read chapter 1.</div><h1>Week 1</h1><div>Limits and continuity.</div><div><span>Quiz on Friday.</span></div><h2>Week 2</h2>Derivatives<br>Chain rule<p>Practice set 2</p></body>",
+      ),
+    );
+    const all = html.chunks.map((chunk) => chunk.text).join("\n");
+    for (const expected of [
+      "Course overview: read chapter 1.",
+      "Limits and continuity.",
+      "Quiz on Friday.",
+      "Derivatives",
+      "Chain rule",
+      "Practice set 2",
+    ]) {
+      expect(all).toContain(expected);
+    }
+    expect(html.chunks.find((chunk) => chunk.text.includes("Limits"))?.locator).toBe("Week 1");
+    expect(html.chunks.find((chunk) => chunk.text.includes("Chain rule"))?.locator).toBe("Week 2");
+  });
+
   it("reads a large HTML page and a large DOCX within the limits", async () => {
     const rows = Array.from({ length: 3_000 }, (_, i) => `<p>Fact ${i}: cells divide.</p>`).join(
       "",
