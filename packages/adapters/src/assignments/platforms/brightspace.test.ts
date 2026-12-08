@@ -1,0 +1,125 @@
+import { JSDOM } from "jsdom";
+import { describe, expect, it } from "vitest";
+import { brightspaceDate, readBrightspace } from "./brightspace.js";
+
+const url = new URL(
+  "https://school.brightspace.com/d2l/lms/dropbox/user/folders_list.d2l?ou=100&isprv=0",
+);
+const now = new Date("2026-10-14T12:00:00Z");
+
+// Synthetic rows with the structure of a Brightspace assignment list.
+function row(
+  id: string,
+  completion = "Not Submitted",
+  score = "- / -",
+  date = "Due on Oct 15, 2026 11:59 PM",
+) {
+  return `<tr><th scope="row"><div class="d2l-foldername"><a href="/d2l/lms/dropbox/user/folder_submit_files.d2l?db=${id}&ou=100&session=secret">Task ${id}</a></div><div class="d2l-dates-text"><strong>${date}</strong></div></th><td>${completion}</td><td><div class="d2l-grades-score">${score}</div></td><td>Feedback: Unread</td></tr>`;
+}
+
+function read(rows: string, extra = "", source = url) {
+  const page = `<a class="d2l-navigation-s-link" href="/d2l/home/100">Sample course</a><table summary="List of assignments for this course"><tbody><tr><th scope="col">Assignment</th></tr>${rows}</tbody></table>${extra}`;
+  const { document } = new JSDOM(page, { url: source.href }).window;
+  return readBrightspace({ document, url: source, now, timeZone: "America/New_York" });
+}
+
+describe("readBrightspace", () => {
+  it("reads distinct ids, dates, scores and submission state", () => {
+    const { readings } = read(
+      row("1") + row("2", "1 Submission, 1 File") + row("3", "1 Submission, 1 File", "0 / 10"),
+    );
+    expect(readings).toHaveLength(3);
+    expect(readings[0]).toMatchObject({
+      courseName: "Sample course",
+      externalId: "assignment:1",
+      dueAt: "2026-10-16T03:59:00.000Z",
+      status: "not_started",
+    });
+    expect(readings[1]?.status).toBe("submitted");
+    expect(readings[2]).toMatchObject({ status: "graded", score: 0, points: 10 });
+  });
+
+  it("strips session parameters from deep links and keeps them on the page's own origin", () => {
+    const { readings } = read(row("1"));
+    expect(readings[0]?.url).toBe(
+      "https://school.brightspace.com/d2l/lms/dropbox/user/folder_submit_files.d2l?db=1&ou=100",
+    );
+    const elsewhere = row("2").replace('href="/d2l', 'href="https://evil.test/d2l');
+    expect(read(elsewhere).readings).toEqual([]);
+  });
+
+  it("imports closed assignments whose title is no longer a link", () => {
+    const closed = `<tr><th scope="row"><div class="d2l-foldername"><strong>Closed homework</strong></div><div class="d2l-dates-text">Due on Oct 1, 2026 11:59 PM</div></th><td><a href="/d2l/lms/dropbox/user/folders_history.d2l?ou=100&db=42">1 Submission</a></td><td><div class="d2l-grades-score">8 / 10</div></td></tr>`;
+    expect(read(closed).readings[0]).toMatchObject({
+      externalId: "assignment:42",
+      score: 8,
+      status: "graded",
+    });
+  });
+
+  it("does not mark a missing submission complete because of a zero score", () => {
+    expect(read(row("1", "Not Submitted", "0 / 10")).readings[0]).toMatchObject({
+      status: "not_started",
+      score: 0,
+    });
+  });
+
+  it("never invents a due date from an availability date", () => {
+    const { readings } = read(row("1", "", "", "Available until Oct 16, 2026 11:59 PM"));
+    expect(readings[0]?.dueAt).toBeUndefined();
+    expect(readings[0]?.status).toBe("unknown");
+  });
+
+  it("rejects home and submission pages with a warning", () => {
+    for (const path of [
+      "/d2l/home/100",
+      "/d2l/lms/dropbox/user/folder_submit_files.d2l?ou=100&db=1",
+    ]) {
+      const result = read(row("1"), "", new URL(path, url));
+      expect(result.readings).toEqual([]);
+      expect(result.warnings[0]).toContain("Assignments");
+    }
+  });
+
+  it("skips wrong-course links and deduplicates ids", () => {
+    expect(
+      read(row("1") + row("1") + row("2").replaceAll("ou=100", "ou=200")).readings,
+    ).toHaveLength(1);
+  });
+
+  it("reports pagination and unreadable deadlines", () => {
+    const result = read(
+      row("1", "", "", "Due on Tomorrow"),
+      '<select name="gridFolders_sl_pgS0"></select>',
+    );
+    expect(result.readings[0]?.dueAt).toBeUndefined();
+    expect(result.warnings.join(" ")).toContain("deadlines could not be read");
+    expect(result.warnings.join(" ")).toContain("Only this page");
+  });
+});
+
+describe("brightspaceDate", () => {
+  it("uses the given zone and resolves daylight saving per deadline", () => {
+    expect(brightspaceDate("Due on Oct 15, 2026 11:59 PM", "America/New_York")).toBe(
+      "2026-10-16T03:59:00.000Z",
+    );
+    expect(brightspaceDate("Due on Dec 15, 2026 11:59 PM", "America/New_York")).toBe(
+      "2026-12-16T04:59:00.000Z",
+    );
+    expect(brightspaceDate("Due on Dec 15, 2026 12:00 AM", "America/Los_Angeles")).toBe(
+      "2026-12-15T08:00:00.000Z",
+    );
+  });
+
+  it("rejects ambiguous formats, impossible dates and invalid zones", () => {
+    for (const raw of [
+      "Tomorrow",
+      "Oct 15, 2026",
+      "Feb 30, 2026 11:59 PM",
+      "Mar 8, 2026 2:30 AM",
+    ]) {
+      expect(brightspaceDate(raw, "America/New_York")).toBeUndefined();
+    }
+    expect(brightspaceDate("Oct 15, 2026 11:59 PM", "invalid")).toBeUndefined();
+  });
+});

@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+import { readAssignmentPage } from "./assignment-page.js";
+
+const base = { now: new Date("2026-10-14T12:00:00Z"), timeZone: "America/New_York" };
+
+describe("readAssignmentPage", () => {
+  it("returns undefined for a site no parser recognises", () => {
+    expect(
+      readAssignmentPage({ ...base, html: "<h1>Hi</h1>", url: "https://example.com/" }),
+    ).toBeUndefined();
+    expect(readAssignmentPage({ ...base, html: "", url: "not a url" })).toBeUndefined();
+  });
+
+  it("detects Gradescope by host and reads it", () => {
+    const html =
+      '<h1>Sample</h1><table id="assignments-student-table"><tbody><tr><th scope="row">PS 1</th><td class="submissionStatus">1 / 2</td></tr></tbody></table>';
+    const result = readAssignmentPage({
+      ...base,
+      html,
+      url: "https://www.gradescope.com/courses/9",
+    });
+    expect(result?.platform).toBe("gradescope");
+    expect(result?.readings[0]?.status).toBe("graded");
+  });
+
+  it("detects MindTap by the marker and plain Cengage without it", () => {
+    const url = "https://ng.cengage.com/index.html?deploymentId=1";
+    expect(readAssignmentPage({ ...base, html: '<div id="mtevo-ui"></div>', url })?.platform).toBe(
+      "mindtap",
+    );
+    expect(readAssignmentPage({ ...base, html: "<h1>Sample</h1>", url })?.platform).toBe("cengage");
+  });
+
+  it("reads Brightspace on any https school host and warns on its home page", () => {
+    const html = `<a class="d2l-navigation-s-link" href="/d2l/home/5">Sample course</a><table summary="List of assignments for this course"><tr><th scope="row"><a href="/d2l/lms/dropbox/user/folder_submit_files.d2l?db=9&ou=5">HW</a><div class="d2l-dates-text">Due on Oct 15, 2026 11:59 PM</div></th><td>Not Submitted</td></tr></table>`;
+    const url = "https://learn.example-college.edu/d2l/lms/dropbox/user/folders_list.d2l?ou=5";
+    const result = readAssignmentPage({ ...base, html, url });
+    expect(result?.platform).toBe("brightspace");
+    expect(result?.readings[0]).toMatchObject({
+      dueAt: "2026-10-16T03:59:00.000Z",
+      url: "https://learn.example-college.edu/d2l/lms/dropbox/user/folder_submit_files.d2l?db=9&ou=5",
+    });
+    const home = readAssignmentPage({
+      ...base,
+      html,
+      url: "https://school.brightspace.com/d2l/home/5",
+    });
+    expect(home?.readings).toEqual([]);
+    expect(home?.warnings.length).toBeGreaterThan(0);
+  });
+});
