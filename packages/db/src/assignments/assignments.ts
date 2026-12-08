@@ -1,6 +1,7 @@
 import type { AssignmentReading } from "@rakazo/core";
 import { assignmentCourseKey, assignmentSourceKey } from "@rakazo/core";
 import type { Prisma, PrismaClient } from "../database/client.js";
+import { isUniqueViolation } from "../database/prisma-errors.js";
 
 /** Whose dashboard: a student in one Space. Every read and write is limited to it. */
 export interface AssignmentOwner {
@@ -71,6 +72,22 @@ export function assignmentSyncCreate(
 }
 
 /**
+ * Runs an upsert, and runs it once more if another sync inserted the same row first. Prisma's
+ * upsert looks for the row and then inserts it, so two syncs of the same page at once (the
+ * routine and Sync now, or two save_assignments calls) can both miss the row and both insert:
+ * the second insert hits the unique key and would fail the whole save. On the retry the row is
+ * there, so the upsert takes its update path, which is what that sync meant to do.
+ */
+async function upsertRacingSyncs<T>(upsert: () => Promise<T>): Promise<T> {
+  try {
+    return await upsert();
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
+    return upsert();
+  }
+}
+
+/**
  * Saves what a sync read. Each assignment is upserted on (Space, student, platform, source key),
  * so saving the same page twice changes nothing new. Assignments the readings leave out are kept:
  * a sync that only reached some pages must never wipe the rest.
@@ -88,22 +105,24 @@ export async function saveAssignmentReadings(
     const key = assignmentCourseKey(reading);
     let courseId = courseIds.get(key);
     if (!courseId) {
-      const course = await prisma.assignmentCourse.upsert({
-        where: { spaceId_userId_key: { ...owner, key } },
-        create: {
-          ...owner,
-          key,
-          name: reading.courseName,
-          code: reading.courseCode ?? null,
-          term: reading.term ?? null,
-        },
-        // The first name seen stays; a code or term is filled in once some platform shows it.
-        update: {
-          ...(reading.courseCode ? { code: reading.courseCode } : {}),
-          ...(reading.term ? { term: reading.term } : {}),
-        },
-        select: { id: true },
-      });
+      const course = await upsertRacingSyncs(() =>
+        prisma.assignmentCourse.upsert({
+          where: { spaceId_userId_key: { ...owner, key } },
+          create: {
+            ...owner,
+            key,
+            name: reading.courseName,
+            code: reading.courseCode ?? null,
+            term: reading.term ?? null,
+          },
+          // The first name seen stays; a code or term is filled in once some platform shows it.
+          update: {
+            ...(reading.courseCode ? { code: reading.courseCode } : {}),
+            ...(reading.term ? { term: reading.term } : {}),
+          },
+          select: { id: true },
+        }),
+      );
       courseId = course.id;
       courseIds.set(key, courseId);
     }
@@ -112,11 +131,13 @@ export async function saveAssignmentReadings(
       spaceId_userId_platform_sourceKey: { ...owner, platform: reading.platform, sourceKey },
     };
     const existing = await prisma.assignment.findUnique({ where, select: { id: true } });
-    await prisma.assignment.upsert({
-      where,
-      create: assignmentSyncCreate(owner, reading, courseId, now),
-      update: assignmentSyncUpdate(reading, courseId, now),
-    });
+    await upsertRacingSyncs(() =>
+      prisma.assignment.upsert({
+        where,
+        create: assignmentSyncCreate(owner, reading, courseId, now),
+        update: assignmentSyncUpdate(reading, courseId, now),
+      }),
+    );
     if (existing) updated++;
     else added++;
   }
