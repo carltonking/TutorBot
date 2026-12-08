@@ -71,7 +71,11 @@ export function AssignmentDetailDialog({
   const [minutesText, setMinutesText] = useState(assignment.estimatedMinutes?.toString() ?? "");
   const [priority, setPriority] = useState<AssignmentPriority>(assignment.priority);
   const [notes, setNotes] = useState(assignment.notes);
-  const minutes = parseMinutes(minutesText);
+  // A number box holding text like "e" or "1e" reports an empty value, which looks the same as
+  // a blank box. The browser still knows the text is bad, so remember that and refuse to save,
+  // instead of quietly erasing the student's estimate.
+  const [minutesUnreadable, setMinutesUnreadable] = useState(false);
+  const minutes = minutesUnreadable ? undefined : parseMinutes(minutesText);
 
   // Saving sends only the student's own fields; platform fields are read-only on the server.
   const save = useSave({
@@ -147,6 +151,7 @@ export function AssignmentDetailDialog({
                   onChange={(event) => {
                     save.reset();
                     setMinutesText(event.target.value);
+                    setMinutesUnreadable(event.target.validity.badInput);
                   }}
                 />
               </Field>

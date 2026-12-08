@@ -162,6 +162,50 @@ it("does not save an estimate that is not a whole number of minutes", async () =
   expect(button("Save changes").disabled).toBe(true);
 });
 
+it("does not save an estimate outside 1 to 1440 minutes", async () => {
+  await render(
+    <AssignmentDetailDialog assignment={homework} course={undefined} onClose={vi.fn()} />,
+  );
+  const minutes = field<HTMLInputElement>("Estimated minutes");
+  for (const bad of ["0", "-5", "1441", "99999999999999999999"]) {
+    await type(minutes, bad);
+    expect(button("Save changes").disabled, bad).toBe(true);
+  }
+  for (const good of ["1", "1440", " 30 "]) {
+    await type(minutes, good);
+    expect(button("Save changes").disabled, good).toBe(false);
+  }
+});
+
+it("clears the estimate when the box is emptied on purpose", async () => {
+  assignments.update.mockResolvedValue(homework);
+  await render(
+    <AssignmentDetailDialog assignment={homework} course={undefined} onClose={vi.fn()} />,
+  );
+  await type(field<HTMLInputElement>("Estimated minutes"), "");
+  await click(button("Save changes"));
+  expect(assignments.update.mock.calls[0]?.[0]).toMatchObject({ estimatedMinutes: null });
+});
+
+it("does not erase the estimate when the box holds text the browser cannot read as a number", async () => {
+  await render(
+    <AssignmentDetailDialog assignment={homework} course={undefined} onClose={vi.fn()} />,
+  );
+  const minutes = field<HTMLInputElement>("Estimated minutes");
+  // In a browser, typing "e" into a number box leaves value "" but flags badInput.
+  Object.defineProperty(minutes, "validity", { value: { badInput: true }, configurable: true });
+  await type(minutes, "");
+  expect(button("Save changes").disabled).toBe(true);
+  expect(assignments.update).not.toHaveBeenCalled();
+});
+
+it("keeps notes within the length the server accepts", async () => {
+  await render(
+    <AssignmentDetailDialog assignment={homework} course={undefined} onClose={vi.fn()} />,
+  );
+  expect(field<HTMLTextAreaElement>("My notes").maxLength).toBe(4000);
+});
+
 it("points to School sites when none are saved", async () => {
   const empty: AssignmentDashboard = {
     courses: [],
