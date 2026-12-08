@@ -77,6 +77,9 @@ function setup(options: Partial<AuthEnv> = {}, hasMembership = true) {
     member: { findMany: vi.fn(async () => []) },
     messagingIdentity: { deleteMany: vi.fn(async () => ({})) },
     messagingLinkCode: { deleteMany: vi.fn(async () => ({})) },
+    apiKey: { deleteMany: vi.fn(async () => ({})) },
+    oauthAccessToken: { deleteMany: vi.fn(async () => ({})) },
+    oauthRefreshToken: { deleteMany: vi.fn(async () => ({})) },
     pageApp: { deleteMany: vi.fn(async () => ({})), updateMany: vi.fn(async () => ({})) },
     userDevice: { updateMany: vi.fn(async () => ({})) },
     passkey: { deleteMany: vi.fn(async () => ({})) },
@@ -2240,6 +2243,115 @@ describe.each(["google", "apple"] as const)("%s ordinary OAuth boundary", (provi
     const results = await Promise.all([callback(url), callback(url)]);
     expect(results.filter((r) => r.headers.get("location") === `${origin}/app`)).toHaveLength(1);
     expect((await callback(url)).headers.get("location")).toContain("error=");
+  });
+});
+
+describe("Google sign-in to an account with the same address", () => {
+  const email = "owner@gmail.com";
+  /** A password account for the address, signed in, whose mailbox proof is `verified`. */
+  async function passwordAccount(verified: boolean) {
+    setup({
+      email: undefined,
+      social: {
+        providers: [
+          {
+            id: "google",
+            name: "Google",
+            clientId: "offline-client",
+            clientSecret: "offline-secret",
+          },
+        ],
+      },
+    });
+    const signup = await request("/sign-up/email", {
+      email,
+      password: "test-password-123",
+      name: "Test",
+    });
+    expect(signup.status).toBe(200);
+    rows("user")[0]!.emailVerified = verified;
+    const provider = (await auth.$context).socialProviders.find((p) => p.id === "google")!;
+    // Replace only remote signing-key retrieval; verify signature, issuer, audience and nonce.
+    if (!provider.idToken || !("jwks" in provider.idToken)) throw new Error("Missing verifier");
+    provider.idToken.jwks = async () => publicKey as never;
+    return String(rows("session")[0]!.token);
+  }
+  async function google(claims: Record<string, unknown> = {}, link = false) {
+    const response = await request(link ? "/link-social" : "/sign-in/social", {
+      provider: "google",
+      callbackURL: `${origin}/app`,
+    });
+    expect(response.status).toBe(200);
+    const url = new URL(((await response.json()) as { url: string }).url);
+    const originalFetch = globalThis.fetch;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+        const endpoint = new URL(input instanceof Request ? input.url : String(input));
+        if (endpoint.hostname !== "oauth2.googleapis.com") return originalFetch(input, init);
+        return json({
+          access_token: "offline-access",
+          token_type: "Bearer",
+          expires_in: 300,
+          id_token: jwt({
+            iss: "https://accounts.google.com",
+            aud: "offline-client",
+            sub: "google-subject",
+            email,
+            email_verified: true,
+            nonce: url.searchParams.get("nonce"),
+            ...claims,
+          }),
+        });
+      }),
+    );
+    return request(`/callback/google?code=offline-code&state=${url.searchParams.get("state")}`);
+  }
+  const providers = () => rows("account").map((row) => row.providerId);
+
+  it("links Google to the verified account with that address and signs in", async () => {
+    const existing = await passwordAccount(true);
+    cookies = "";
+    expect((await google()).headers.get("location")).toBe(`${origin}/app`);
+    expect(rows("user")).toHaveLength(1);
+    expect(providers()).toEqual(["credential", "google"]);
+    expect(rows("session").map((row) => row.token)).toContain(existing);
+    expect(rows("session")).toHaveLength(2);
+  });
+
+  it("gives an unverified account to the Google address's owner and shuts its registrant out", async () => {
+    const squatter = await passwordAccount(false);
+    cookies = "";
+    expect((await google()).headers.get("location")).toBe(`${origin}/app`);
+    expect(rows("user")).toHaveLength(1);
+    expect(rows("user")[0]!.emailVerified).toBe(true);
+    expect(providers()).toEqual(["google"]);
+    expect(rows("session")).toHaveLength(1);
+    expect(rows("session")[0]!.token).not.toBe(squatter);
+    expect(
+      (
+        await request("/sign-in/email", { email, password: "test-password-123" }, undefined, {
+          cookie: null,
+        })
+      ).status,
+    ).toBe(401);
+  });
+
+  it("refuses an address Google has not verified", async () => {
+    const existing = await passwordAccount(false);
+    cookies = "";
+    expect((await google({ email_verified: false })).headers.get("location")).toContain("error=");
+    expect(rows("user")[0]!.emailVerified).toBe(false);
+    expect(providers()).toEqual(["credential"]);
+    expect(rows("session").map((row) => row.token)).toEqual([existing]);
+  });
+
+  it("still refuses a settings link to an unverified account", async () => {
+    const existing = await passwordAccount(false);
+    expect((await google({}, true)).headers.get("location")).toContain("error=");
+    expect(rows("user")[0]!.emailVerified).toBe(false);
+    expect(providers()).toEqual(["credential"]);
+    expect(rows("session").map((row) => row.token)).toEqual([existing]);
   });
 });
 

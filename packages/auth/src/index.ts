@@ -37,6 +37,7 @@ import {
   getOAuthState,
 } from "better-auth/api";
 import { parseSetCookieHeader } from "better-auth/cookies";
+import { revokeUnprovenAccountAccess } from "better-auth/db";
 import { emailOTP, lastLoginMethod, organization } from "better-auth/plugins";
 import {
   ACCOUNT_EXPORT_TOKEN_PREFIX,
@@ -444,13 +445,22 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
           return;
         }
         if (builtinSocial) {
-          // A verified provider email may join an account whose address is already verified.
-          if (source.action === "link-account") {
-            if (!verified) return { error: "unable_to_link_account" };
-            const target = await ctx.context.internalAdapter.findUserById(String(user.id));
-            if (!target?.emailVerified) return { error: "unable_to_link_account" };
-            if (target.email.toLowerCase() !== email) return { error: "email_does_not_match" };
-          }
+          if (source.action !== "link-account") return;
+          // Only a provider that proves the mailbox may join an account by its address.
+          if (!verified) return { error: "unable_to_link_account" };
+          const target = await ctx.context.internalAdapter.findUserById(String(user.id));
+          const explicitLink = Boolean((await getOAuthState())?.link);
+          if (!target || (explicitLink && !target.emailVerified))
+            return { error: "unable_to_link_account" };
+          if (target.email.toLowerCase() !== email) return { error: "email_does_not_match" };
+          if (!explicitLink && deactivated(target)) return { error: "ACCOUNT_DEACTIVATED" };
+          if (explicitLink || target.emailVerified) return;
+          // Sign-in found an account whose address nobody proved, and the provider proves it
+          // now. Whoever registered it first loses every way in before this link and its
+          // session exist; the address is marked verified only once all of it is gone.
+          await revokeUnprovenCredentials(prisma, target.id);
+          if (!(await revokeUnprovenAccountAccess(ctx, target.id))?.emailVerified)
+            return { error: "unable_to_link_account" };
           return;
         }
         if (source.action === "link-account") {
@@ -692,18 +702,21 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
           requireEmailVerification = policy.allowlist.length > 0;
         }
         const { findSession, updateUser } = ctx.context.internalAdapter;
-        // An SSO sign-in may find an account the directory made; validateUserInfo decides.
-        const directoryClaim = Boolean(env.directoryProvisioning) && isOidcCallback(ctx);
+        // An SSO sign-in may find an account the directory made, and a Google or Apple
+        // sign-in an account with the same address; validateUserInfo decides.
+        const emailMatch =
+          (Boolean(env.directoryProvisioning) && isOidcCallback(ctx)) ||
+          isBuiltinSocialCallback(ctx);
         // Return a request-local override; mutating the shared auth options
         // would leak a concurrent request's policy into another signup.
         return {
           context: {
             context: {
-              ...(policy || directoryClaim
+              ...(policy || emailMatch
                 ? {
                     options: {
                       ...(policy ? { emailAndPassword: { requireEmailVerification } } : {}),
-                      ...(directoryClaim
+                      ...(emailMatch
                         ? {
                             account: {
                               accountLinking: {
@@ -1040,6 +1053,9 @@ async function revokeUnprovenCredentials(prisma: PrismaClient, userId: string) {
     await tx.messagingIdentity.deleteMany({ where: { userId } });
     await tx.messagingLinkCode.deleteMany({ where: { userId } });
     await tx.pageApp.deleteMany({ where: { userId } });
+    await tx.apiKey.deleteMany({ where: { referenceId: userId } });
+    await tx.oauthAccessToken.deleteMany({ where: { userId } });
+    await tx.oauthRefreshToken.deleteMany({ where: { userId } });
     await tx.userDevice.updateMany({
       where: { userId, revokedAt: null },
       data: { revokedAt: new Date() },
@@ -1199,6 +1215,14 @@ export function isBlockedAuthPath(path: string): boolean {
 /** Set while the directory has turned the account off. */
 function deactivated(user: object): boolean {
   return "deactivatedAt" in user && Boolean(user.deactivatedAt);
+}
+
+function isBuiltinSocialCallback(
+  ctx: { path?: string; params?: Record<string, unknown> } | null | undefined,
+): boolean {
+  return (
+    ctx?.path === "/callback/:id" && (ctx.params?.id === "google" || ctx.params?.id === "apple")
+  );
 }
 
 function isOidcCallback(

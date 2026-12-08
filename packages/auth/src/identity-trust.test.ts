@@ -139,6 +139,9 @@ function fixture({
     member: { findMany: vi.fn(async () => []) },
     messagingIdentity: { deleteMany: vi.fn(async () => ({ count: 0 })) },
     messagingLinkCode: { deleteMany: vi.fn(async () => ({ count: 0 })) },
+    apiKey: { deleteMany: vi.fn(async () => ({ count: 0 })) },
+    oauthAccessToken: { deleteMany: vi.fn(async () => ({ count: 0 })) },
+    oauthRefreshToken: { deleteMany: vi.fn(async () => ({ count: 0 })) },
     pageApp: {
       deleteMany: vi.fn(async () => ({ count: 0 })),
       updateMany: vi.fn(async () => ({ count: 0 })),
@@ -1193,6 +1196,9 @@ describe("passkeys", () => {
     expect((await f.signInWithPasskey()).status).toBe(401);
     expect(f.prisma.messagingIdentity.deleteMany).toHaveBeenCalledWith({ where: { userId } });
     expect(f.prisma.messagingLinkCode.deleteMany).toHaveBeenCalledWith({ where: { userId } });
+    expect(f.prisma.apiKey.deleteMany).toHaveBeenCalledWith({ where: { referenceId: userId } });
+    expect(f.prisma.oauthAccessToken.deleteMany).toHaveBeenCalledWith({ where: { userId } });
+    expect(f.prisma.oauthRefreshToken.deleteMany).toHaveBeenCalledWith({ where: { userId } });
     expect(f.prisma.userDevice.updateMany).toHaveBeenCalledWith({
       where: { userId, revokedAt: null },
       data: { revokedAt: expect.any(Date) },
