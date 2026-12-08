@@ -105,6 +105,8 @@ export async function loadRunLoginRedactions(
 }
 
 const HTTPS_ONLY = "Website logins can only be filled on an HTTPS origin.";
+export const SIGN_IN_ONLY =
+  "This login keeps nothing to fill: the user signs in to this site themselves. Call request_takeover so they sign in.";
 
 /**
  * Resolve one field of a website login for a page fill: this run's login that wasn't saved under
@@ -221,6 +223,7 @@ export async function resolveLoginFill(input: {
   const now = Date.now();
   const code = key && totpCode(key, now);
   const field = code ? { value: code, hidden: true } : findLoginField(fields, input.field);
+  if (!field && !fields.length) return { error: SIGN_IN_ONLY };
   if (!field) {
     return {
       error: `This login has no field named ${JSON.stringify(input.field)}. Its fields: ${fields.map((entry) => entry.label).join(", ")}.`,

@@ -12,6 +12,7 @@ import {
   encodeLoginSecret,
   LOGIN_FIELD_LIMIT,
   LoginFieldLabels,
+  LoginSecretValue,
   loginCardFields,
   normalizeOneTimeCode,
   OneTimeCodeTarget,
@@ -231,8 +232,11 @@ describe("login credentials", () => {
     ]);
   });
 
+  it("keeps a login with no fields, for a site the person signs in to themselves", () => {
+    expect(LoginSecretValue.safeParse({ fields: [] }).success).toBe(true);
+  });
+
   it.each([
-    ["no fields", { fields: [] }],
     ["an empty value", { fields: [{ label: "Code", value: "", hidden: true }] }],
     ["a blank visible value", { fields: [{ label: "ID", value: "  ", hidden: false }] }],
     ["an empty label", { fields: [{ label: " ", value: "fake", hidden: true }] }],

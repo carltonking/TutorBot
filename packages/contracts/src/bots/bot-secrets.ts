@@ -361,7 +361,8 @@ export function authenticatorKey(text: string): AuthenticatorKey | undefined {
 
 export const LoginSecretValue = z
   .object({
-    fields: z.array(LoginField).min(1).max(LOGIN_FIELD_LIMIT),
+    /** None for a site the person signs in to themselves, such as with Google or their school's SSO. */
+    fields: z.array(LoginField).max(LOGIN_FIELD_LIMIT),
     /** The authenticator key, opt-in; never typed itself, only the code it makes. */
     otp: z
       .string()

@@ -36,12 +36,17 @@ import { ConnectorIcon } from "./parts";
 
 type SchoolSiteItem = BotSecretMetadata & { school: NonNullable<BotSecretMetadata["school"]> };
 
-/** A school site's login fields: username and password, or only an email for a Google or SSO sign-in. */
+/**
+ * A school site's login fields: username and password, or none for a site the student signs in to
+ * with Google or their school's SSO, where they sign in themselves when the bot asks.
+ */
 function blankLogin(passwordless: boolean): LoginFieldInput[] {
-  // A site the student signs in to with Google or their school's SSO keeps no password: the
-  // student signs in themselves when the bot asks, and the email only names the account.
-  const labels = passwordless ? DEFAULT_LOGIN_FIELD_LABELS.slice(0, 1) : DEFAULT_LOGIN_FIELD_LABELS;
-  return labels.map((label, index) => ({ label, value: "", hidden: index > 0 }));
+  if (passwordless) return [];
+  return DEFAULT_LOGIN_FIELD_LABELS.map((label, index) => ({
+    label,
+    value: "",
+    hidden: index > 0,
+  }));
 }
 
 /**
@@ -133,7 +138,7 @@ function AddSchoolSite({ onClose }: { onClose: () => void }) {
   const [signInShown, setSignInShown] = useState(false);
   const [signInPage, setSignInPage] = useState("");
   const [passwordless, setPasswordless] = useState(false);
-  const displayLabels = passwordless ? [t`Email`] : [t`Username`, t`Password`];
+  const displayLabels = [t`Username`, t`Password`];
   const [login, setLogin] = useState<LoginFieldInput[]>(() => blankLogin(false));
   const platform = platformId ? schoolPlatform(platformId) : undefined;
   const url = platformId ? schoolSiteUrl(platformId, address) : undefined;
@@ -236,18 +241,19 @@ function AddSchoolSite({ onClose }: { onClose: () => void }) {
                 {passwordless ? (
                   <FieldDescription>
                     <Trans>
-                      No password is saved. When the site asks you to sign in, the bot hands you its
-                      browser to finish.
+                      Nothing is saved but the address. When the site asks you to sign in, the bot
+                      hands you its browser to finish.
                     </Trans>
                   </FieldDescription>
-                ) : null}
-                <LoginFieldsInput
-                  fields={login}
-                  fixedLabels
-                  displayLabels={displayLabels}
-                  disabled={add.pending}
-                  onChange={setLogin}
-                />
+                ) : (
+                  <LoginFieldsInput
+                    fields={login}
+                    fixedLabels
+                    displayLabels={displayLabels}
+                    disabled={add.pending}
+                    onChange={setLogin}
+                  />
+                )}
                 {signInShown ? (
                   <Field>
                     <FieldLabel htmlFor={`${ids}-sign-in`}>

@@ -44,6 +44,7 @@ import {
 } from "./bot-secrets.js";
 import { fakeDatabase } from "./bot-secrets.test-support.js";
 import { EncryptedSecretStore } from "./secrets.js";
+import { SIGN_IN_ONLY } from "./vault/vault-login-fill.js";
 
 // RFC 6238's test key, written in pieces so it never reads as a saved secret.
 const TEST_KEY = ("GEZDGNBV" + "GY3TQOJQ").repeat(2);
@@ -1577,6 +1578,25 @@ describe("saved website logins", () => {
         error:
           'This login has no field named "Email". Its fields: ID number, Phone number, PIN, Branch.',
       });
+    });
+
+    it("sends the bot to hand over its browser for a login that keeps no fields", async () => {
+      const { prisma } = await loginFixture(
+        "unused",
+        login.auth,
+        login.origin,
+        "unused",
+        encodeLoginSecret({ fields: [] }),
+      );
+      const result = await resolveLoginFill({
+        runId: "run-1",
+        prisma,
+        secretStore,
+        scope,
+        name: "site_login",
+        field: "Email",
+      });
+      expect(result).toEqual({ error: SIGN_IN_ONLY });
     });
 
     it("hides every hidden field and the visible ones long enough in the filling run", async () => {
