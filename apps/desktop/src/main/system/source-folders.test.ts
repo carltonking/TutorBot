@@ -59,6 +59,24 @@ describe("linked source folders", () => {
     folders.close();
   });
 
+  it("lists a linked file that leads inside the folder, and never one that leads outside", async () => {
+    const picked = folder();
+    const outside = folder();
+    writeFileSync(path.join(picked, "Syllabus.pdf"), "s");
+    writeFileSync(path.join(outside, "private.pdf"), "p");
+    symlinkSync(path.join(picked, "Syllabus.pdf"), path.join(picked, "Syllabus copy.pdf"));
+    symlinkSync(path.join(outside, "private.pdf"), path.join(picked, "private.pdf"));
+    // A link back to the folder itself must not trap the walk in a loop.
+    symlinkSync(picked, path.join(picked, "loop"));
+    const { folders } = setup(picked);
+    const linked = (await folders.link("bot-a", "space-a"))!;
+    expect((await folders.files(linked.id))!.map((file) => file.path)).toEqual([
+      "Syllabus copy.pdf",
+      "Syllabus.pdf",
+    ]);
+    folders.close();
+  });
+
   it("links a folder reached again through a link to it as the same folder", async () => {
     const picked = folder();
     const alias = path.join(folder(), "alias");

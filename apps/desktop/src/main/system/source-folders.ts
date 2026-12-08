@@ -123,15 +123,23 @@ export function createSourceFolders(deps: SourceFolderDeps) {
       } catch {
         return;
       }
+      // In name order, so a folder over the cap always lists the same files.
+      entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
       for (const entry of entries) {
         if (found.length >= MAX_FILES) return;
         if (entry.name.startsWith(".")) continue;
         const full = path.join(dir, entry.name);
         if (entry.isDirectory()) {
           await visit(full, depth + 1);
-        } else if (entry.isFile() && readable(entry.name)) {
+        } else if ((entry.isFile() || entry.isSymbolicLink()) && readable(entry.name)) {
           try {
+            // A link is listed only when it leads to a file inside the folder, the same rule
+            // `read` applies; a linked folder is never followed, so a loop can't trap the walk.
+            if (entry.isSymbolicLink() && !(await realpath(full)).startsWith(root + path.sep)) {
+              continue;
+            }
             const info = await stat(full);
+            if (!info.isFile()) continue;
             found.push({
               path: path.relative(root, full).split(path.sep).join("/"),
               size: info.size,
