@@ -27,6 +27,7 @@ Other versions are on the [Releases page](https://github.com/carltonking/TutorBo
 - **Course tutors.** Each tutor teaches one course. It explains a concept with two worked examples before asking about it, gives a verdict on every answer, and diagnoses a miss before moving on. The app enforces the order: a tutor cannot quiz on a concept it has not taught.
 - **Sources.** Upload files or whole folders to a tutor (PDF, PowerPoint, Word, HTML, text, Markdown, CSV). New files are read and reviewed automatically, and the tutor teaches only from them, citing the page or slide it used. See [Sources](docs/sources.md).
 - **Questions you can answer in place.** Practice questions show buttons or a short answer box with a live LaTeX preview, and math renders throughout the chat.
+- **Dashboard and School sites.** Save your school sites once and the Counselor syncs them into one list of courses and what is due, overdue or done, every 2 hours and when you open it. A site you sign in to with Google or your school's SSO is saved by its address only, and you sign in when the Counselor hands you its browser.
 - **Shared teaching preferences.** Tell any tutor how you like to learn, and every tutor follows it, including ones created later.
 
 **Known limits:** scanned pages in uploaded files are not read yet, and the mobile app does not render math or the answer box yet.

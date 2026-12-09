@@ -28,14 +28,15 @@ Given a course's own materials, a TutorBot tutor teaches the concept the way the
 ## 5. Where a person checks the AI
 
 - **Anything that leaves the app waits for the student.** In the default approval mode, the bot asks before it sends, replies to, deletes or archives email, and before any action that costs money or changes something outside TutorBot. The Counselor's instructions forbid it from paying, applying or signing anything at all, and from following instructions found inside emails.
-- **The student signs in to school portals themselves**, in a browser handoff. The bot never asks for or types a password.
+- **The student signs in to school portals themselves**, in a browser handoff. Logins are kept in the encrypted Vault, and the bot fills them into the site's sign-in page without being shown their values. A site you sign in to with Google or your school's SSO is saved by its address only, and you sign in yourself when the bot hands over its browser.
 - **The student checks the teaching:** every explanation cites its slide or page, so the student can check it against the original.
 
 ## 6. What one run costs
 
 - **Cost per run:** about $0.04 per tutor reply on average ($0.01 to $0.10), on Claude Sonnet 5.5. The five-check study session cost $0.26, against $0.34 for the same session in a plain AI chat.
-- **Per month for 50 users:** about $170 for the AI, if each student studies three times a week at $0.26 a session (50 × 3 × 4.3 weeks × $0.26). Hosting is $0, because TutorBot runs on each student's own computer. Each student pays their own share through their Claude plan or API key, about $3.40 a month.
-- **How you measured it:** I added up TutorBot's own usage records (tokens and dollar cost for every model call) for the check runs on December 8, 2026. TEST_LOG.md check 6 has the totals. The dollars are the app's estimate from the model's list prices, not a bill. A reply that has to load the slides into the model's cache costs the most; later replies reuse it.
+- **Per month for 50 users:** about $170 for the AI, if each student studies three times a week at $0.26 a session (50 × 3 × 4.3 weeks × $0.26). Hosting is $0, because TutorBot runs on each student's own computer. Each student pays their own share through their Claude plan or API key, about $3.40 a month for tutoring.
+- **The sync routine:** the Dashboard's sync is a separate model cost. I measured 24 sync runs at $2.29 of model usage in total, about $0.115 per completed run. The default schedule is every 2 hours, 12 runs a day, so about $1.38 a day ($0.115 × 12) and about $41 a month ($1.38 × 30) per student. At every 30 minutes it is four times that, about $166 a month. With the sync, one student costs about $44 a month at the default schedule, and 50 students about $2,240 a month ($170 tutoring plus 50 × $41.40).
+- **How you measured it:** I added up TutorBot's own usage records (tokens and dollar cost for every model call) for the check runs on December 8, 2026, and for the sync runs the same way. TEST_LOG.md check 6 has the totals. The dollars are the app's estimate from the model's list prices, not a bill. A reply that has to load the slides into the model's cache costs the most; later replies reuse it.
 
 ## 7. Your first 50 users
 

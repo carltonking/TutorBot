@@ -540,6 +540,8 @@ export const areas = [
         name: "See synced assignments, courses and due dates",
         web: ["/app/assignments"],
         mobile: [],
+        mobileGap:
+          "The Dashboard is on the web and desktop app only; the phone has no screen for it yet.",
         exact: [],
         status: "missing",
       },

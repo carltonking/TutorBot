@@ -5,7 +5,7 @@ TutorBot is a desktop app for macOS, Windows and Linux. It runs on your own comp
 ## What you need
 
 - 8 GB of RAM (more is better) and about 10 GB of free disk space.
-- macOS 13 or newer, Windows 10 or newer, or a recent Linux distribution.
+- macOS 13 or newer (an Apple silicon Mac on macOS 26 or newer needs no Docker, see step 3), Windows 10 or newer, or a recent Linux distribution.
 - An internet connection for the first start, which downloads what TutorBot runs on.
 - An API key from an AI model provider (see step 5).
 
@@ -49,6 +49,8 @@ chmod +x TutorBot-*.AppImage
 
 TutorBot may need Docker Desktop, a free app that runs TutorBot in the background. If TutorBot says so, use its **Download Docker Desktop** button, install it, and open Docker Desktop once. Then return to TutorBot.
 
+**Apple silicon Mac on macOS 26 or newer.** You do not need Docker. When you choose **This computer**, TutorBot downloads its own server files and, unless you already run Apple's [container](https://github.com/apple/container) runtime (version 1.7.0 or newer), a copy of that runtime, checks each download against a pinned checksum and the runtime installer's Apple signature, and starts it inside TutorBot's data folder, in a `stack` folder. The database and each bot's computer run as containers in it (the database is `rakazo-postgres`).
+
 ## 4. Choose "This computer" and create your account
 
 On the first screen choose **This computer**. TutorBot starts, which can take a few minutes the first time. Then create your account. It stays on your computer: it is not an account on a website, and nobody else can sign in to it.
@@ -80,6 +82,18 @@ This beta does not update itself. To update, download the newest file from the [
 - **Linux:** delete the `.AppImage` file.
 
 This removes the app but leaves your data. To remove the data too, quit TutorBot and delete its data folder (`~/Library/Application Support/TutorBot` on macOS, `%APPDATA%\TutorBot` on Windows, `~/.config/TutorBot` on Linux), then remove the TutorBot containers and volumes in Docker Desktop.
+
+On an Apple silicon Mac on macOS 26 or newer there is no Docker Desktop. Before deleting the data folder, quit TutorBot and, in Terminal, use the `container` program (TutorBot's copy is in `stack/runtime/` inside the data folder, or `/usr/local/bin/container` if you installed it yourself) to remove the containers and the database volume, then stop the runtime:
+
+```sh
+container list --all
+container stop rakazo-postgres
+container rm rakazo-postgres   # repeat both for each other rakazo-... container listed
+container volume rm rakazo-postgres
+container system stop
+```
+
+Deleting the data folder then removes the runtime copy too.
 
 ## Problems
 

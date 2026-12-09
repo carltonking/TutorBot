@@ -23,7 +23,7 @@ An AI tutor for every class a college student takes: each one teaches from that 
 1. **In:** the student uploads a course's slides, readings and notes (PDF, PowerPoint, Word and more) to that course's tutor. New files are read and reviewed automatically.
 2. **The AI:** the tutor finds the relevant material by meaning and by keywords, explains the concept with two worked examples, and cites the page or slide.
 3. **What code checks:** the app refuses to let a tutor quiz on a concept until it has explained it with Example 1 and Example 2 and recorded it as taught. The app also makes the tutor say Correct or Not quite, with the right answer, before its next question. A model on its own skips straight to quizzing or moves on without a verdict.
-4. **Where a person approves:** anything that leaves the app (sending or deleting email, spending money) waits for the student's approval. The student signs in to school portals personally, and the bot never handles passwords.
+4. **Where a person approves:** anything that leaves the app (sending or deleting email, spending money) waits for the student's approval. Logins are kept in the encrypted Vault, and the bot fills them into a site's sign-in page without being shown their values. A site the student signs in to with Google or their school's SSO is saved by its address only, and the student signs in themselves when the bot hands over its browser.
 5. **Out:** a student who has been taught the material their professor taught, practiced it, and been told exactly where they went wrong.
 
 ## Evidence
@@ -52,6 +52,8 @@ Baseline: a plain AI chat (Claude Sonnet 5.5, no tools) with the professor's sli
 
 **At 50 users:** at three study sessions a week of $0.26 each, that is about $0.78 per student and about $39 a week for 50 students (about $170 a month), paid through each student's own model plan or key. Hosting is $0: TutorBot runs on each student's own computer.
 
+**The Dashboard sync:** measured at $2.29 of model usage for 24 sync runs, about $0.115 per completed run. At the default schedule of every 2 hours (12 runs a day) that is about $1.38 a day ($0.115 × 12) and about $41 a month ($1.38 × 30) per student, and four times that if set to every 30 minutes. This is on top of the tutoring cost above.
+
 ## Our call
 
 **Ready for real users**
@@ -71,13 +73,21 @@ Tutors now teach before quizzing and give a verdict on every answer, both enforc
 ### Final demo · December 8
 
 Shipped versions 0.17.12 to 0.17.15 for the demo:
-- **Assignments dashboard:** courses, what's due, overdue and completed, a next step, and direct links to each assignment. The Counselor keeps it in sync from the student's school sites, and submitted or graded work is marked complete automatically.
-- **School sites:** Canvas, Google Classroom, Brightspace, Blackboard, Moodle and Schoology, signed in once for every bot.
+- **Assignments dashboard:** courses, what's due, overdue and completed, a next step, and a link to an assignment where the site gives one. The Counselor keeps it in sync from the student's school sites, and submitted or graded work is marked complete automatically.
+- **School sites:** Canvas, Google Classroom, Brightspace, Blackboard, Moodle and Schoology can be saved, signed in once for every bot. Brightspace, Gradescope, WebAssign, Cengage MindTap and Pearson have built-in readers; the Counselor itself reads any other site.
 - **Code editor in the chat:** runs Python, JavaScript, TypeScript, Java, C, C++ and SQL on the bot's computer.
 - **Tutors that draw:** diagrams, graphs and interactive figures.
 - **Linked course folders** that stay in sync.
 - **Your own answer on any multiple-choice question.**
 - **Bug fixes:** two stress-testing passes found and fixed 29 bugs, each with a test that proves the fix.
+
+### Dashboard sync · December 8 to 9
+
+Shipped versions 0.17.17 to 0.17.24:
+- **Self-updating Dashboard:** it syncs every 2 hours and when opened, signing in with the logins the Counselor saved and asking only when a site needs Duo, a CAPTCHA or a login it doesn't have.
+- **Google and SSO sites:** a site signed in to with Google or the school's SSO is saved by its address only, and the Counselor hands over its browser when it needs the student to sign in.
+- **Sync fixes:** web pages are read directly on a Mac again, the Dashboard fills in where the Counselor reads the screen, slow pages are tried again instead of skipped, announcements that list several assignments are saved separately, and the sync's report names each site as synced, skipped or failed.
+- **Other fixes:** a tutor's chart no longer comes out blank when a value is a formula, and Continue with Google signs in to an account made with the same email address.
 
 Next: outside testers installing it without help, reading scanned slides, group study sessions with classmates, and a hosted version that doesn't need a model key.
 

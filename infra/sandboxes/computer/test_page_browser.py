@@ -205,6 +205,43 @@ class PageHtmlTest(unittest.TestCase):
         self.assertIn("cut", result["note"])
 
 
+class RootlessDocumentTest(unittest.TestCase):
+    """A document with no root element yet is waited for, then reported as not loaded, never a TypeError."""
+
+    def test_page_html_waits_for_the_root_then_reads(self):
+        browser = Mock()
+        browser.batch.side_effect = [[{"result": {"notLoaded": True}}],
+                                     [{"result": {"url": "https://lms.example.test/a", "title": "T", "html": "<html>"}}]]
+        with patch.object(helper.PageBrowser, "settle", autospec=True), patch.object(helper.time, "sleep"):
+            result = page(browser).page_html()
+        self.assertEqual(result["html"], "<html>")
+        self.assertEqual(browser.batch.call_count, 2)
+
+    def test_page_html_says_not_loaded_when_the_root_never_comes(self):
+        browser = Mock()
+        browser.batch.return_value = [{"result": {"notLoaded": True}}]
+        clock = iter(range(0, 1000, 1))
+        with patch.object(helper.PageBrowser, "settle", autospec=True), patch.object(helper.time, "sleep"), \
+                patch.object(helper.time, "monotonic", side_effect=lambda: next(clock)):
+            with self.assertRaises(RuntimeError) as caught:
+                page(browser).page_html()
+        self.assertIn("not loaded yet", str(caught.exception))
+
+    def test_navigate_scripts_check_the_root_first(self):
+        for script, use in ((helper.NAVIGATE, ".append("), (helper.PAGE_HTML, ".cloneNode(")):
+            self.assertLess(script.index("if (!document.documentElement) return { notLoaded: true };"),
+                            script.index(use))
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_scripts_answer_not_loaded_in_a_document_with_no_root(self):
+        for script in (helper.NAVIGATE.replace("URL", '"https://x.example.test/"'), helper.PAGE_HTML):
+            code = ("const document = { documentElement: null, head: null };"
+                    "const performance = { timeOrigin: 1 }; const location = { href: 'about:blank' };"
+                    "console.log(JSON.stringify(" + script + "));")
+            out = subprocess.run(["node", "-e", code], capture_output=True, text=True, check=True).stdout
+            self.assertEqual(json.loads(out), {"notLoaded": True})
+
+
 class SnapshotTest(unittest.TestCase):
     def snapshot(self, browser=None, hints=(True, None)):
         browser = browser or FakeAgentBrowser()

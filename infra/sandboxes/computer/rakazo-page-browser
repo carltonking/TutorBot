@@ -36,6 +36,10 @@ discover_ws_url = page_secrets.discover_ws_url
 AGENT_BROWSER = os.environ.get("RAKAZO_AGENT_BROWSER") or "/usr/local/bin/agent-browser"
 
 NO_ANSWER = "The page did not answer in time."
+NOT_LOADED = "The page has not loaded yet; try again in a moment."
+# A document with no root element yet (a page still being replaced) is waited for this long.
+ROOT_WAIT_SECONDS = 2.0
+ROOT_POLL_SECONDS = 0.25
 STALE_REF = "Stale element ref: the page has changed since that snapshot. Use a ref from the page below."
 NOT_KEPT = "The page did not keep every character typed. Check the field in this snapshot before trying again."
 DISABLED = "That control is disabled, so nothing happened. Pick another control from this snapshot."
@@ -449,6 +453,7 @@ class AgentBrowser:
 # A navigation as from the address bar: no referrer leaves for the next site.
 NAVIGATE = r"""(() => {
   const timeOrigin = performance.timeOrigin;
+  if (!document.documentElement) return { notLoaded: true };
   const policy = document.createElement("meta");
   policy.name = "referrer";
   policy.content = "no-referrer";
@@ -470,6 +475,7 @@ PAGE_HTML_LIMIT = 250_000
 # The page's markup for a server-side reader (such as an assignment list's parser): no scripts,
 # styles or images, and no field values, so nothing typed into the page leaves it.
 PAGE_HTML = r"""(() => {
+  if (!document.documentElement) return { notLoaded: true };
   const copy = document.documentElement.cloneNode(true);
   for (const node of copy.querySelectorAll("script, style, noscript, template, svg, img, link, meta"))
     node.remove();
@@ -861,10 +867,22 @@ class PageBrowser:
             if load:
                 load.close()
 
+    def eval_with_root(self, script: str, before: list[list[str]] | None = None) -> dict[str, Any]:
+        """Run a script that needs the page's root element, waiting briefly for a document that has none yet."""
+        deadline = time.monotonic() + ROOT_WAIT_SECONDS
+        while True:
+            found = self.ab.batch([*(before or []), ["eval", script]])[-1]
+            state = found.get("result") or {}
+            if not state.get("notLoaded"):
+                return found
+            if time.monotonic() >= deadline:
+                raise RuntimeError(NOT_LOADED)
+            time.sleep(ROOT_POLL_SECONDS)
+
     def page_html(self) -> dict[str, Any]:
         """The settled page's markup (see PAGE_HTML), for a reader that parses it on the server."""
         self.settle(SETTLE_SECONDS)
-        (found,) = self.ab.batch([["eval", PAGE_HTML]])
+        found = self.eval_with_root(PAGE_HTML)
         state = found.get("result") or {}
         return {"ok": True, "url": str(state.get("url") or ""), "title": str(state.get("title") or ""),
                 "html": str(state.get("html") or ""),
@@ -1126,8 +1144,8 @@ class PageBrowser:
         if not opened:
             # agent-browser's own `open` holds its session until the load event, up to 25 seconds; the
             # page is read while it is still loading instead, as the person would see it.
-            _, before = self.ab.batch([["network", "requests", "--clear"],
-                                       ["eval", NAVIGATE.replace("URL", json.dumps(url))]])
+            before = self.eval_with_root(NAVIGATE.replace("URL", json.dumps(url)),
+                                         [["network", "requests", "--clear"]])
             before = before.get("result") or {}
             # Scripts run in a page that is being replaced answer late, so the new document's response is
             # awaited in the request log first. A new fragment of the same page loads no document.
