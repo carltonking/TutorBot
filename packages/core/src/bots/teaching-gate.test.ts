@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  askUserRefusal,
   conceptKey,
   MAX_DIAGNOSTIC_PROBES,
+  MAX_DIAGNOSTIC_STREAK,
   quizAnswerKeyError,
   quizRefusal,
+  similarConcept,
 } from "./teaching-gate.js";
 
 describe("conceptKey", () => {
@@ -20,8 +23,36 @@ describe("conceptKey", () => {
   });
 });
 
+describe("similarConcept", () => {
+  const existing = [
+    { key: "limits", label: "Limits" },
+    { key: "integration-by-parts", label: "Integration by parts" },
+    { key: "sin", label: "sin" },
+  ];
+
+  it("finds the concept a variant spelling renames", () => {
+    expect(similarConcept("limit", existing)?.label).toBe("Limits");
+    expect(similarConcept("integration-by-part", existing)?.label).toBe("Integration by parts");
+  });
+
+  it("leaves distinct and short concepts apart", () => {
+    expect(similarConcept("sinh", existing)).toBeUndefined();
+    expect(similarConcept("derivatives", existing)).toBeUndefined();
+    expect(similarConcept("limits", existing)).toBeUndefined();
+  });
+});
+
 describe("quizRefusal", () => {
-  const base = { concept: "Limits", taught: false, known: false, probeCount: 0 };
+  const base = {
+    concept: "Limits",
+    debt: {},
+    taught: false,
+    known: false,
+    missed: false,
+    probeCount: 0,
+    diagnosticStreak: 0,
+    teachFirst: false,
+  };
 
   it("refuses practice on a concept neither taught nor shown known", () => {
     expect(quizRefusal({ ...base, purpose: "practice" })).toContain("Practice on Limits");
@@ -41,40 +72,76 @@ describe("quizRefusal", () => {
     );
   });
 
+  it("refuses another diagnostic once the learner missed one on the concept", () => {
+    expect(quizRefusal({ ...base, purpose: "diagnostic", missed: true })).toContain("teach it");
+  });
+
+  it("refuses diagnostics in a row on any concepts until something is taught", () => {
+    expect(
+      quizRefusal({ ...base, purpose: "diagnostic", diagnosticStreak: MAX_DIAGNOSTIC_STREAK }),
+    ).toContain("Stop probing");
+  });
+
+  it("honours a saved wish to be taught first, refusing a diagnostic on an untaught concept", () => {
+    expect(quizRefusal({ ...base, purpose: "diagnostic", teachFirst: true })).toContain(
+      "taught before any question",
+    );
+    expect(
+      quizRefusal({ ...base, purpose: "practice", teachFirst: true, taught: true }),
+    ).toBeUndefined();
+  });
+
+  it("refuses a concept renamed by a variant spelling", () => {
+    expect(quizRefusal({ ...base, purpose: "diagnostic", similar: "Limit" })).toContain('"Limit"');
+  });
+
   describe("after the last question", () => {
     const practice = { ...base, purpose: "practice" as const, taught: true };
-    const latest = { concept: "Derivatives", recorded: false, repliedSince: false };
+    const latest = { concept: "Derivatives", settled: false };
 
     it("waits for a result on a question with no answer on its card", () => {
-      const refused = quizRefusal({ ...practice, latest: { ...latest, state: "asked" } });
-      expect(refused).toContain("Derivatives");
+      const asked = { ...latest, state: "asked" as const };
+      expect(quizRefusal({ ...practice, debt: { latest: asked } })).toContain("Derivatives");
       expect(
-        quizRefusal({ ...practice, latest: { ...latest, state: "asked", recorded: true } }),
+        quizRefusal({ ...practice, debt: { latest: { ...asked, settled: true } } }),
       ).toBeUndefined();
     });
 
-    it("needs no reply once the card judged a picked option", () => {
-      expect(quizRefusal({ ...practice, latest: { ...latest, state: "judged" } })).toBeUndefined();
+    it("needs nothing more once the card judged a picked option", () => {
+      expect(
+        quizRefusal({
+          ...practice,
+          debt: { latest: { ...latest, state: "judged", settled: true } },
+        }),
+      ).toBeUndefined();
     });
 
-    it("waits on a written answer until the tutor both records it and replies where it shows", () => {
+    it("waits on a written answer until its verdict is recorded and shown", () => {
       const answered = { ...latest, state: "answered" as const };
-      expect(quizRefusal({ ...practice, latest: { ...answered, recorded: true } })).toBeDefined();
+      expect(quizRefusal({ ...practice, debt: { latest: answered } })).toContain("record_answer");
       expect(
-        quizRefusal({ ...practice, latest: { ...answered, repliedSince: true } }),
-      ).toBeDefined();
-      expect(
-        quizRefusal({ ...practice, latest: { ...answered, recorded: true, repliedSince: true } }),
+        quizRefusal({ ...practice, debt: { latest: { ...answered, settled: true } } }),
       ).toBeUndefined();
     });
 
-    it("owes an explanation, not a result, when asked to explain first", () => {
-      const explain = { ...latest, state: "explain" as const };
-      expect(quizRefusal({ ...practice, latest: explain })).toContain("explain");
-      expect(
-        quizRefusal({ ...practice, latest: { ...explain, repliedSince: true } }),
-      ).toBeUndefined();
+    it("waits while an explanation is owed, whatever the last question", () => {
+      const refused = quizRefusal({ ...practice, debt: { explanation: { about: "a limit" } } });
+      expect(refused).toContain("explain a limit");
     });
+  });
+});
+
+describe("askUserRefusal", () => {
+  const owed = { explanation: { about: null } };
+
+  it("refuses any card while something is owed", () => {
+    expect(askUserRefusal({ debt: owed, hasOptions: false, inLesson: false })).toBeDefined();
+  });
+
+  it("refuses options during a lesson but allows a written question and setup outside one", () => {
+    expect(askUserRefusal({ debt: {}, hasOptions: true, inLesson: true })).toContain("quiz");
+    expect(askUserRefusal({ debt: {}, hasOptions: false, inLesson: true })).toBeUndefined();
+    expect(askUserRefusal({ debt: {}, hasOptions: true, inLesson: false })).toBeUndefined();
   });
 });
 

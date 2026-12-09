@@ -28,6 +28,7 @@ import { failRun, handoffEndedTurn, requeueRunAfterDatabaseOutage } from "../lif
 import { searchRunTools } from "../tools/run-tool-search.js";
 import { followUpsOffered, offeredFleetTools } from "../tools/run-tool-selection.js";
 import { applyTool } from "../tools/run-tools.js";
+import { askUserRefusalFor } from "../tools/run-tools-teaching.js";
 import { browserFirstStep } from "./browser-first-step.js";
 import { consumeRunEvents } from "./run-turn.js";
 import { claimRunSteering } from "./run-turn-images.js";
@@ -435,6 +436,7 @@ function modelTurnRequest(
       ? undefined
       : (name, args, executionId, route, observer) =>
           applyTool(ctx, name, args, executionId, route, observer),
+    askRefusal: scripted ? undefined : (args) => askUserRefusalFor(ctx, args),
     searchTools: scripted ? undefined : (request) => searchRunTools(ctx, request),
     resolveModel: scripted
       ? undefined

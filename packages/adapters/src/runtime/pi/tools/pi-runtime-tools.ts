@@ -587,6 +587,15 @@ function toAgentTool(
                     `${tool.name} requires a question for the person. To finish without a message where staying silent is allowed, reply exactly ${NO_RESPONSE} instead.`,
                   );
                 }
+                const askRefused =
+                  tool.name === "ask_user" ? await host.request.askRefusal?.(args) : undefined;
+                if (askRefused) {
+                  const refused = { error: askRefused };
+                  return {
+                    content: [{ type: "text", text: JSON.stringify(refused) }],
+                    details: refused,
+                  };
+                }
                 if (tool.name === QUIZ_TOOL && host.request.executeTool) {
                   // The gate runs first: a refused question is a result the model reads, not a pause.
                   const gate = await host.request.executeTool(tool.name, args, executionId);

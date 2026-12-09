@@ -1,16 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { ConceptProgress, ConceptReview } from "./teaching-progress.js";
-import {
-  courseProgress,
-  REVIEW_INTERVAL_DAYS,
-  reviewAfterAnswer,
-  SECURE_LEVEL,
-} from "./teaching-progress.js";
+import { courseProgress, reviewAfterAnswer, SECURE_LEVEL } from "./teaching-progress.js";
 import { courseProgressText } from "./teaching-progress.prompt.js";
 
 const DAY = 86_400_000;
 const start = new Date("2030-03-01T15:00:00Z");
 const later = (days: number) => new Date(start.getTime() + days * DAY);
+/** Midnight UTC `days` after the start's day. */
+const midnight = (days: number) => new Date(Date.UTC(2030, 2, 1 + days));
 const fresh: ConceptReview = {
   level: 0,
   dueAt: null,
@@ -19,24 +16,50 @@ const fresh: ConceptReview = {
   correctCount: 0,
   lastPracticedAt: null,
 };
+const answer = (review: ConceptReview, result: "correct" | "wrong", at: Date, zone?: string) =>
+  reviewAfterAnswer(review, { result }, at, zone);
 
 describe("reviewAfterAnswer", () => {
-  it("schedules the first review a day after a first correct answer", () => {
-    const review = reviewAfterAnswer(fresh, { result: "correct" }, start);
-    expect(review).toMatchObject({ level: 1, dueAt: later(1), answerCount: 1, correctCount: 1 });
+  it("schedules the first review for the next day after a first correct answer", () => {
+    const review = answer(fresh, "correct", start);
+    expect(review).toMatchObject({ level: 1, dueAt: midnight(1), answerCount: 1, correctCount: 1 });
   });
 
   it("does not raise the level for a repeat in the same sitting", () => {
-    const first = reviewAfterAnswer(fresh, { result: "correct" }, start);
-    const again = reviewAfterAnswer(first, { result: "correct" }, later(0.01));
-    expect(again).toMatchObject({ level: 1, dueAt: later(1), correctCount: 2 });
+    const first = answer(fresh, "correct", start);
+    const again = answer(first, "correct", later(0.01));
+    expect(again).toMatchObject({ level: 1, dueAt: midnight(1), correctCount: 2 });
   });
 
-  it("widens the gap with each spaced success, counting a slightly early review", () => {
-    let review = reviewAfterAnswer(fresh, { result: "correct" }, start);
-    review = reviewAfterAnswer(review, { result: "correct" }, later(0.8));
-    expect(review.level).toBe(2);
-    expect(review.dueAt).toEqual(later(0.8 + REVIEW_INTERVAL_DAYS[2]));
+  it("counts calendar days in the learner's zone, not 24 hours", () => {
+    const zone = "America/New_York";
+    // 11:30 PM and then 8:30 AM the next morning in New York: one UTC day, two local days.
+    const night = answer(fresh, "correct", new Date("2030-03-02T04:30:00Z"), zone);
+    const morning = answer(night, "correct", new Date("2030-03-02T13:30:00Z"), zone);
+    expect(morning.level).toBe(2);
+    expect(answer(night, "correct", new Date("2030-03-02T13:30:00Z")).level).toBe(1);
+  });
+
+  it("keeps a concept missed today at level 0 until a correct answer on a later day", () => {
+    const missed = answer(fresh, "wrong", start);
+    const sameDay = answer(missed, "correct", later(0.1));
+    expect(sameDay).toMatchObject({ level: 0, correctCount: 1 });
+    expect(answer(sameDay, "correct", later(1)).level).toBe(1);
+  });
+
+  it("counts a review only on or near its review day", () => {
+    let review = answer(fresh, "correct", start);
+    review = answer(review, "correct", later(1));
+    expect(review).toMatchObject({ level: 2, dueAt: midnight(4) });
+    expect(answer(review, "correct", later(3)).level).toBe(2);
+    expect(answer(review, "correct", later(4)).level).toBe(3);
+  });
+
+  it("calls a concept secure only after spaced successes over at least ten days", () => {
+    let review = answer(fresh, "correct", start);
+    for (const day of [1, 4]) review = answer(review, "correct", later(day));
+    expect(answer(review, "correct", later(9)).level).toBeLessThan(SECURE_LEVEL);
+    expect(answer(review, "correct", later(10)).level).toBe(SECURE_LEVEL);
   });
 
   it("makes a wrong answer due at once, keeping the misconception", () => {
@@ -49,13 +72,13 @@ describe("reviewAfterAnswer", () => {
     expect(review).toMatchObject({ level: 0, dueAt: start, misconception: "inverts the ratio" });
   });
 
-  it("brings a helped answer back tomorrow without raising the level", () => {
+  it("brings a helped answer back the next day, dropping a secure concept to level 1", () => {
     const review = reviewAfterAnswer(
-      { ...fresh, level: 4, dueAt: start },
+      { ...fresh, level: SECURE_LEVEL, dueAt: start },
       { result: "helped" },
       start,
     );
-    expect(review).toMatchObject({ level: 1, dueAt: later(1), correctCount: 0 });
+    expect(review).toMatchObject({ level: 1, dueAt: midnight(1), correctCount: 0 });
   });
 
   it("clears the misconception after a spaced success", () => {

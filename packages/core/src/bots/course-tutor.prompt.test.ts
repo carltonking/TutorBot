@@ -2,12 +2,15 @@ import { expect, it } from "vitest";
 import {
   COURSE_TUTOR_BRIEF_HEADING,
   COURSE_TUTOR_INSTRUCTIONS,
+  COURSE_TUTOR_METHOD,
+  COURSE_TUTOR_QUESTIONS,
   COURSE_TUTOR_VISUALS,
 } from "./course-tutor.prompt.js";
 import {
   EARLIER_TUTOR_TEMPLATES,
   textFingerprint,
   withCurrentTutorGuidance,
+  withCurrentTutorMethod,
   withCurrentTutorTemplate,
 } from "./course-tutor-refresh.js";
 
@@ -20,7 +23,7 @@ it("tells every course tutor how to draw", () => {
 it("pins the current template so a change also records the one it replaces", () => {
   // Changing COURSE_TUTOR_INSTRUCTIONS? Add this fingerprint to EARLIER_TUTOR_TEMPLATES so tutors
   // made with it get the new one, then update it here.
-  expect(textFingerprint(COURSE_TUTOR_INSTRUCTIONS)).toBe("b4b739c02c107bf8");
+  expect(textFingerprint(COURSE_TUTOR_INSTRUCTIONS)).toBe("7ea5e39cc7fbe5bc");
   expect(EARLIER_TUTOR_TEMPLATES.has(textFingerprint(COURSE_TUTOR_INSTRUCTIONS))).toBe(false);
 });
 
@@ -51,4 +54,13 @@ it("gives an edited tutor without the Visuals paragraph only that paragraph", ()
 it("leaves current tutors and other bots alone", () => {
   expect(withCurrentTutorGuidance(COURSE_TUTOR_INSTRUCTIONS)).toBe(COURSE_TUTOR_INSTRUCTIONS);
   expect(withCurrentTutorGuidance("You help with email.")).toBe("You help with email.");
+});
+
+it("appends the current method and question rules to an edited tutor at run time", () => {
+  const edited = "You are a tutor for one course or independent subject.\nQuiz me my way.";
+  expect(withCurrentTutorMethod(edited)).toBe(
+    `${edited}\n\n${COURSE_TUTOR_METHOD}\n\n${COURSE_TUTOR_QUESTIONS}`,
+  );
+  expect(withCurrentTutorMethod(COURSE_TUTOR_INSTRUCTIONS)).toBe(COURSE_TUTOR_INSTRUCTIONS);
+  expect(withCurrentTutorMethod("You help with email.")).toBe("You help with email.");
 });

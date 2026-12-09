@@ -187,7 +187,7 @@ describe("teaching tools", () => {
 
   it("offers them only to a course tutor, listed with their schemas", () => {
     expect(offered(false)).toEqual([]);
-    expect(offered(true)).toEqual(["quiz", "mark_taught", "record_answer"]);
+    expect(offered(true)).toEqual(["quiz", "mark_taught", "record_answer", "explain_first", "correct_verdict", "teach_first"]);
     for (const name of TEACHING_TOOL_NAMES) expect(isDeferredTool(name)).toBe(false);
   });
 });

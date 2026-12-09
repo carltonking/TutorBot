@@ -1,6 +1,8 @@
 import {
   COURSE_TUTOR_BRIEF_HEADING,
   COURSE_TUTOR_INSTRUCTIONS,
+  COURSE_TUTOR_METHOD,
+  COURSE_TUTOR_QUESTIONS,
   COURSE_TUTOR_VISUALS,
   hasCourseTutorInstructions,
 } from "./course-tutor.prompt.js";
@@ -30,6 +32,7 @@ export const EARLIER_TUTOR_TEMPLATES: ReadonlySet<string> = new Set([
   "8966754c03a735ad",
   "eed45acad32a72f8",
   "af445dbf434246d6",
+  "b4b739c02c107bf8",
 ]);
 
 /**
@@ -62,4 +65,17 @@ export function withCurrentTutorGuidance(instructions: string): string {
   const quizRules = instructions.indexOf("\nAsk every diagnostic or practice question with quiz");
   if (quizRules === -1) return `${instructions.trimEnd()}\n\n${COURSE_TUTOR_VISUALS}`;
   return `${instructions.slice(0, quizRules)}\n${COURSE_TUTOR_VISUALS}\n${instructions.slice(quizRules)}`;
+}
+
+/**
+ * A course tutor's instructions with the current teaching method and question rules appended
+ * where the learner's edited text lacks them, so every tutor runs the method the product's gates
+ * expect. Applied at run time only: the saved text stays as the learner wrote it.
+ */
+export function withCurrentTutorMethod(instructions: string): string {
+  if (!hasCourseTutorInstructions(instructions)) return instructions;
+  const missing = [COURSE_TUTOR_METHOD, COURSE_TUTOR_QUESTIONS].filter(
+    (section) => !instructions.includes(section),
+  );
+  return missing.length ? `${instructions.trimEnd()}\n\n${missing.join("\n\n")}` : instructions;
 }

@@ -41,6 +41,7 @@ import {
   IsolationError,
   loadMessageAuthor,
   lockSpaceGroup,
+  requestTutorExplanationInTransaction,
   retireWaitingQuestionInTransaction,
   runHoldsChat,
   SpaceDeletionInProgressError,
@@ -524,6 +525,7 @@ export async function sendThreadMessage(
     replyToMessageId?: string;
     replyQuote?: string;
     fromPage?: true;
+    explainFirst?: true;
     clientNonce?: string;
     nativeCalendarSessionId?: string;
     nativeCalendarDeviceDigest?: string;
@@ -701,6 +703,15 @@ export async function sendThreadMessage(
           nativeCalendarSessionId: input.nativeCalendarSessionId,
           nativeCalendarDeviceDigest: input.nativeCalendarDeviceDigest,
         });
+        // "Explain this" on a tutor's message holds its next question until it has explained.
+        if (input.explainFirst) {
+          await requestTutorExplanationInTransaction(tx, {
+            spaceId: actor.spaceId,
+            userId: actor.userId,
+            botId: target.botId,
+            threadId: target.threadId,
+          });
+        }
         // A bare "stop" from the owner while work is active is the Stop button, not a reply.
         const stopping = activeRuns.length > 0 && !routineRuns.length && isStopMessage(input);
         if (input.noModel && !stopping) {

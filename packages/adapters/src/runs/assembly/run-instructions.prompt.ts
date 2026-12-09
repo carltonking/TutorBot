@@ -4,6 +4,7 @@ import {
   toolRequiresExplicitApproval,
   withCourseManagerGuidance,
   withCurrentTutorGuidance,
+  withCurrentTutorMethod,
 } from "@rakazo/core";
 import { MODEL_CANNOT_SEE_MESSAGE } from "../../models/model-vision.prompt.js";
 import { SCHEDULE_TOOL_NAMES } from "../../tools/schedule-tools.js";
@@ -638,7 +639,7 @@ export function runIdentityInstruction(
   // A tutor made before newer teaching or class manager guidance existed gets it here, without
   // editing its saved text.
   const rawInstructions = withCourseManagerGuidance(
-    withCurrentTutorGuidance(bot.instructions ?? ""),
+    withCurrentTutorMethod(withCurrentTutorGuidance(bot.instructions ?? "")),
   );
   const instructions = rawInstructions.trim();
   if (trigger !== "created") {

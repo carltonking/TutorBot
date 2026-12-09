@@ -1,39 +1,53 @@
-import type { LatestQuestion, QuizQuestionState } from "@rakazo/core";
 import {
   ANSWER_RESULTS,
+  ANSWERED_NOT_SKIPPED,
+  askUserRefusal,
   conceptKey,
   diagnosticLimitRefusal,
+  FEEDBACK_MISSING,
+  hasCourseTutorInstructions,
   MAX_DIAGNOSTIC_PROBES,
   openQuestionSince,
-  pollUntil,
-  QUIZ_QUESTION_STATES,
   quizAnswerKeyError,
   quizRefusal,
   SECURE_LEVEL,
+  similarConcept,
 } from "@rakazo/core";
 import {
   askBotQuizQuestion,
   claimBotConceptProbe,
+  correctQuizVerdict,
+  countBotDiagnosticsSince,
   getBotConcept,
+  lastTaughtAt,
   latestBotQuizQuestion,
+  latestJudgedQuestion,
+  learnerTeaching,
+  listBotConceptKeys,
   markBotConceptTaught,
   markBotQuizQuestionRecorded,
   recordBotConceptAnswer,
-  storedMessageBlocks,
+  recordQuizResult,
+  requestBotExplanationInTransaction,
+  setLearnerTeachFirst,
 } from "@rakazo/db";
 import { z } from "zod";
+import { loadTeachingDebt } from "../../bots/teaching-debt.js";
 import {
+  CORRECT_VERDICT_TOOL,
+  EXPLAIN_FIRST_TOOL,
   MARK_TAUGHT_TOOL,
   QUIZ_TOOL,
   RECORD_ANSWER_TOOL,
+  TEACH_FIRST_TOOL,
 } from "../../tools/builtin-teaching.tool-definition.js";
 import type { RunContext } from "../assembly/run-context.js";
-import { runPromotesMidTurnNarration } from "../assembly/run-replies.prompt.js";
 import { argsError } from "../turn/tool-args.js";
 import { refusal } from "../turn/tool-refusal.js";
-import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
+import type { ToolHandlers } from "./run-tool-gate.js";
 
 const Concept = z.string().trim().min(1).max(80);
+const Feedback = z.string().trim().max(400);
 const MarkTaughtSchema = z.object({ concept: Concept });
 const QuizSchema = z.object({
   concept: Concept,
@@ -46,12 +60,23 @@ const QuizSchema = z.object({
 const RecordAnswerSchema = z.object({
   concept: Concept,
   result: z.enum(ANSWER_RESULTS),
+  feedback: Feedback.optional(),
   misconception: z.string().optional(),
 });
-/** The stream consumer is usually already past the text before this call; this covers the rest. */
-const STREAM_CATCH_UP_MS = 2_000;
-/** Messages read to find the tutor's reply to an answer; a reply follows within a few. */
-const REPLY_LOOKBACK_MESSAGES = 20;
+const ExplainFirstSchema = z.object({ about: z.string().trim().min(1).max(200) });
+const CorrectVerdictSchema = z.object({
+  concept: Concept,
+  result: z.enum(["correct", "helped", "wrong"]),
+  feedback: Feedback.min(1),
+});
+const TeachFirstSchema = z.object({ teach_first: z.boolean() });
+
+const CORRECTION_REFUSALS = {
+  not_recorded: "No recorded verdict on that concept to correct.",
+  unchanged: "That is already the recorded result.",
+  later_answer:
+    "A later answer on that concept is already recorded; record the next one as usual instead.",
+} as const;
 
 function unavailable(ctx: RunContext, name: string) {
   return ctx.tools.offered.some((tool) => tool.name === name)
@@ -67,68 +92,30 @@ function now(ctx: RunContext) {
   return ctx.deps.now?.() ?? new Date();
 }
 
-function questionState(state: string): QuizQuestionState {
-  return QUIZ_QUESTION_STATES.find((known) => known === state) ?? "asked";
+function threadOf(ctx: RunContext) {
+  return ctx.source.conversationThreadId ?? ctx.run.threadId;
 }
 
-/** Waits until the reply has read the text this call follows, which can trail the call. */
-async function replyCaughtUp(ctx: RunContext, call: ToolCall) {
-  const { reply } = ctx.state;
-  await pollUntil(() => reply.toolCalls.some((step) => step.executionId === call.executionId), {
-    intervalMs: 25,
-    timeoutMs: STREAM_CATCH_UP_MS,
-    signal: ctx.context.signal,
-    onTimeout: () => undefined,
-  });
+async function signal(ctx: RunContext, shown: { threadId: string; seq: number } | undefined) {
+  if (shown) await ctx.deps.events.notify(shown.threadId, shown.seq);
 }
 
 /**
- * Whether the learner can see something the tutor wrote after `since`: a chat message with text,
- * or text this run wrote before the current call, which is posted whole ahead of the next
- * question card. Text folded into a collapsed step does not count.
+ * The reason a course tutor's ask_user card must wait, or undefined. Other bots ask freely.
+ * Nothing new is asked while a verdict or explanation is owed, and options during a lesson go
+ * through quiz.
  */
-async function tutorRepliedSince(ctx: RunContext, call: ToolCall, since: Date): Promise<boolean> {
-  await replyCaughtUp(ctx, call);
-  if (runPromotesMidTurnNarration(ctx.run.trigger) && ctx.state.reply.assembled.trim()) {
-    return true;
-  }
-  const rows = await ctx.deps.prisma.message.findMany({
-    where: {
-      threadId: ctx.source.conversationThreadId ?? ctx.run.threadId,
-      role: "bot",
-      botId: ctx.bot.id,
-      createdAt: { gt: since },
-    },
-    orderBy: { seq: "desc" },
-    take: REPLY_LOOKBACK_MESSAGES,
-    select: { id: true, blocks: true },
-  });
-  return rows.some((row) =>
-    storedMessageBlocks(row).some((block) => block.kind === "text" && block.text.trim()),
-  );
-}
-
-async function latestQuestion(
+export async function askUserRefusalFor(
   ctx: RunContext,
-  call: ToolCall,
-): Promise<LatestQuestion | undefined> {
-  const question = await latestBotQuizQuestion(
-    ctx.deps.prisma,
-    conceptScope(ctx),
-    openQuestionSince(now(ctx)),
-  );
-  if (!question) return undefined;
-  const state = questionState(question.state);
-  const owesReply = state === "answered" || state === "explain";
-  return {
-    concept: question.conceptLabel,
-    state,
-    recorded: Boolean(question.recordedAt),
-    repliedSince:
-      owesReply && question.answeredAt
-        ? await tutorRepliedSince(ctx, call, question.answeredAt)
-        : false,
-  };
+  args: Record<string, unknown>,
+): Promise<string | undefined> {
+  if (!hasCourseTutorInstructions(ctx.bot.instructions ?? undefined)) return undefined;
+  const debt = await loadTeachingDebt(ctx.deps.prisma, conceptScope(ctx), now(ctx));
+  return askUserRefusal({
+    debt,
+    hasOptions: Array.isArray(args.options) && args.options.length > 0,
+    inLesson: Boolean(debt.latest),
+  });
 }
 
 export const teachingTools: ToolHandlers = {
@@ -163,17 +150,30 @@ export const teachingTools: ToolHandlers = {
     if (!key) return call.finish({ error: "Name the concept in words." });
     const { prisma } = ctx.deps;
     const scope = conceptScope(ctx);
-    const [concept, latest] = await Promise.all([
+    const at = now(ctx);
+    const since = openQuestionSince(at);
+    const [concept, debt, learner, taughtAt] = await Promise.all([
       getBotConcept(prisma, scope, key),
-      latestQuestion(ctx, call),
+      loadTeachingDebt(prisma, scope, at),
+      learnerTeaching(prisma, ctx.run.userId),
+      lastTaughtAt(prisma, scope),
     ]);
+    const similar = concept
+      ? undefined
+      : similarConcept(key, await listBotConceptKeys(prisma, scope));
+    const streakSince = taughtAt && taughtAt > since ? taughtAt : since;
     const refused = quizRefusal({
       concept: label,
       purpose,
-      ...(latest ? { latest } : {}),
+      debt,
       taught: Boolean(concept?.taughtAt),
-      known: (concept?.level ?? 0) > 0,
+      known: (concept?.level ?? 0) > 0 || (concept?.correctCount ?? 0) > 0,
+      missed: Boolean(concept && concept.answerCount > 0 && concept.correctCount === 0),
       probeCount: concept?.probeCount ?? 0,
+      diagnosticStreak:
+        purpose === "diagnostic" ? await countBotDiagnosticsSince(prisma, scope, streakSince) : 0,
+      teachFirst: learner.teachFirst,
+      ...(similar ? { similar: similar.label } : {}),
     });
     if (refused) return call.finish({ error: refused });
     if (
@@ -184,6 +184,8 @@ export const teachingTools: ToolHandlers = {
     }
     await askBotQuizQuestion(prisma, scope, {
       runId: ctx.runId,
+      userId: ctx.run.userId,
+      purpose,
       concept: { key, label },
       question,
       ...(answerKey.options ? answerKey : {}),
@@ -195,36 +197,153 @@ export const teachingTools: ToolHandlers = {
     if (unoffered) return unoffered;
     const parsed = RecordAnswerSchema.safeParse(call.args);
     if (!parsed.success) return call.finish({ error: argsError(parsed.error) });
-    const { concept: label, result, misconception } = parsed.data;
+    const { concept: label, result, feedback, misconception } = parsed.data;
     const key = conceptKey(label);
     if (!key) return call.finish({ error: "Name the concept in words." });
     const { prisma } = ctx.deps;
     const scope = conceptScope(ctx);
-    const latest = await latestBotQuizQuestion(prisma, scope, openQuestionSince(now(ctx)));
+    const at = now(ctx);
+    const [latest, learner] = await Promise.all([
+      latestBotQuizQuestion(prisma, scope, openQuestionSince(at)),
+      learnerTeaching(prisma, ctx.run.userId),
+    ]);
     // The card already judged and recorded a picked option; the tutor's first call about it
     // cannot replace that with its own claim. Later answers on the concept record as usual.
     if (latest?.state === "judged" && latest.conceptKey === key && !latest.recordedAt) {
-      await markBotQuizQuestionRecorded(prisma, latest.id, now(ctx));
+      await markBotQuizQuestionRecorded(prisma, latest.id, at);
       return call.finish({
         ok: true,
         concept: latest.conceptLabel,
-        note: "The quiz card already judged and recorded this answer.",
+        note: "The quiz card already judged and recorded this answer. If its key was wrong, use correct_verdict.",
       });
     }
-    const recorded = await recordBotConceptAnswer(
-      prisma,
-      scope,
-      { key, label },
-      { result, ...(misconception ? { misconception } : {}) },
-      now(ctx),
+    const awaiting =
+      latest &&
+      latest.conceptKey === key &&
+      latest.result === null &&
+      (latest.state === "asked" || latest.state === "answered")
+        ? latest
+        : undefined;
+    // An answer to the tutor's open question settles it, and the learner sees the verdict on
+    // its card whatever the tutor writes.
+    if (awaiting) {
+      if (result === "skipped" && awaiting.state === "answered") {
+        return call.finish({ error: ANSWERED_NOT_SKIPPED });
+      }
+      if (result !== "skipped" && !feedback) return call.finish({ error: FEEDBACK_MISSING });
+      const settled = await recordQuizResult(prisma, awaiting, {
+        result,
+        ...(feedback ? { feedback } : {}),
+        ...(misconception ? { misconception } : {}),
+        timeZone: learner.timeZone,
+        now: at,
+      });
+      await signal(ctx, settled.shown);
+      return call.finish({
+        ok: true,
+        concept: awaiting.conceptLabel,
+        ...(settled.concept
+          ? {
+              secure: settled.concept.level >= SECURE_LEVEL,
+              ...(settled.concept.dueAt ? { nextReview: settled.concept.dueAt.toISOString() } : {}),
+            }
+          : {}),
+      });
+    }
+    if (result === "skipped") return call.finish({ ok: true, concept: label });
+    const recorded = await prisma.$transaction((tx) =>
+      recordBotConceptAnswer(
+        tx,
+        scope,
+        { key, label },
+        { result, ...(misconception ? { misconception } : {}) },
+        at,
+        learner.timeZone,
+      ),
     );
-    if (latest && !latest.recordedAt)
-      await markBotQuizQuestionRecorded(prisma, latest.id, now(ctx));
     return call.finish({
       ok: true,
-      concept: recorded.label,
-      secure: recorded.level >= SECURE_LEVEL,
-      ...(recorded.dueAt ? { nextReview: recorded.dueAt.toISOString() } : {}),
+      concept: recorded.concept.label,
+      secure: recorded.concept.level >= SECURE_LEVEL,
+      ...(recorded.concept.dueAt ? { nextReview: recorded.concept.dueAt.toISOString() } : {}),
     });
+  },
+  async [EXPLAIN_FIRST_TOOL](ctx, call) {
+    const unoffered = unavailable(ctx, EXPLAIN_FIRST_TOOL);
+    if (unoffered) return unoffered;
+    const parsed = ExplainFirstSchema.safeParse(call.args);
+    if (!parsed.success) return call.finish({ error: argsError(parsed.error) });
+    const { prisma } = ctx.deps;
+    const scope = conceptScope(ctx);
+    const at = now(ctx);
+    const latest = await latestBotQuizQuestion(prisma, scope, openQuestionSince(at));
+    await prisma.$transaction(async (tx) => {
+      // Their answer to the open question was that they cannot answer it yet: it waits on the
+      // explanation, and its concept counts as not taught.
+      if (
+        latest &&
+        latest.result === null &&
+        (latest.state === "asked" || latest.state === "answered")
+      ) {
+        await tx.botQuizQuestion.update({
+          where: { id: latest.id },
+          data: { state: "explain", answeredAt: latest.answeredAt ?? at },
+        });
+        await tx.botConcept.updateMany({
+          where: { botId: scope.botId, key: latest.conceptKey },
+          data: { taughtAt: null },
+        });
+      }
+      await requestBotExplanationInTransaction(tx, {
+        spaceId: scope.spaceId,
+        userId: ctx.run.userId,
+        botId: scope.botId,
+        threadId: threadOf(ctx),
+        about: parsed.data.about,
+        requestedAt: at,
+      });
+    });
+    return call.finish({
+      ok: true,
+      note: "Explain it now and end your turn; the next question waits for their reply.",
+    });
+  },
+  async [CORRECT_VERDICT_TOOL](ctx, call) {
+    const unoffered = unavailable(ctx, CORRECT_VERDICT_TOOL);
+    if (unoffered) return unoffered;
+    const parsed = CorrectVerdictSchema.safeParse(call.args);
+    if (!parsed.success) return call.finish({ error: argsError(parsed.error) });
+    const key = conceptKey(parsed.data.concept);
+    if (!key) return call.finish({ error: "Name the concept in words." });
+    const { prisma } = ctx.deps;
+    const scope = conceptScope(ctx);
+    const at = now(ctx);
+    const [question, learner] = await Promise.all([
+      latestJudgedQuestion(prisma, scope, key, openQuestionSince(at)),
+      learnerTeaching(prisma, ctx.run.userId),
+    ]);
+    if (!question) return call.finish({ error: CORRECTION_REFUSALS.not_recorded });
+    const corrected = await correctQuizVerdict(prisma, question, {
+      result: parsed.data.result,
+      feedback: parsed.data.feedback,
+      timeZone: learner.timeZone,
+    });
+    if ("refused" in corrected)
+      return call.finish({ error: CORRECTION_REFUSALS[corrected.refused] });
+    await signal(ctx, corrected.shown);
+    return call.finish({
+      ok: true,
+      concept: question.conceptLabel,
+      secure: corrected.concept.level >= SECURE_LEVEL,
+      ...(corrected.concept.dueAt ? { nextReview: corrected.concept.dueAt.toISOString() } : {}),
+    });
+  },
+  async [TEACH_FIRST_TOOL](ctx, call) {
+    const unoffered = unavailable(ctx, TEACH_FIRST_TOOL);
+    if (unoffered) return unoffered;
+    const parsed = TeachFirstSchema.safeParse(call.args);
+    if (!parsed.success) return call.finish({ error: argsError(parsed.error) });
+    await setLearnerTeachFirst(ctx.deps.prisma, ctx.run.userId, parsed.data.teach_first);
+    return call.finish({ ok: true, teachFirst: parsed.data.teach_first });
   },
 };

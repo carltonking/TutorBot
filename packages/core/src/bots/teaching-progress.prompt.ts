@@ -14,6 +14,16 @@ function listed(concepts: readonly ConceptProgress[], withMisconception: boolean
   return more > 0 ? `${shown.join("; ")}; and ${more} more` : shown.join("; ");
 }
 
+/** What the product holds the tutor to right now, for the turn data. */
+export function teachingStateText(state: { owed?: string; teachFirst: boolean }): string {
+  return [
+    state.owed ? `Before you ask anything new: ${state.owed}` : "",
+    state.teachFirst ? "The learner wants each concept taught before any question on it." : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
 /** What the tutor's recorded answers say about this learner, for the turn data. */
 export function courseProgressText(progress: CourseProgress): string | undefined {
   const lines = [

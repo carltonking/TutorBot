@@ -274,7 +274,7 @@ export async function loadTurnContext(
     recallPromise,
     savedContextHidden
       ? Promise.resolve(undefined)
-      : loadCourseProgressContext(deps.prisma, bot, deps.now?.() ?? new Date()),
+      : loadCourseProgressContext(deps.prisma, bot, run.userId, deps.now?.() ?? new Date()),
   ]);
   const semanticMemoryEnabled = Boolean(semanticMemory) && !savedContextHidden;
   let recalledMemory = "";

@@ -4,15 +4,22 @@ import {
   CORRECT_OPTION_NOT_AN_OPTION,
   CORRECT_OPTION_WITHOUT_OPTIONS,
   diagnosticLimitRefusal,
+  diagnosticStreakRefusal,
   explanationOwedRefusal,
   feedbackOwedRefusal,
+  LESSON_CHOICE_REFUSAL,
+  missedCheckRefusal,
   practiceBeforeTeachingRefusal,
   QUIZ_EXPLANATION_MISSING,
+  similarConceptRefusal,
+  teachFirstRefusal,
 } from "./teaching-gate.prompt.js";
 
 export const MAX_DIAGNOSTIC_PROBES = 3;
+/** Diagnostic questions in a row, on any concepts, before the tutor must teach something. */
+export const MAX_DIAGNOSTIC_STREAK = 3;
 const MAX_CONCEPT_KEY_LENGTH = 120;
-/** A question still waiting on the tutor after this long was left behind, and no longer blocks. */
+/** A question or request still waiting on the tutor after this long was left behind. */
 export const OPEN_QUESTION_HOURS = 12;
 
 /** "Integration by Parts" and "integration-by-parts" are one concept. */
@@ -26,9 +33,45 @@ export function conceptKey(concept: string): string {
     .slice(0, MAX_CONCEPT_KEY_LENGTH);
 }
 
+/** Edit distance, stopping early once it passes `limit`. */
+function withinEdits(a: string, b: string, limit: number): boolean {
+  if (Math.abs(a.length - b.length) > limit) return false;
+  let previous = Array.from({ length: b.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    let best = i;
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      const value = Math.min(previous[j]! + 1, row[j - 1]! + 1, previous[j - 1]! + cost);
+      row.push(value);
+      best = Math.min(best, value);
+    }
+    if (best > limit) return false;
+    previous = row;
+  }
+  return previous[b.length]! <= limit;
+}
+
+/**
+ * An existing concept a new key is only a variant spelling of ("limit" for "limits"), so a
+ * renamed concept cannot start over with no probes asked and nothing missed. Short keys are
+ * left alone: "sin" and "sinh" are different ideas.
+ */
+export function similarConcept<T extends { key: string }>(
+  key: string,
+  existing: readonly T[],
+): T | undefined {
+  return existing.find((concept) => {
+    if (concept.key === key) return false;
+    const shorter = Math.min(concept.key.length, key.length);
+    const limit = shorter >= 8 ? 2 : shorter >= 5 ? 1 : 0;
+    return limit > 0 && withinEdits(concept.key, key, limit);
+  });
+}
+
 export type QuizPurpose = "diagnostic" | "practice";
 
-/** The earliest time an asked question still counts as waiting on the tutor. */
+/** The earliest time an asked question or explanation request still counts as waiting. */
 export function openQuestionSince(now: Date): Date {
   return new Date(now.getTime() - OPEN_QUESTION_HOURS * 3_600_000);
 }
@@ -41,51 +84,83 @@ export function openQuestionSince(now: Date): Date {
 export const QUIZ_QUESTION_STATES = ["asked", "judged", "answered", "explain"] as const;
 export type QuizQuestionState = (typeof QUIZ_QUESTION_STATES)[number];
 
-/** The tutor's latest question, and what the tutor has done since the learner answered it. */
+/** The tutor's latest question, and whether its result and verdict are recorded. */
 export interface LatestQuestion {
   concept: string;
   state: QuizQuestionState;
-  /** The tutor called record_answer for it. */
-  recorded: boolean;
-  /** The tutor has written to the learner since they answered, where they can see it. */
-  repliedSince: boolean;
+  /** A result is recorded for it and, unless skipped, its verdict is on the card. */
+  settled: boolean;
 }
 
-/** What the tutor still owes on its latest question before it may ask another, if anything. */
-function owedOnLatest(latest: LatestQuestion | undefined): string | undefined {
-  if (!latest) return undefined;
-  if (latest.state === "asked" && !latest.recorded) return answerUnrecordedRefusal(latest.concept);
-  if (latest.state === "explain" && !latest.repliedSince) {
-    return explanationOwedRefusal(latest.concept);
-  }
-  if (latest.state === "answered" && (!latest.recorded || !latest.repliedSince)) {
-    return feedbackOwedRefusal(latest.concept);
-  }
+/** What the tutor owes the learner before it may ask anything new, from the product's record. */
+export interface TeachingDebt {
+  latest?: LatestQuestion;
+  /** What the learner asked to have explained, while the explanation is owed. */
+  explanation?: { about: string | null };
+}
+
+/** What the tutor still owes before it may ask another question, if anything. */
+export function owedBeforeAsking(debt: TeachingDebt): string | undefined {
+  if (debt.explanation) return explanationOwedRefusal(debt.explanation.about);
+  const { latest } = debt;
+  if (!latest || latest.settled) return undefined;
+  if (latest.state === "asked") return answerUnrecordedRefusal(latest.concept);
+  if (latest.state === "answered") return feedbackOwedRefusal(latest.concept);
   return undefined;
 }
 
 /**
- * The reason a graded question must wait, or undefined when it may be asked. The learner hears
- * back on every answer and gets an explanation they asked for before the next question, and
- * practice needs the concept taught or shown known.
+ * The reason a graded question must wait, or undefined when it may be asked. The learner hears a
+ * verdict on every answer and gets an explanation they asked for before the next question;
+ * practice needs the concept taught or shown known; and a check comes before teaching only while
+ * the learner has not asked to be taught first and has not already missed one on it.
  */
 export function quizRefusal(input: {
   concept: string;
   purpose: QuizPurpose;
-  latest?: LatestQuestion;
+  debt: TeachingDebt;
   taught: boolean;
   /** The learner has answered a question on it correctly. */
   known: boolean;
+  /** The learner has answered on it without ever getting it right. */
+  missed: boolean;
   probeCount: number;
+  /** Diagnostics asked since the tutor last taught anything. */
+  diagnosticStreak: number;
+  /** The learner's saved preference to be taught a concept before any question on it. */
+  teachFirst: boolean;
+  /** An existing concept this one is a variant spelling of. */
+  similar?: string;
 }): string | undefined {
-  const owed = owedOnLatest(input.latest);
+  const owed = owedBeforeAsking(input.debt);
   if (owed) return owed;
+  if (input.similar) return similarConceptRefusal(input.similar);
   if (input.purpose === "practice") {
     return input.taught || input.known ? undefined : practiceBeforeTeachingRefusal(input.concept);
   }
-  return input.probeCount >= MAX_DIAGNOSTIC_PROBES
-    ? diagnosticLimitRefusal(input.concept)
-    : undefined;
+  if (input.taught || input.known) return undefined;
+  if (input.teachFirst) return teachFirstRefusal(input.concept);
+  if (input.missed) return missedCheckRefusal(input.concept);
+  if (input.probeCount >= MAX_DIAGNOSTIC_PROBES) return diagnosticLimitRefusal(input.concept);
+  if (input.diagnosticStreak >= MAX_DIAGNOSTIC_STREAK) return diagnosticStreakRefusal();
+  return undefined;
+}
+
+/**
+ * The reason a course tutor's ask_user card must wait, or undefined. Nothing new is asked while
+ * a verdict or an explanation is owed, and during a lesson a question with options goes through
+ * quiz, where it is judged and recorded, never ask_user.
+ */
+export function askUserRefusal(input: {
+  debt: TeachingDebt;
+  hasOptions: boolean;
+  /** The tutor asked a graded question recently. */
+  inLesson: boolean;
+}): string | undefined {
+  return (
+    owedBeforeAsking(input.debt) ??
+    (input.hasOptions && input.inLesson ? LESSON_CHOICE_REFUSAL : undefined)
+  );
 }
 
 /**
