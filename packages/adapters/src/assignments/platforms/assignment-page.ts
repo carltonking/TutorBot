@@ -1,9 +1,12 @@
 import type { AssignmentPlatformId } from "@rakazo/contracts";
 import type { AssignmentReading } from "@rakazo/core";
 import { assignmentPlatform, hostWithin } from "@rakazo/core";
+import { BLACKBOARD_CONTENT_PATH, BLACKBOARD_GRADES_PATH, readBlackboard } from "./blackboard.js";
 import { BRIGHTSPACE_ASSIGNMENT_LIST_PATH, readBrightspace } from "./brightspace.js";
+import { readCanvas } from "./canvas.js";
 import { readCengage } from "./cengage.js";
 import { readGradescope } from "./gradescope.js";
+import { readMoodle } from "./moodle.js";
 import type { PageParserInput, PageParserResult } from "./page-dom.js";
 import { readPearson } from "./pearson.js";
 import { readWebAssign } from "./webassign.js";
@@ -63,6 +66,8 @@ function nestingDepth(html: string, limit: number): number {
 function detectPlatform(
   url: URL,
   hasMindtapMarker: () => boolean,
+  savedAs?: AssignmentPlatformId,
+  structure?: () => AssignmentPlatformId | undefined,
 ): AssignmentPlatformId | undefined {
   if (onPlatformHost(url, "gradescope")) return "gradescope";
   if (onPlatformHost(url, "webassign")) return "webassign";
@@ -79,6 +84,22 @@ function detectPlatform(
   ) {
     return "brightspace";
   }
+  // Canvas, Moodle and Blackboard run on school addresses too: the platform the student saved the
+  // site under names the reader, and a page's own structure names it for a site saved as "other".
+  // The caller has already checked that the site may be read.
+  if (savedAs === "canvas" || savedAs === "moodle" || savedAs === "blackboard") return savedAs;
+  if (onPlatformHost(url, "canvas")) return "canvas";
+  if (onPlatformHost(url, "blackboard")) return "blackboard";
+  if (BLACKBOARD_GRADES_PATH.test(url.pathname) || BLACKBOARD_CONTENT_PATH.test(url.pathname)) {
+    return "blackboard";
+  }
+  return structure?.();
+}
+
+/** Whether a page is Canvas or Moodle, from markup each puts on every page. */
+function platformFromStructure(document: Document): AssignmentPlatformId | undefined {
+  if (document.querySelector("#application.ic-app, body.ic-app")) return "canvas";
+  if (document.querySelector('body[id^="page-"][class*="path-"]')) return "moodle";
   return undefined;
 }
 
@@ -91,6 +112,8 @@ export async function readAssignmentPage(input: {
   url: string;
   now: Date;
   timeZone: string;
+  /** The platform the student saved this school site under, when the page is on a saved site. */
+  savedAs?: AssignmentPlatformId;
 }): Promise<AssignmentPageResult | undefined> {
   if (!URL.canParse(input.url)) return undefined;
   const url = new URL(input.url);
@@ -100,7 +123,7 @@ export async function readAssignmentPage(input: {
     input.html.length > MAX_PAGE_CHARS ||
     nestingDepth(input.html, MAX_PAGE_DEPTH) > MAX_PAGE_DEPTH
   ) {
-    const platform = detectPlatform(url, () => input.html.includes("mtevo-ui"));
+    const platform = detectPlatform(url, () => input.html.includes("mtevo-ui"), input.savedAs);
     return platform
       ? {
           platform,
@@ -113,7 +136,12 @@ export async function readAssignmentPage(input: {
   // jsdom is loaded only when a page is actually read (it is an optional, heavy package).
   const { JSDOM } = await import("jsdom");
   const { document } = new JSDOM(input.html, { url: url.href }).window;
-  const platform = detectPlatform(url, () => Boolean(document.querySelector("#mtevo-ui")));
+  const platform = detectPlatform(
+    url,
+    () => Boolean(document.querySelector("#mtevo-ui")),
+    input.savedAs,
+    () => platformFromStructure(document),
+  );
   if (!platform) return undefined;
 
   const page: PageParserInput = { document, url, now: input.now, timeZone: input.timeZone };
@@ -130,6 +158,15 @@ export async function readAssignmentPage(input: {
       break;
     case "pearson":
       result = readPearson(page);
+      break;
+    case "canvas":
+      result = readCanvas(page);
+      break;
+    case "moodle":
+      result = readMoodle(page);
+      break;
+    case "blackboard":
+      result = readBlackboard(page);
       break;
     case "mindtap":
     case "cengage":

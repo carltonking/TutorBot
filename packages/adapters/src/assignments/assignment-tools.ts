@@ -236,6 +236,7 @@ export async function syncAssignmentsFromHtml(
     url: page.url,
     now: new Date(),
     timeZone,
+    savedAs: site.platform,
   });
   if (!result) return { error: NO_READER };
   const readings = result.readings.map((reading) => {
