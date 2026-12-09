@@ -63,7 +63,10 @@ function fakePrisma() {
     $executeRaw: vi.fn().mockResolvedValue(1),
     $transaction: vi.fn(),
     run: { findFirst: vi.fn().mockResolvedValue(null) },
-    bot: { findFirst: vi.fn().mockResolvedValue({ id: "counselor-1" }) },
+    bot: {
+      findFirst: vi.fn().mockResolvedValue({ id: "counselor-1" }),
+      findMany: vi.fn().mockResolvedValue([]),
+    },
     vaultCredential: { findMany: vi.fn().mockResolvedValue([]) },
     spaceSettingOverride: { findUnique: vi.fn().mockResolvedValue(null) },
   };

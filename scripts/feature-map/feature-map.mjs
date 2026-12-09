@@ -569,7 +569,8 @@ export const areas = [
         name: "Pick the tutor that manages each course",
         web: ["/app/assignments"],
         mobile: [],
-        mobileGap: "Picked on the Dashboard, which the phone does not have yet.",
+        mobileGap:
+          "Picked on the web Dashboard's course cards, which the phone's Dashboard leaves out.",
         exact: [],
         status: "missing",
       },

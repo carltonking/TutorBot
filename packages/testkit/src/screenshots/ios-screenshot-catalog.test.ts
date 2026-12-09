@@ -12,6 +12,8 @@ const catalogDir = path.join(mobileDir, "e2e", "ios-screenshots");
 
 /** Screens the catalog cannot reach yet, and why. Capture one and remove it here. */
 const UNCOVERED: Record<string, string> = {
+  assignment: "opens from a synced assignment; the catalog fixtures sync none",
+  assignments: "the catalog fixtures save no school site, so there is nothing synced to show",
   "integration-setup": "redirects to Integrations",
   "meeting-calendar": "the catalog fixtures do not enable a meeting calendar",
   "meeting-transcript": "the catalog fixtures produce no meeting transcripts",
