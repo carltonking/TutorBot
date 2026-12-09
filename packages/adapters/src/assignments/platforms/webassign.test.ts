@@ -46,6 +46,10 @@ describe("readWebAssign", () => {
     );
   });
 
+  it("reads an empty due cell as no due date, so a date it had is cleared", () => {
+    expect(read(row("", "")).readings[0]?.dueAt).toBeNull();
+  });
+
   it("reads a due cell's machine-readable time over its text", () => {
     const due = '<time datetime="2026-09-26T03:59:00Z">Fri 11:59 PM</time>';
     expect(read(row("5 / 10", due)).readings[0]?.dueAt).toBe("2026-09-26T03:59:00.000Z");

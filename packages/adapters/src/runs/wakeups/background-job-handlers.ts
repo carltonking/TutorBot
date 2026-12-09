@@ -25,7 +25,10 @@ import type { PrismaClient, ThreadEvents } from "@rakazo/db";
 import { runAsSystem, runAsTenant } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
 import { expireApprovalCard } from "../../approvals/approval-expiry.js";
-import { sendAssignmentReminder } from "../../assignments/class-updates/class-reminders.js";
+import {
+  sendAssignmentReminder,
+  sendMissedReminders,
+} from "../../assignments/class-updates/class-reminders.js";
 import { announceClassUpdates } from "../../assignments/class-updates/class-updates.js";
 import { expireTaughtSkillTeaching } from "../../bots/teaching-session.js";
 import { settleCallRequest } from "../../calls/call-request.js";
@@ -344,6 +347,12 @@ export function createBackgroundJobHandlers(deps: {
     "assignments.reminder": asOwner(assignment, async (payload, _execution, owner) => {
       await sendAssignmentReminder(deps, owner, payload);
     }),
+    "assignments.missed-reminders": asOwner(
+      async (payload: BackgroundJobPayloads["assignments.missed-reminders"]) => payload,
+      async (_payload, _execution, owner) => {
+        await sendMissedReminders(deps, owner);
+      },
+    ),
     "run.forget-secrets": asOwner(run, async ({ runId }) => {
       await expireRunSecrets({ ...deps, now: new Date() }, runId);
     }),

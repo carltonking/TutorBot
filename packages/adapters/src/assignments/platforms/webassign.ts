@@ -56,6 +56,8 @@ export function readWebAssign({
     const possible = scoreText.match(/\/\s*(\d+(?:\.\d+)?)/)?.[1];
     const dueCell = first(row, ['[data-test="due"]']);
     const dueAt = dueCell ? dueCellDate(dueCell, timeZone) : undefined;
+    // A due column left empty says the work has no due date.
+    const noDueDate = dueCell !== null && !text(dueCell);
     if (dueCell && text(dueCell) && !dueAt) unreadableDates++;
     const externalId = assignmentUrl ? new URL(assignmentUrl).searchParams.get("dep") : null;
 
@@ -78,7 +80,7 @@ export function readWebAssign({
       ...fields,
       title,
       type: assignmentTypeFromTitle(title),
-      ...(dueAt ? { dueAt } : {}),
+      ...(dueAt ? { dueAt } : noDueDate ? { dueAt: null } : {}),
       status,
       ...(score !== undefined ? { score } : {}),
       ...(points !== undefined ? { points } : possible ? { points: Number(possible) } : {}),

@@ -146,6 +146,8 @@ export function readBrightspace({
     const unknownWording =
       !dueText && /\b\d{4}\b/.test(dates) && !/\b(?:Starts?|Ends?|Available)\b/i.test(dates);
     if ((dueText && !dueAt) || unknownWording) unreadableDates++;
+    // Dates that name no deadline (only when it is available) say it has no due date.
+    const noDueDate = dates !== "" && !dueText && !unknownWording;
 
     // The second column says whether anything was submitted; a score alone can sit on an
     // unsubmitted assignment (a zero), so "Not Submitted" wins.
@@ -168,7 +170,7 @@ export function readBrightspace({
       ...course,
       title,
       type: assignmentTypeFromTitle(title),
-      ...(dueAt ? { dueAt } : {}),
+      ...(dueAt ? { dueAt } : noDueDate ? { dueAt: null } : {}),
       status,
       ...(score !== undefined ? { score } : {}),
       ...(points !== undefined ? { points } : {}),

@@ -41,6 +41,11 @@ export function parseScore(raw: string): { score?: number; points?: number } {
 /** Work handed in, in any of the words platforms use; never "not submitted" or "unsubmitted". */
 const TURNED_IN = /(?<!\bnot )\b(?:submitted|turned in|handed in)\b/i;
 
+/** "Late" as a status, never the late due date, late submissions or a late penalty a row lists. */
+const LATE = /\blate\b(?!\s*(?:due|submissions?|penalty|policy|work|days?|until))/i;
+/** A grade, a score or completed work: late work that is already done. */
+const DONE_WORDS = /\bgraded\b|\bcompleted?\b|\d\s*(?:\/|\bout of\b)\s*\d/i;
+
 /**
  * A status guessed from a row's text. A score such as "0 / 25" means graded, even at zero.
  *
@@ -50,6 +55,8 @@ const TURNED_IN = /(?<!\bnot )\b(?:submitted|turned in|handed in)\b/i;
  */
 export function parseStatus(raw: string): AssignmentStatus {
   if (/\b(?:missing|overdue|past due)\b/i.test(raw) && !TURNED_IN.test(raw)) return "missing";
+  // Late and not handed in: still taken, unlike missing. A late due date or policy is not a status.
+  if (LATE.test(raw) && !TURNED_IN.test(raw) && !DONE_WORDS.test(raw)) return "late";
   if (
     /\b(?:no submissions?|not submitted|unsubmitted|not turned in|not started|not attempted|not completed?|incomplete)\b/i.test(
       raw,
@@ -57,8 +64,8 @@ export function parseStatus(raw: string): AssignmentStatus {
   ) {
     return "not_started";
   }
-  // Excused work is done: nothing is left to hand in.
-  if (/\bexcused\b/i.test(raw)) return "graded";
+  // Excused work is done, with no grade: nothing is left to hand in.
+  if (/\bexcused\b/i.test(raw)) return "excused";
   // "Not graded", "Not yet graded", "Needs grading" and "Graded: pending" are not grades, so a
   // score beside them is not trusted either; the work may still have been submitted.
   if (

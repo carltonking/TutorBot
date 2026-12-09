@@ -1,10 +1,11 @@
 import type { ConnectorTool } from "@rakazo/adapter-kit";
-import { ASSIGNMENT_STATUSES, ASSIGNMENT_TYPES } from "@rakazo/contracts";
+import { ASSIGNMENT_STATUSES, ASSIGNMENT_TYPES, COURSE_UPDATE_KINDS } from "@rakazo/contracts";
 import { ASSIGNMENT_PLATFORMS } from "@rakazo/core";
 
 export const SYNC_ASSIGNMENTS_PAGE_TOOL = "sync_assignments_page";
 export const SAVE_ASSIGNMENTS_TOOL = "save_assignments";
 export const REPORT_ASSIGNMENT_SYNC_TOOL = "report_assignment_sync";
+export const SAVE_COURSE_UPDATES_TOOL = "save_course_updates";
 
 /** The most assignments one save_assignments call takes: a long list is saved in parts. */
 export const SAVE_ASSIGNMENTS_MAX_ITEMS = 100;
@@ -52,6 +53,37 @@ export const assignmentTools: ConnectorTool[] = [
               url: { type: "string", maxLength: 2048, description: "The assignment's own page" },
             },
             required: ["course", "title", "status", "url"],
+          },
+        },
+      },
+      required: ["items"],
+    },
+  },
+  {
+    name: SAVE_COURSE_UPDATES_TOOL,
+    description: `Save what a course posted besides assignments, read on the page open in your browser: announcements, new course materials, the syllabus and instructor messages, so the learner's class tutor can tell them. Same sites as save_assignments, for a course already on their dashboard. Copy each title as the site shows it, adding nothing. Give posted_at and edited_at only when the page shows them. Up to ${SAVE_ASSIGNMENTS_MAX_ITEMS} per call. Items you leave out are kept.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        items: {
+          type: "array",
+          maxItems: SAVE_ASSIGNMENTS_MAX_ITEMS,
+          items: {
+            type: "object",
+            properties: {
+              course: { type: "string", maxLength: 200, description: "Course name" },
+              course_code: { type: "string", maxLength: 40 },
+              kind: { type: "string", enum: [...COURSE_UPDATE_KINDS] },
+              title: { type: "string", maxLength: 300 },
+              url: {
+                type: "string",
+                maxLength: 2048,
+                description: "Its own page, when it has one",
+              },
+              posted_at: { type: "string", description: "ISO 8601 with offset" },
+              edited_at: { type: "string", description: "ISO 8601 with offset" },
+            },
+            required: ["course", "kind", "title"],
           },
         },
       },

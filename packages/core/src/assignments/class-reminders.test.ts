@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { inQuietHours, quietHoursEnd, reminderSchedule, reminderText } from "./class-reminders.js";
+import {
+  inQuietHours,
+  missedRemindersText,
+  quietHoursEnd,
+  reminderSchedule,
+  reminderText,
+} from "./class-reminders.js";
 
 const ZONE = "America/New_York";
 const NOW = new Date("2026-12-07T15:00:00.000Z"); // Mon, Dec 7, 10:00 AM in New York
@@ -61,6 +67,36 @@ describe("reminderText", () => {
     );
     expect(at("2026-12-10T14:00:00.000Z")).toBe(
       "Reminder: [Problem Set 5](https://lms.example.edu/ps5) for Calculus II is due on Thu, Dec 10 at 9:00 AM.",
+    );
+  });
+});
+
+describe("missedRemindersText", () => {
+  it("catches up in one message: work still ahead, and work whose time passed, soonest first", () => {
+    const text = missedRemindersText(
+      [
+        {
+          title: "Lab 4",
+          url: null,
+          dueAt: new Date("2026-12-07T22:00:00.000Z"),
+          courseName: "Physics",
+        },
+        {
+          title: "PS 6",
+          url: null,
+          dueAt: new Date("2026-12-07T04:59:00.000Z"),
+          courseName: "Calculus II",
+        },
+      ],
+      NOW,
+      ZONE,
+    );
+    expect(text).toBe(
+      [
+        "Missed reminders:",
+        "- PS 6 for Calculus II was due Sun, Dec 6, 11:59 PM.",
+        "- Lab 4 for Physics is due today at 5:00 PM.",
+      ].join("\n"),
     );
   });
 });

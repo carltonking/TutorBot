@@ -44,6 +44,11 @@ const payloadSchemas = {
     assignmentId: z.string().min(1),
     lead: z.string().min(1),
     dueAt: z.string().datetime({ offset: true }),
+    at: z.string().datetime({ offset: true }).optional(),
+  }),
+  "assignments.missed-reminders": z.object({
+    spaceId: z.string().min(1),
+    userId: z.string().min(1),
   }),
   "run.forget-secrets": z.object({ runId: z.string().min(1) }),
   "approval.expire": z.object({ runId: z.string().min(1), effectId: z.string().min(1) }),
@@ -370,9 +375,27 @@ export function assignmentReminderJob(
 ): BackgroundJob {
   return {
     name: "assignments.reminder",
-    payload: { assignmentId, lead, dueAt: dueAt.toISOString() },
+    payload: { assignmentId, lead, dueAt: dueAt.toISOString(), at: availableAt.toISOString() },
     availableAt,
     replaceKey: assignmentReminderJobKey(assignmentId, lead),
+  };
+}
+
+/**
+ * One message for the reminders that came due late, such as while the app was closed. Each late
+ * reminder pushes it back a little, so reminders that come due together go out together.
+ */
+export function missedRemindersJob(
+  owner: { spaceId: string; userId: string },
+  availableAt: Date,
+): BackgroundJob {
+  const key = `assignments.missed-reminders:${owner.spaceId}:${owner.userId}`;
+  return {
+    name: "assignments.missed-reminders",
+    payload: { spaceId: owner.spaceId, userId: owner.userId },
+    availableAt,
+    replaceKey: key,
+    queueName: key,
   };
 }
 

@@ -1090,7 +1090,9 @@ export interface BackgroundJobPayloads {
   /** Post what a student's assignment sync changed, from their class tutors, if no update did. */
   "assignments.class-updates": { spaceId: string; userId: string };
   /** Remind the student of an assignment due at `dueAt`, unless it moved or the work is done. */
-  "assignments.reminder": { assignmentId: string; lead: string; dueAt: string };
+  "assignments.reminder": { assignmentId: string; lead: string; dueAt: string; at?: string };
+  /** Send the reminders that came due late in one catch-up message. */
+  "assignments.missed-reminders": { spaceId: string; userId: string };
   /** Drop the run-only logins and codes of a run still waiting on someone after the expiry. */
   "run.forget-secrets": { runId: string };
   "approval.expire": { runId: string; effectId: string };

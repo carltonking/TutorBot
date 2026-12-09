@@ -295,8 +295,11 @@ export type AssignmentReading = {
   term?: string;
   title: string;
   type?: AssignmentType;
-  /** ISO time; undefined when the page shows none or one that can't be read exactly. */
-  dueAt?: string;
+  /**
+   * ISO time; undefined when the page shows none or one that can't be read exactly, and null when
+   * the page shows the work has no due date, so a date it had is cleared.
+   */
+  dueAt?: string | null;
   status: AssignmentStatus;
   score?: number;
   points?: number;

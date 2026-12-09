@@ -133,8 +133,15 @@ describe("parseStatus on the words platforms use", () => {
         "Not yet graded",
         "8 out of 10",
       ].map(parseStatus),
-    ).toEqual(["missing", "missing", "submitted", "submitted", "graded", "unknown", "graded"]);
+    ).toEqual(["missing", "missing", "submitted", "submitted", "excused", "unknown", "graded"]);
     expect(parseStatus("Submitted, past due")).toBe("submitted");
+  });
+
+  it("reads late as still to do, unless it was handed in or graded", () => {
+    expect(
+      ["Late", "No Submission, Late", "Submitted late", "8 / 10 Late"].map(parseStatus),
+    ).toEqual(["late", "late", "submitted", "graded"]);
+    expect(parseStatus("Late submissions accepted")).toBe("unknown");
     expect(parseScore("8 out of 10")).toEqual({ score: 8, points: 10 });
   });
 });

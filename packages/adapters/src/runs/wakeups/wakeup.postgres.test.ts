@@ -54,6 +54,7 @@ function handlers(overrides: Partial<BackgroundJobHandlers> = {}): BackgroundJob
     "skill.teaching-expire": vi.fn(async () => undefined),
     "assignments.class-updates": vi.fn(async () => undefined),
     "assignments.reminder": vi.fn(async () => undefined),
+    "assignments.missed-reminders": vi.fn(async () => undefined),
     "run.forget-secrets": vi.fn(async () => undefined),
     "approval.expire": vi.fn(async () => undefined),
     "call.expire": vi.fn(async () => undefined),

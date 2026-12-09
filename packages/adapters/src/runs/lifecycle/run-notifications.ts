@@ -171,7 +171,8 @@ export async function notifyMemberMessage(
 
 /**
  * A bot's own notice in its chat, such as a class update: the one person it is about hears of
- * it, as they would a reply, unless the chat is muted.
+ * it, unless the chat is snoozed. Its own switch (class updates for a class notice) decided
+ * whether to post it, so the switch for replies plays no part.
  */
 export async function notifyBotNotice(
   deps: Pick<ExecutorDeps, "prisma" | "events" | "notifications">,
@@ -180,9 +181,9 @@ export async function notifyBotNotice(
   if (!deps.notifications && !deps.events.publishChatAlert) return;
   const bot = await deps.prisma.bot.findFirst({
     where: { id: input.botId, spaceId: input.spaceId },
-    select: { id: true, name: true, color: true, avatarSet: true, notifyOnFinish: true },
+    select: { id: true, name: true, color: true, avatarSet: true },
   });
-  if (!bot?.notifyOnFinish) return;
+  if (!bot) return;
   await deliverChatNotice(deps, {
     spaceId: input.spaceId,
     recipients: [input.userId],

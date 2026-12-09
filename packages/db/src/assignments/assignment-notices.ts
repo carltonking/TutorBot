@@ -1,4 +1,7 @@
+import { REMINDER_LEADS } from "@rakazo/core";
 import type { PrismaClient } from "../database/client.js";
+import { JsonColumnMismatchError, reportJsonColumnOnce } from "../database/json-column.js";
+import { storedAssignmentSyncSites } from "./assignment-sync-sites.js";
 import type { AssignmentOwner } from "./assignments.js";
 
 /** What a class update reads and writes; a transaction client in practice. */
@@ -8,6 +11,7 @@ export type ClassUpdateDb = Pick<
   | "assignmentCourse"
   | "assignmentNotice"
   | "assignmentSync"
+  | "courseUpdate"
   | "bot"
   | "spaceMember"
   | "user"
@@ -34,11 +38,15 @@ const NOTICE = {
   changedAt: true,
   remindersDueAt: true,
   remindedLeads: true,
+  title: true,
+  unlistedAt: true,
+  listed: true,
 } as const;
 
 const ASSIGNMENT = {
   id: true,
   courseId: true,
+  platform: true,
   title: true,
   url: true,
   type: true,
@@ -47,7 +55,21 @@ const ASSIGNMENT = {
   score: true,
   points: true,
   done: true,
+  lastSeenAt: true,
   notice: { select: NOTICE },
+} as const;
+
+const COURSE_UPDATE = {
+  id: true,
+  courseId: true,
+  kind: true,
+  title: true,
+  url: true,
+  postedAt: true,
+  fingerprint: true,
+  firstSeenAt: true,
+  toldAt: true,
+  toldFingerprint: true,
 } as const;
 
 /** The student's bots that may speak for a class: their own, not archived. */
@@ -95,19 +117,56 @@ export async function loadClassAudience(db: ClassUpdateDb, owner: AssignmentOwne
 }
 export type ClassAudience = Awaited<ReturnType<typeof loadClassAudience>>;
 
-/** The student's courses and assignments, each with what they were last told about it. */
+/**
+ * The last finished sync, for telling work gone from a list apart from a site never read: when it
+ * started and the platforms it read since. Nothing while a sync is still running or none read.
+ */
+async function finishedSyncReads(db: ClassUpdateDb, owner: AssignmentOwner) {
+  const row = await db.assignmentSync.findUnique({
+    where: { spaceId_userId: owner },
+    select: { id: true, state: true, startedAt: true, sites: true },
+  });
+  if (!row?.startedAt || (row.state !== "done" && row.state !== "partial")) return null;
+  try {
+    const startedAt = row.startedAt;
+    const platforms = storedAssignmentSyncSites(row)
+      .filter(
+        (site) =>
+          site.lastSyncedAt !== null && Date.parse(site.lastSyncedAt) >= startedAt.getTime(),
+      )
+      .map((site) => site.platform);
+    return { startedAt, platforms: new Set(platforms) };
+  } catch (error) {
+    if (!(error instanceof JsonColumnMismatchError)) throw error;
+    reportJsonColumnOnce("Sync sites unreadable; no work is reported removed", error.row);
+    return null;
+  }
+}
+
+/** The student's courses, assignments and course posts, each with what they were last told. */
 export async function loadClassUpdateState(db: ClassUpdateDb, owner: AssignmentOwner) {
   const courses = await db.assignmentCourse.findMany({
     where: owner,
-    select: { id: true, name: true, code: true, tutorBotId: true },
+    select: { id: true, name: true, code: true, tutorBotId: true, tutorManual: true },
     orderBy: { name: "asc" },
   });
   const assignments = await db.assignment.findMany({ where: owner, select: ASSIGNMENT });
-  return { courses, assignments, audience: await loadClassAudience(db, owner) };
+  const updates = await db.courseUpdate.findMany({ where: owner, select: COURSE_UPDATE });
+  const lastSync = await finishedSyncReads(db, owner);
+  return {
+    courses,
+    assignments,
+    updates,
+    lastSync,
+    audience: await loadClassAudience(db, owner),
+  };
 }
 export type ClassUpdateState = Awaited<ReturnType<typeof loadClassUpdateState>>;
 
-/** Makes `botId` the course's tutor, unless another live tutor already is. */
+/**
+ * Makes `botId` the course's tutor, unless another live tutor already is or the student chose
+ * the course's tutor themselves.
+ */
 export async function linkCourseTutor(
   db: Pick<PrismaClient, "assignmentCourse">,
   owner: AssignmentOwner,
@@ -116,9 +175,26 @@ export async function linkCourseTutor(
   replacing: string | null,
 ): Promise<void> {
   await db.assignmentCourse.updateMany({
-    where: { ...owner, id: courseId, tutorBotId: replacing },
+    where: { ...owner, id: courseId, tutorBotId: replacing, tutorManual: false },
     data: { tutorBotId: botId },
   });
+}
+
+/**
+ * The student's own choice of tutor for a course, or null for none so the Counselor speaks for
+ * it. False when the course is not theirs.
+ */
+export async function chooseCourseTutor(
+  db: Pick<PrismaClient, "assignmentCourse">,
+  owner: AssignmentOwner,
+  courseId: string,
+  botId: string | null,
+): Promise<boolean> {
+  const { count } = await db.assignmentCourse.updateMany({
+    where: { ...owner, id: courseId },
+    data: { tutorBotId: botId, tutorManual: true },
+  });
+  return count > 0;
 }
 
 export interface AssignmentNoticeWrite {
@@ -126,6 +202,9 @@ export interface AssignmentNoticeWrite {
   dueAt: Date | null;
   status: string;
   score: number | null;
+  title?: string | null;
+  listed?: boolean;
+  unlistedAt?: Date | null;
   change?: string;
   changedAt?: Date;
   remindersDueAt?: Date | null;
@@ -147,6 +226,21 @@ export async function saveAssignmentNotices(
   }
 }
 
+/** The course posts the student has now heard of, each as the version they heard. */
+export async function markCourseUpdatesTold(
+  db: Pick<PrismaClient, "courseUpdate">,
+  owner: AssignmentOwner,
+  told: readonly { id: string; fingerprint: string | null }[],
+  now: Date,
+): Promise<void> {
+  for (const { id, fingerprint } of told) {
+    await db.courseUpdate.updateMany({
+      where: { ...owner, id },
+      data: { toldAt: now, toldFingerprint: fingerprint },
+    });
+  }
+}
+
 /** One assignment with its course and notice, for a reminder; null when it is not the owner's. */
 export function loadReminderAssignment(
   db: Pick<PrismaClient, "assignment">,
@@ -162,9 +256,30 @@ export function loadReminderAssignment(
   });
 }
 
-/** The course a tutor manages for the student, with its assignments, for the tutor's turn. */
+/**
+ * How a reminder that came due late is kept until the catch-up sends it: its lead with this
+ * prefix in `remindedLeads`, so it is never sent on its own as well.
+ */
+export const MISSED_REMINDER_PREFIX = "missed:";
+const MISSED_REMINDER_MARKS = REMINDER_LEADS.map(({ key }) => `${MISSED_REMINDER_PREFIX}${key}`);
+
+/** Reminders that came due late and wait for the student's catch-up message. */
+export function loadMissedReminders(db: Pick<PrismaClient, "assignment">, owner: AssignmentOwner) {
+  return db.assignment.findMany({
+    where: { ...owner, notice: { remindedLeads: { hasSome: MISSED_REMINDER_MARKS } } },
+    select: {
+      ...ASSIGNMENT,
+      course: { select: { id: true, name: true, code: true, tutorBotId: true } },
+    },
+  });
+}
+
+/** The course a tutor manages for the student, with its assignments and posts, for its turn. */
 export async function loadTutorClass(
-  db: Pick<PrismaClient, "assignmentCourse" | "assignment" | "assignmentSync" | "bot">,
+  db: Pick<
+    PrismaClient,
+    "assignmentCourse" | "assignment" | "assignmentSync" | "bot" | "courseUpdate"
+  >,
   owner: AssignmentOwner,
   botId: string,
 ) {
@@ -174,12 +289,18 @@ export async function loadTutorClass(
     orderBy: { createdAt: "asc" },
   });
   if (!course) return null;
-  const [assignments, sync] = await Promise.all([
+  const [assignments, posts, sync] = await Promise.all([
     db.assignment.findMany({ where: { ...owner, courseId: course.id }, select: ASSIGNMENT }),
+    db.courseUpdate.findMany({
+      where: { ...owner, courseId: course.id },
+      select: COURSE_UPDATE,
+      orderBy: { firstSeenAt: "desc" },
+      take: 20,
+    }),
     db.assignmentSync.findUnique({
       where: { spaceId_userId: owner },
       select: { lastSyncedAt: true },
     }),
   ]);
-  return { course, assignments, lastSyncedAt: sync?.lastSyncedAt ?? null };
+  return { course, assignments, posts, lastSyncedAt: sync?.lastSyncedAt ?? null };
 }

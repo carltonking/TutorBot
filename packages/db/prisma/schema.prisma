@@ -963,6 +963,7 @@ model Space {
   assignments                 Assignment[]
   assignmentSyncs             AssignmentSync[]
   assignmentNotices           AssignmentNotice[]
+  courseUpdates               CourseUpdate[]
   taughtSkills                TaughtSkill[]
   agentSkills                 AgentSkill[]
   agentImports                AgentImport[]
@@ -2112,9 +2113,12 @@ model AssignmentCourse {
   /// The tutor that manages this class: it posts the class's updates and reminders.
   tutorBotId  String?
   tutorBot    Bot?         @relation(fields: [tutorBotId], references: [id], onDelete: SetNull)
+  /// The student chose the tutor (or none) on the Dashboard: the automatic match never changes it.
+  tutorManual Boolean      @default(false)
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
   assignments Assignment[]
+  updates     CourseUpdate[]
 
   @@unique([spaceId, userId, key])
   @@index([tutorBotId])
@@ -2180,11 +2184,49 @@ model AssignmentNotice {
   /// The due date the reminders are queued for, and the reminders already sent for it.
   remindersDueAt DateTime?
   remindedLeads  String[]   @default([])
+  /// The title the student last heard, so a rename is news.
+  title          String?
+  /// The first read of its course that no longer listed it, and whether the student still
+  /// believes it is listed (false once they heard it was removed).
+  unlistedAt     DateTime?
+  listed         Boolean    @default(true)
   createdAt      DateTime   @default(now())
   updatedAt      DateTime   @updatedAt
 
   @@index([spaceId, userId])
   @@map("assignment_notices")
+}
+
+/// What a course posts besides assignments (announcements, materials, the syllabus, instructor
+/// messages), as a sync read it, and what the class's tutor told the student about it.
+model CourseUpdate {
+  id              String           @id @default(cuid())
+  spaceId         String
+  space           Space            @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  userId          String
+  courseId        String
+  course          AssignmentCourse @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  platform        String
+  /// announcement, material, syllabus or message.
+  kind            String
+  /// What makes a save idempotent: "id:" the platform's id, else "url:" its page, else "title:".
+  sourceKey       String
+  title           String
+  url             String?
+  postedAt        DateTime?
+  /// A digest of what the page showed, so an edited syllabus or announcement reads as a change.
+  fingerprint     String?
+  firstSeenAt     DateTime         @default(now())
+  lastSeenAt      DateTime
+  /// When the student heard of it, and the version they heard.
+  toldAt          DateTime?
+  toldFingerprint String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@unique([spaceId, userId, platform, sourceKey])
+  @@index([courseId])
+  @@map("course_updates")
 }
 
 /// Where a student's assignment sync is, for the dashboard: one row per student and Space.

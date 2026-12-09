@@ -46,7 +46,11 @@ export function assignmentSyncUpdate(
     title: reading.title,
     ...(reading.type ? { type: reading.type } : {}),
     ...(reading.externalId ? { externalId: reading.externalId } : {}),
-    ...(reading.dueAt ? { dueAt: new Date(reading.dueAt) } : {}),
+    ...(reading.dueAt
+      ? { dueAt: new Date(reading.dueAt) }
+      : reading.dueAt === null
+        ? { dueAt: null }
+        : {}),
     // "unknown" is the page not saying, not the work going back to undone.
     ...(reading.status !== "unknown" ? { status: reading.status } : {}),
     ...(reading.score !== undefined ? { score: reading.score } : {}),

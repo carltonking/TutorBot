@@ -11,11 +11,12 @@ import {
   runAsSystem,
   runAsTenant,
   saveAssignmentReadings,
+  saveCourseUpdateReadings,
 } from "@rakazo/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { loadClassNote } from "./class-note.js";
-import { sendAssignmentReminder } from "./class-reminders.js";
-import { announceClassUpdates } from "./class-updates.js";
+import { sendAssignmentReminder, sendMissedReminders } from "./class-reminders.js";
+import { announceClassUpdates, setCourseTutor } from "./class-updates.js";
 
 const postgres =
   process.env.VERIFY_DATABASE === "1" && process.env.DATABASE_URL ? describe : describe.skip;
@@ -131,10 +132,29 @@ postgres("class updates (PostgreSQL)", () => {
         now = at;
       },
       announce: () => runAsTenant(owner, () => announceClassUpdates(deps, owner)),
-      remind: (payload: { assignmentId: string; lead: string; dueAt: string }) =>
+      remind: (payload: { assignmentId: string; lead: string; dueAt: string; at?: string }) =>
         runAsTenant(owner, () => sendAssignmentReminder(deps, owner, payload)),
-      sync: (readings: AssignmentReading[]) =>
-        runAsTenant(owner, () => saveAssignmentReadings(prisma, owner, readings)),
+      catchUp: () => runAsTenant(owner, () => sendMissedReminders(deps, owner)),
+      sync: (readings: AssignmentReading[], at?: Date) =>
+        runAsTenant(owner, () => saveAssignmentReadings(prisma, owner, readings, at)),
+      /** A finished sync that started at `startedAt` and read these platforms. */
+      finishSync: (startedAt: Date, platforms: string[] = ["gradescope"]) =>
+        system(async () => {
+          const row = {
+            state: "done",
+            startedAt,
+            sites: platforms.map((platform) => ({
+              host: `${platform}.example`,
+              platform,
+              lastSyncedAt: startedAt.toISOString(),
+            })),
+          };
+          await prisma.assignmentSync.upsert({
+            where: { spaceId_userId: owner },
+            create: { ...owner, ...row },
+            update: row,
+          });
+        }),
       tutor: (name: string, brief: string) =>
         system(() =>
           prisma.bot.create({
@@ -362,5 +382,119 @@ postgres("class updates (PostgreSQL)", () => {
     expect((await s.texts(tutor.thread!.id)).slice(1)).toEqual([
       "Reminder: Problem Set 5 for Calculus II is due tomorrow at 2:00 PM.",
     ]);
+  });
+
+  it("reports work gone from its list once, after two reads of the list leave it out", async () => {
+    const s = await student();
+    const tutor = await s.tutor("Calculus Tutor", calcBrief);
+    const lab = reading({ externalId: "lab", title: "Lab 2" });
+    await s.sync([reading(), lab], new Date("2026-12-07T13:00:00.000Z"));
+    await s.finishSync(new Date("2026-12-07T13:00:00.000Z"));
+    await s.announce();
+    const readWithoutLab = async (at: string, platforms?: string[]) => {
+      if (platforms?.length !== 0) await s.sync([reading()], new Date(at));
+      await s.finishSync(new Date(at), platforms);
+      await s.announce();
+    };
+    // A sync that could not read Gradescope says nothing about what it lists.
+    await readWithoutLab("2026-12-07T13:30:00.000Z", []);
+    await readWithoutLab("2026-12-07T14:00:00.000Z");
+    expect(await s.texts(tutor.thread!.id)).toHaveLength(1);
+    await readWithoutLab("2026-12-07T14:30:00.000Z");
+    await readWithoutLab("2026-12-07T14:45:00.000Z");
+    expect((await s.texts(tutor.thread!.id)).slice(1)).toEqual([
+      "Updates in Calculus II:\n- No longer listed: Lab 2",
+    ]);
+    expect(s.cancelled).toContain(`assignments.reminder:${await s.assignmentId("Lab 2")}:1d`);
+  });
+
+  it("catches up reminders that came due late in one message, dropping finished work", async () => {
+    const s = await student();
+    const tutor = await s.tutor("Calculus Tutor", calcBrief);
+    await s.sync([
+      reading(),
+      reading({ externalId: "lab", title: "Lab 2", dueAt: "2026-12-10T19:00:00.000Z" }),
+      reading({ externalId: "q", title: "Quiz 3", dueAt: "2026-12-10T19:00:00.000Z" }),
+    ]);
+    await s.announce();
+    const ps5 = await s.assignmentId("Problem Set 5");
+    const lab = await s.assignmentId("Lab 2");
+    const quiz = await s.assignmentId("Quiz 3");
+    // The app was quit from Wednesday until Friday noon: every reminder runs at once, late.
+    s.setNow(new Date("2026-12-11T17:00:00.000Z"));
+    await system(() => prisma.assignment.update({ where: { id: quiz }, data: { done: true } }));
+    const late = (assignmentId: string, lead: string, dueAt: string, at: string) =>
+      s.remind({ assignmentId, lead, dueAt, at });
+    await late(ps5, "1d", FRIDAY_2PM, "2026-12-10T19:00:00.000Z");
+    await late(lab, "1d", "2026-12-10T19:00:00.000Z", "2026-12-09T19:00:00.000Z");
+    await late(lab, "3h", "2026-12-10T19:00:00.000Z", "2026-12-10T16:00:00.000Z");
+    await late(quiz, "1d", "2026-12-10T19:00:00.000Z", "2026-12-09T19:00:00.000Z");
+    expect(await s.texts(tutor.thread!.id)).toHaveLength(1);
+    expect(s.enqueued.filter((job) => job.name === "assignments.missed-reminders")).toHaveLength(3);
+    await s.catchUp();
+    await s.catchUp();
+    expect((await s.texts(tutor.thread!.id)).slice(1)).toEqual([
+      [
+        "Missed reminders:",
+        "- Lab 2 was due Thu, Dec 10, 2:00 PM.",
+        "- Problem Set 5 is due today at 2:00 PM.",
+      ].join("\n"),
+    ]);
+    // Each was sent once: the 3h reminder that runs on time later says nothing more.
+    await s.remind({ assignmentId: ps5, lead: "1d", dueAt: FRIDAY_2PM });
+    expect(await s.texts(tutor.thread!.id)).toHaveLength(2);
+  });
+
+  it("keeps the tutor the student chose, or none, whatever the automatic match finds", async () => {
+    const s = await student();
+    const tutor = await s.tutor("Calculus Tutor", calcBrief);
+    await s.sync([reading()]);
+    const course = await system(() => prisma.assignmentCourse.findFirstOrThrow({ where: s.owner }));
+    await runAsTenant(s.owner, () => setCourseTutor(prisma, s.owner, course.id, null));
+    await s.announce();
+    expect(await s.texts(tutor.thread!.id)).toEqual([]);
+    expect(await s.texts(s.counselor.thread!.id)).toHaveLength(1);
+    await expect(
+      runAsTenant(s.owner, () => setCourseTutor(prisma, s.owner, course.id, s.counselor.id)),
+    ).rejects.toMatchObject({ kind: "NOT_FOUND" });
+    await runAsTenant(s.owner, () => setCourseTutor(prisma, s.owner, course.id, tutor.id));
+    await s.sync([reading({ status: "missing" })]);
+    await s.announce();
+    expect(await s.texts(tutor.thread!.id)).toEqual([
+      "Updates in Calculus II:\n- Marked missing: Problem Set 5",
+    ]);
+  });
+
+  it("tells the student of a course's new posts once, with the switch for class updates", async () => {
+    const s = await student();
+    const tutor = await s.tutor("Calculus Tutor", calcBrief);
+    await system(() =>
+      prisma.bot.update({ where: { id: tutor.id }, data: { notifyOnFinish: false } }),
+    );
+    await s.sync([reading()]);
+    await s.announce();
+    await runAsTenant(s.owner, () =>
+      saveCourseUpdateReadings(
+        prisma,
+        s.owner,
+        [
+          {
+            platform: "gradescope",
+            courseName: "Calculus II",
+            courseCode: "MATH-UA 122",
+            kind: "announcement",
+            title: "Exam room changed",
+            postedAt: new Date("2026-12-07T14:00:00.000Z"),
+          },
+        ],
+        MONDAY_10AM,
+      ),
+    );
+    await s.announce();
+    await s.announce();
+    expect((await s.texts(tutor.thread!.id)).slice(1)).toEqual([
+      "Updates in Calculus II:\n- Announcement: Exam room changed",
+    ]);
+    expect(s.events.publishChatAlert).toHaveBeenCalledTimes(2);
   });
 });

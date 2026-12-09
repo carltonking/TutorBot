@@ -29,6 +29,10 @@ export function statusLabel(status: AssignmentStatus): string {
       return t`Missing`;
     case "unknown":
       return t`Status unknown`;
+    case "late":
+      return t`Late`;
+    case "excused":
+      return t`Excused`;
     default:
       // A status a newer server sends that this build does not know yet.
       return t`Status unknown`;

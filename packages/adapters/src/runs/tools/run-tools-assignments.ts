@@ -13,9 +13,11 @@ import {
 import {
   REPORT_ASSIGNMENT_SYNC_TOOL,
   SAVE_ASSIGNMENTS_TOOL,
+  SAVE_COURSE_UPDATES_TOOL,
   SYNC_ASSIGNMENTS_PAGE_TOOL,
 } from "../../assignments/assignments.tool-definition.js";
 import { classUpdateHooks } from "../../assignments/class-updates/class-updates.js";
+import { saveCourseUpdatesFromPage } from "../../assignments/class-updates/course-updates-tool.js";
 import { PAGE_BROWSER_TIMED_OUT } from "../../computers/screens/computer-screens.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { refusal } from "../turn/tool-refusal.js";
@@ -127,6 +129,22 @@ export const assignmentTools: ToolHandlers = {
     const page = ctx.computer.pageBrowserAllowed && pageUrl ? { url: pageUrl } : undefined;
     return call.finish(
       await saveAssignmentsFromPage(toolDeps(ctx, run.owner.spaceId), run, page, items),
+    );
+  },
+  async [SAVE_COURSE_UPDATES_TOOL](ctx, call) {
+    const run = syncRun(ctx);
+    if (!run) return OWNER_ONLY();
+    const items = Array.isArray(call.args.items) ? call.args.items : [];
+    if (!items.length) return call.finish({ error: "items: add at least one post." });
+    const pageUrl = ctx.state.pageUrlUncertain ? undefined : ctx.state.pageUrl;
+    const page = ctx.computer.pageBrowserAllowed && pageUrl ? { url: pageUrl } : undefined;
+    return call.finish(
+      await saveCourseUpdatesFromPage(
+        { ...toolDeps(ctx, run.owner.spaceId), prisma: ctx.deps.prisma },
+        run,
+        page,
+        items,
+      ),
     );
   },
   async [REPORT_ASSIGNMENT_SYNC_TOOL](ctx, call) {

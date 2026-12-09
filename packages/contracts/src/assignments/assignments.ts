@@ -31,8 +31,9 @@ export const AssignmentPlatformId = z.enum([
 export type AssignmentPlatformId = z.infer<typeof AssignmentPlatformId>;
 
 /**
- * What the platform itself says about the student's work. Submitted and graded count as complete,
- * so the student never checks anything off by hand.
+ * What the platform itself says about the student's work. Submitted, graded and excused count as
+ * complete, so the student never checks anything off by hand. Late is past due and still open:
+ * the site still takes it, unlike missing.
  */
 export const ASSIGNMENT_STATUSES = [
   "not_started",
@@ -41,14 +42,17 @@ export const ASSIGNMENT_STATUSES = [
   "graded",
   "missing",
   "unknown",
+  "late",
+  "excused",
 ] as const;
 export const AssignmentStatus = z.enum(ASSIGNMENT_STATUSES);
 export type AssignmentStatus = z.infer<typeof AssignmentStatus>;
 
-/** The statuses that mean the work is done. */
+/** The statuses that mean the work is done. Excused is done without a grade. */
 export const COMPLETED_ASSIGNMENT_STATUSES: ReadonlySet<AssignmentStatus> = new Set([
   "submitted",
   "graded",
+  "excused",
 ]);
 
 export function isCompletedAssignmentStatus(status: AssignmentStatus): boolean {
@@ -111,8 +115,14 @@ export const AssignmentCourseSchema = z.object({
   /** The term, such as "Fall 2026", when a platform shows one. */
   term: z.string().nullable(),
   platforms: z.array(z.object({ id: AssignmentPlatformId, name: z.string() })),
+  /** The course tutor that manages the class; null when the Counselor speaks for it. */
+  tutorBotId: Id.nullable().optional(),
 });
 export type AssignmentCourse = z.infer<typeof AssignmentCourseSchema>;
+
+/** A course tutor the student can pick to manage a class. */
+export const AssignmentTutorSchema = z.object({ id: Id, name: z.string() });
+export type AssignmentTutor = z.infer<typeof AssignmentTutorSchema>;
 
 /**
  * Where the assignment sync is. `done` means the last sync read every site it covers, `partial`
@@ -159,8 +169,17 @@ export const AssignmentDashboardSchema = z.object({
   courses: z.array(AssignmentCourseSchema),
   assignments: z.array(AssignmentSchema),
   sync: AssignmentSyncStatusSchema,
+  /** The student's course tutors, for the picker that sets who manages a course. */
+  tutors: z.array(AssignmentTutorSchema).optional(),
 });
 export type AssignmentDashboard = z.infer<typeof AssignmentDashboardSchema>;
+
+/** The student picks the tutor that manages a course, or none so the Counselor speaks for it. */
+export const SetCourseTutorInput = z.object({
+  courseId: Id,
+  botId: Id.nullable(),
+});
+export type SetCourseTutorInput = z.infer<typeof SetCourseTutorInput>;
 
 /** The fields a student edits. Everything else comes from the platform. */
 export const UpdateAssignmentInput = z.object({
@@ -176,5 +195,14 @@ export type UpdateAssignmentInput = z.infer<typeof UpdateAssignmentInput>;
 export const ASSIGNMENT_TOOL_NAMES = [
   "sync_assignments_page",
   "save_assignments",
+  "save_course_updates",
   "report_assignment_sync",
 ] as const;
+
+/** What a course posts besides assignments, as the sync saves it for class updates. */
+export const COURSE_UPDATE_KINDS = ["announcement", "material", "syllabus", "message"] as const;
+export type CourseUpdateKind = (typeof COURSE_UPDATE_KINDS)[number];
+
+export function isCourseUpdateKind(value: string): value is CourseUpdateKind {
+  return (COURSE_UPDATE_KINDS as readonly string[]).includes(value);
+}

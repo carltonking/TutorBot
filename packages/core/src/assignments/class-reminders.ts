@@ -2,9 +2,11 @@ import { DAY_MS, instantOfWallTime, validTimezoneOrUtc } from "../primitives/tim
 import type { ClassAssignment } from "./class-updates.js";
 import {
   assignmentLink,
+  cappedLines,
   classClockTime,
   classDay,
   classDaysAhead,
+  classTime,
   classWallClock,
   markdownText,
 } from "./class-updates.js";
@@ -83,4 +85,23 @@ export function reminderText(
   zone: string,
 ): string {
   return `Reminder: ${assignmentLink(assignment)} for ${markdownText(courseName)} is due ${dueWhen(assignment.dueAt, now, zone)}.`;
+}
+
+/** Reminders that could not go out on time, such as while the app was closed, as one message. */
+export function missedRemindersText(
+  items: readonly (Pick<ClassAssignment, "title" | "url"> & { dueAt: Date; courseName?: string })[],
+  now: Date,
+  zone: string,
+): string {
+  const lines = [...items]
+    .sort((a, b) => a.dueAt.getTime() - b.dueAt.getTime())
+    .map((item) => {
+      const title = item.courseName
+        ? `${assignmentLink(item)} for ${markdownText(item.courseName)}`
+        : assignmentLink(item);
+      return item.dueAt <= now
+        ? `${title} was due ${classTime(item.dueAt, zone)}.`
+        : `${title} is due ${dueWhen(item.dueAt, now, zone)}.`;
+    });
+  return ["Missed reminders:", ...cappedLines(lines)].join("\n");
 }

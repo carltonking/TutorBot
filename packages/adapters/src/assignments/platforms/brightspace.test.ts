@@ -64,9 +64,9 @@ describe("readBrightspace", () => {
     });
   });
 
-  it("never invents a due date from an availability date", () => {
+  it("reads an availability date as no due date, never as one", () => {
     const { readings } = read(row("1", "", "", "Available until Oct 16, 2026 11:59 PM"));
-    expect(readings[0]?.dueAt).toBeUndefined();
+    expect(readings[0]?.dueAt).toBeNull();
     expect(readings[0]?.status).toBe("unknown");
   });
 

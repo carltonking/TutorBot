@@ -14,6 +14,7 @@ export * from "./artifacts/page-shares.js";
 export * from "./assignments/assignment-notices.js";
 export * from "./assignments/assignment-sync-sites.js";
 export * from "./assignments/assignments.js";
+export * from "./assignments/course-updates.js";
 export * from "./billing/billing.js";
 export * from "./billing/media-charges.js";
 export * from "./billing/model-credit-cap.js";
