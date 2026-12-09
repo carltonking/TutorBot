@@ -3,10 +3,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PrismaClient } from "../database/client.js";
 import { createDb } from "../database/client.js";
 import { asSystem } from "../database/row-security.js";
+import { finishAssignmentSyncCoverage, recordAssignmentSiteRead } from "./assignment-sync-sites.js";
 import {
   claimAssignmentSync,
   getAssignmentSync,
   saveAssignmentReadings,
+  startAssignmentSync,
   updateAssignmentStudentFields,
 } from "./assignments.js";
 
@@ -101,5 +103,32 @@ describePostgres("assignments (PostgreSQL)", () => {
       state: "running",
       runId: null,
     });
+  });
+
+  it("ends a sync partial when a read site has a recent course it did not reach, naming it", async () => {
+    const student = owner();
+    // Last week's sync saw both courses; this one reads only Calculus.
+    const lastWeek = new Date(Date.now() - 7 * 24 * 60 * 60_000);
+    await saveAssignmentReadings(prisma, student, readings(2), lastWeek);
+    await startAssignmentSync(prisma, student, null, new Date(Date.now() - 60_000));
+    await saveAssignmentReadings(prisma, student, readings(1));
+    await recordAssignmentSiteRead(prisma, student, {
+      host: "gradescope.com",
+      platform: "gradescope",
+    });
+    const ended = await finishAssignmentSyncCoverage(prisma, student, {
+      expected: [{ host: "gradescope.com", platform: "gradescope" }],
+      outcome: "done",
+      reason: null,
+    });
+    expect(ended.state).toBe("partial");
+    expect((await getAssignmentSync(prisma, student))?.sites).toEqual([
+      {
+        host: "gradescope.com",
+        platform: "gradescope",
+        lastSyncedAt: expect.any(String),
+        missed: [{ name: "CS 101 Intro to Programming", lastSyncedAt: lastWeek.toISOString() }],
+      },
+    ]);
   });
 });

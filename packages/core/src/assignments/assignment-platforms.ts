@@ -24,7 +24,11 @@ export const ASSIGNMENT_PLATFORMS: readonly AssignmentPlatform[] = [
   { id: "moodle", name: "Moodle", hosts: [] },
   { id: "blackboard", name: "Blackboard", hosts: ["blackboard.com"] },
   { id: "schoology", name: "Schoology", hosts: ["schoology.com"] },
-  { id: "gradescope", name: "Gradescope", hosts: ["gradescope.com"] },
+  {
+    id: "gradescope",
+    name: "Gradescope",
+    hosts: ["gradescope.com", "gradescope.ca", "gradescope.eu"],
+  },
   { id: "webassign", name: "WebAssign", hosts: ["webassign.net"] },
   { id: "mindtap", name: "MindTap", hosts: ["cengage.com"] },
   { id: "cengage", name: "Cengage", hosts: ["cengage.com"] },
@@ -50,13 +54,19 @@ export const ASSIGNMENT_PLATFORMS: readonly AssignmentPlatform[] = [
   {
     id: "connect",
     name: "McGraw Hill Connect",
-    hosts: ["connect.mheducation.com", "newconnect.mheducation.com"],
+    hosts: [
+      "connect.mheducation.com",
+      "newconnect.mheducation.com",
+      "ezto.mheducation.com",
+      "learning.mheducation.com",
+    ],
   },
   { id: "aleks", name: "ALEKS", hosts: ["aleks.com"] },
   { id: "wileyplus", name: "WileyPLUS", hosts: ["wileyplus.com", "education.wiley.com"] },
   { id: "zybooks", name: "zyBooks", hosts: ["zybooks.com"] },
   { id: "top_hat", name: "Top Hat", hosts: ["tophat.com"] },
   { id: "achieve", name: "Achieve", hosts: ["achieve.macmillanlearning.com"] },
+  { id: "sapling", name: "Sapling Learning", hosts: ["saplinglearning.com"] },
   { id: "perusall", name: "Perusall", hosts: ["perusall.com"] },
   { id: "other", name: "Other", hosts: [] },
 ];
@@ -105,7 +115,14 @@ export function platformForPage(
     if (site.platform === "other" && homework) return homework;
     return { platform: schoolSiteAssignmentPlatform(site.platform), host: siteUrl.hostname };
   }
-  return homework;
+  if (!homework) return undefined;
+  // A homework platform saved under its own name keeps that name on its other hosts too, such as
+  // Cengage saved at its login page and read on its learning path's host.
+  const saved = schoolSites.find((site) => {
+    const siteUrl = site.platform === "other" ? undefined : httpsUrl(site.url);
+    return siteUrl && homeworkPlatformFor(siteUrl.hostname)?.host === homework.host;
+  });
+  return saved ? { ...homework, platform: schoolSiteAssignmentPlatform(saved.platform) } : homework;
 }
 
 function homeworkPlatformFor(
@@ -116,6 +133,48 @@ function homeworkPlatformFor(
     if (host) return { platform: platform.id, host };
   }
   return undefined;
+}
+
+/** Ids that name one site: MindTap is a path inside Cengage, and readers tell them apart by page. */
+const PLATFORM_FAMILIES: readonly (readonly string[])[] = [["cengage", "mindtap"]];
+
+/** The ids that name the same site as `id`, `id` included; the first is the one coverage uses. */
+export function platformFamily(id: string): readonly string[] {
+  return PLATFORM_FAMILIES.find((family) => family.includes(id)) ?? [id];
+}
+
+/** Whether two platform ids name the same site, such as Cengage and its MindTap path. */
+export function samePlatformFamily(left: string, right: string): boolean {
+  return platformFamily(left).includes(right);
+}
+
+/** Learning platforms each school runs at its own address, though some share a parent host. */
+const PER_SCHOOL_PLATFORMS: ReadonlySet<string> = new Set([
+  "canvas",
+  "brightspace",
+  "moodle",
+  "blackboard",
+  "schoology",
+]);
+
+/**
+ * The site a page counts toward when a sync tallies what it read. Saved school sites are expected
+ * through this same function, so the two always agree. A homework platform is one site whichever
+ * of its hosts, subdomains or login pages the address is on (Gradescope saved at
+ * "www.gradescope.com", Cengage saved at its login page), named by its first host. A school's own
+ * learning platform is its saved site's host.
+ */
+export function syncSiteFor(
+  pageUrl: string,
+  schoolSites: readonly { platform: SchoolPlatformId; url: string }[],
+): { platform: AssignmentPlatformId; host: string } | undefined {
+  const site = platformForPage(pageUrl, schoolSites);
+  if (!site) return undefined;
+  const platform = platformFamily(site.platform)[0] as AssignmentPlatformId;
+  const homework = homeworkPlatformFor(site.host);
+  if (!homework || PER_SCHOOL_PLATFORMS.has(homework.platform))
+    return { platform, host: site.host };
+  return { platform, host: assignmentPlatform(homework.platform).hosts[0]! };
 }
 
 /** Query parameter names that carry a login or session; they change every visit, so they are never saved. */
@@ -135,7 +194,38 @@ const SECRET_QUERY_PARAMS = new Set([
   "key",
   "password",
   "secret",
+  "verifier",
+  "otp",
+  "hmac",
+  "key-pair-id",
+  "policy",
+  "x-amz-signature",
+  "x-amz-credential",
+  "x-amz-security-token",
+  "x-goog-signature",
+  "x-goog-credential",
 ]);
+
+/** A session id some servers put in the path itself (";jsessionid=..."). */
+const PATH_SESSION = /;(?:jsessionid|sessionid|sid|phpsessid)=[^/;]*/gi;
+
+/** Drops the session parts of an address, in its path and query; says whether it dropped any. */
+function dropSessionParts(url: URL): boolean {
+  const path = url.pathname.replace(PATH_SESSION, "");
+  const pathDropped = path !== url.pathname;
+  url.pathname = path;
+  return dropSecretParams(url.searchParams) || pathDropped;
+}
+
+/**
+ * A saved link without the login or session parts it may carry, for links saved before those
+ * parts were dropped at save. Everything else in it stays as it was.
+ */
+export function withoutLinkSecrets(raw: string): string {
+  if (!URL.canParse(raw)) return raw;
+  const url = new URL(raw);
+  return dropSessionParts(url) ? url.href : raw;
+}
 
 /** Drops session-like parameters by their whole name ("assessmentId" and "itemKey" stay). */
 function dropSecretParams(params: URLSearchParams): boolean {
@@ -163,7 +253,7 @@ export function cleanAssignmentLink(
 ): { url: string; dropped: boolean } | undefined {
   const url = httpsUrl(raw);
   if (!url || !hostWithin(url.hostname, host)) return undefined;
-  let dropped = dropSecretParams(url.searchParams);
+  let dropped = dropSessionParts(url);
   if (url.hash.startsWith("#/")) {
     const queryAt = url.hash.indexOf("?");
     if (queryAt >= 0) {
@@ -226,6 +316,15 @@ const COURSE_CODE = /\b([A-Z]{2,5}(?:-[A-Z]{2})?)\s?(\d{2,4}[A-Z]?)\b/;
 export function courseCodeIn(text: string): string | undefined {
   const match = text.match(COURSE_CODE);
   return match ? `${match[1]} ${match[2]}` : undefined;
+}
+
+/** A course's name without its catalog code, such as "Intro to CS" for "CSCI-UA 101 Intro to CS". */
+export function courseNameWithoutCode(name: string): string {
+  return name
+    .replace(new RegExp(`${COURSE_CODE.source}(?:\\.\\d+)?`), "")
+    .replace(/^[\s:,.()-]+|[\s:,.()-]+$/g, "")
+    .replace(/\(\s*\)/g, "")
+    .trim();
 }
 
 /**

@@ -1,28 +1,49 @@
+import type { AssignmentPlatformId } from "@rakazo/contracts";
+import { assignmentPlatform, hostWithin, samePlatformFamily } from "@rakazo/core";
 import { z } from "zod";
 import type { PrismaClient } from "../database/client.js";
 import { readJsonColumn } from "../database/json-column.js";
 import type { AssignmentOwner } from "./assignments.js";
 
+const SyncTime = z.string().datetime().nullable();
+
 /**
  * `assignment_syncs.sites`: each site the sync covers and when a run last read it. A read is a
- * page a platform reader took, or a save of at least one assignment from the site.
+ * page a platform reader found a list on, or a save of at least one assignment from the site.
+ * `missed` names the site's courses the last run that read it did not reach.
  */
 export const AssignmentSyncSites = z.array(
   z.object({
     host: z.string(),
     platform: z.string(),
-    lastSyncedAt: z.string().datetime().nullable(),
+    lastSyncedAt: SyncTime,
+    missed: z.array(z.object({ name: z.string(), lastSyncedAt: SyncTime })).optional(),
   }),
 );
 export type StoredSyncSite = z.infer<typeof AssignmentSyncSites>[number];
 
-/** A site by its host and platform id, as `platformForPage` names it. */
+/** A site by its host and platform id, as `syncSiteFor` names it. */
 export type AssignmentSiteRef = Pick<StoredSyncSite, "host" | "platform">;
 
 /** How a sync ended once its coverage is counted. */
 export type AssignmentCoverageState = "done" | "partial" | "failed" | "needs_sign_in";
 
-type SyncTx = Pick<PrismaClient, "assignmentSync" | "$executeRaw">;
+/** A course a sync saw on a site in the last two weeks, and whether this run read it. */
+export type SiteCourse = {
+  name: string;
+  lastSyncedAt: string | null;
+  /** The newest saved link of its assignments on the site, to find the course by. */
+  link: string | null;
+  read: boolean;
+};
+
+/** A site as this run covered it, with the courses seen on it lately. */
+export type CoveredSite = StoredSyncSite & { courses: SiteCourse[] };
+
+/** A course whose assignments were seen this long ago is still one a sync of its site should read. */
+const RECENT_COURSE_MS = 14 * 24 * 60 * 60_000;
+
+type SyncTx = Pick<PrismaClient, "assignmentSync" | "assignment" | "$executeRaw">;
 type Transactor<Tx extends SyncTx> = { $transaction<T>(work: (tx: Tx) => Promise<T>): Promise<T> };
 
 /** Serializes changes to one student's sync row until the transaction ends. */
@@ -49,6 +70,21 @@ export function siteReadSince(site: StoredSyncSite, since: Date | null): boolean
   return site.lastSyncedAt !== null && Date.parse(site.lastSyncedAt) >= (since?.getTime() ?? 0);
 }
 
+/**
+ * Whether two entries are one site: one host within the other, of one platform. An entry saved
+ * as "other" is whatever platform its host is, so entries written before sites were named by
+ * their platform's host ("www.gradescope.com" as other) merge with the current one.
+ */
+export function sameSyncSite(left: AssignmentSiteRef, right: AssignmentSiteRef): boolean {
+  const nested = hostWithin(left.host, right.host) || hostWithin(right.host, left.host);
+  return (
+    nested &&
+    (samePlatformFamily(left.platform, right.platform) ||
+      left.platform === "other" ||
+      right.platform === "other")
+  );
+}
+
 /** The run read this site: the sync row was claimed first, so it exists. */
 export async function recordAssignmentSiteRead<Tx extends SyncTx>(
   prisma: Transactor<Tx>,
@@ -69,12 +105,126 @@ export async function recordAssignmentSiteRead<Tx extends SyncTx>(
   });
 }
 
+type RecentRow = {
+  courseId: string;
+  platform: string;
+  url: string | null;
+  lastSeenAt: Date;
+  course: { name: string };
+};
+
+/** Whether a saved assignment came from this site: its platform, and its link on the site. */
+function siteHolds(site: AssignmentSiteRef, row: RecentRow): boolean {
+  if (row.platform !== "other" && !samePlatformFamily(row.platform, site.platform)) return false;
+  if (!row.url || !URL.canParse(row.url)) return row.platform !== "other";
+  const host = new URL(row.url).hostname;
+  return (
+    hostWithin(host, site.host) ||
+    assignmentPlatform(site.platform as AssignmentPlatformId).hosts.some((shared) =>
+      hostWithin(host, shared),
+    )
+  );
+}
+
+/** The courses seen on a site lately, each read this run when one of its assignments was. */
+function siteCourses(site: AssignmentSiteRef, rows: readonly RecentRow[], since: Date | null) {
+  const courses = new Map<string, SiteCourse>();
+  for (const row of rows.filter((candidate) => siteHolds(site, candidate))) {
+    const seen = row.lastSeenAt.toISOString();
+    const read = row.lastSeenAt.getTime() >= (since?.getTime() ?? 0);
+    const course = courses.get(row.courseId);
+    if (!course) {
+      courses.set(row.courseId, { name: row.course.name, lastSyncedAt: seen, link: row.url, read });
+      continue;
+    }
+    course.read ||= read;
+    if (row.url && (!course.link || (course.lastSyncedAt ?? "") < seen)) course.link = row.url;
+    if ((course.lastSyncedAt ?? "") < seen) course.lastSyncedAt = seen;
+  }
+  return [...courses.values()];
+}
+
 /**
- * Ends the sync with the state its coverage shows: done when the run read every expected site
- * (the saved school sites, plus each homework platform it read), partial when it read some, and
- * failed when it read none. The bot's own outcome only adds a site waiting for the student's
- * sign-in, and its reason is kept only when its outcome agrees. The row keeps the expected sites,
- * each with its last read, for the dashboard to name the rest.
+ * What this run covered of each expected site (the saved school sites, plus each homework
+ * platform it read), from the stored reads and the assignments saved lately. A site read this run
+ * still misses each course seen on it in the last two weeks that the run did not reach. A site
+ * the list has no read for yet (a list started after it was last read) takes its newest saved
+ * assignment's time, so it never shows as never synced.
+ */
+export async function assignmentSyncCoverage(
+  tx: Pick<PrismaClient, "assignmentSync" | "assignment">,
+  owner: AssignmentOwner,
+  expected: readonly AssignmentSiteRef[],
+  now: Date = new Date(),
+): Promise<{
+  state: Exclude<AssignmentCoverageState, "needs_sign_in">;
+  sites: CoveredSite[];
+  since: Date | null;
+}> {
+  const [row, rows] = await Promise.all([
+    tx.assignmentSync.findUnique({
+      where: { spaceId_userId: owner },
+      select: { id: true, sites: true, startedAt: true },
+    }),
+    tx.assignment.findMany({
+      where: { ...owner, lastSeenAt: { gte: new Date(now.getTime() - RECENT_COURSE_MS) } },
+      select: {
+        courseId: true,
+        platform: true,
+        url: true,
+        lastSeenAt: true,
+        course: { select: { name: true } },
+      },
+    }),
+  ]);
+  const stored = row ? storedAssignmentSyncSites(row) : [];
+  const since = row?.startedAt ?? null;
+  const lastRead = (site: AssignmentSiteRef) =>
+    stored
+      .filter((entry) => sameSyncSite(site, entry))
+      .reduce<string | null>(
+        (last, entry) =>
+          entry.lastSyncedAt && (!last || entry.lastSyncedAt > last) ? entry.lastSyncedAt : last,
+        null,
+      );
+  const listed: AssignmentSiteRef[] = [];
+  for (const site of expected)
+    if (!listed.some((seen) => sameSyncSite(seen, site))) listed.push(site);
+  for (const entry of stored)
+    if (siteReadSince(entry, since) && !listed.some((seen) => sameSyncSite(seen, entry)))
+      listed.push({ host: entry.host, platform: entry.platform });
+  const sites = listed.map((site): CoveredSite => {
+    const courses = siteCourses(site, rows, since);
+    const newestSaved = courses.reduce<string | null>(
+      (last, course) =>
+        course.lastSyncedAt && (!last || course.lastSyncedAt > last) ? course.lastSyncedAt : last,
+      null,
+    );
+    const entry = { ...site, lastSyncedAt: lastRead(site) ?? newestSaved };
+    const missed = siteReadSince(entry, since)
+      ? courses
+          .filter((course) => !course.read)
+          .map(({ name, lastSyncedAt }) => ({ name, lastSyncedAt }))
+      : [];
+    return { ...entry, ...(missed.length ? { missed } : {}), courses };
+  });
+  const read = sites.filter((site) => siteReadSince(site, since));
+  const whole = read.filter((site) => !site.missed?.length);
+  const state = !read.length ? "failed" : whole.length === sites.length ? "done" : "partial";
+  return { state, sites, since };
+}
+
+/** Whether the run read the whole site: the site, and every course seen on it lately. */
+export function siteFullyRead(site: StoredSyncSite, since: Date | null): boolean {
+  return siteReadSince(site, since) && !site.missed?.length;
+}
+
+/**
+ * Ends the sync with the state its coverage shows (see assignmentSyncCoverage): done when the run
+ * read every expected site whole, partial when it read some, and failed when it read none. The
+ * bot's own outcome only adds a site waiting for the student's sign-in. Its reason is kept when
+ * its outcome agrees, or with a partial sync it reported done, where it says what was left. The
+ * row keeps the sites, each with its last read and the courses missed, for the dashboard to name.
  */
 export async function finishAssignmentSyncCoverage<Tx extends SyncTx>(
   prisma: Transactor<Tx>,
@@ -85,33 +235,22 @@ export async function finishAssignmentSyncCoverage<Tx extends SyncTx>(
     reason: string | null;
   },
   now: Date = new Date(),
-): Promise<{ state: AssignmentCoverageState; sites: StoredSyncSite[]; since: Date | null }> {
+): Promise<{ state: AssignmentCoverageState; sites: CoveredSite[]; since: Date | null }> {
   return prisma.$transaction(async (tx) => {
     await lockAssignmentSync(tx, owner);
-    const row = await tx.assignmentSync.findUnique({
-      where: { spaceId_userId: owner },
-      select: { id: true, sites: true, startedAt: true },
-    });
-    const stored = row ? storedAssignmentSyncSites(row) : [];
-    const since = row?.startedAt ?? null;
-    const expected = new Set(report.expected.map((site) => site.host));
-    const sites = [
-      ...report.expected.map((site) => ({
-        ...site,
-        lastSyncedAt: stored.find((entry) => entry.host === site.host)?.lastSyncedAt ?? null,
-      })),
-      ...stored.filter((entry) => !expected.has(entry.host) && siteReadSince(entry, since)),
-    ];
-    const read = sites.filter((site) => siteReadSince(site, since)).length;
-    const covered = !read ? "failed" : read === sites.length ? "done" : "partial";
-    const state = report.outcome === "needs_sign_in" ? report.outcome : covered;
-    const reason = report.outcome === state ? report.reason : null;
+    const covered = await assignmentSyncCoverage(tx, owner, report.expected, now);
+    const state = report.outcome === "needs_sign_in" ? report.outcome : covered.state;
+    const reason =
+      report.outcome === state || (report.outcome === "done" && state === "partial")
+        ? report.reason
+        : null;
+    const sites: StoredSyncSite[] = covered.sites.map(({ courses: _courses, ...site }) => site);
     const data = { state, reason, finishedAt: now, sites };
     await tx.assignmentSync.upsert({
       where: { spaceId_userId: owner },
       create: { ...owner, ...data },
       update: data,
     });
-    return { state, sites, since };
+    return { state, sites: covered.sites, since: covered.since };
   });
 }

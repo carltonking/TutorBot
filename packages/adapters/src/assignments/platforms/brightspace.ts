@@ -27,6 +27,29 @@ export function brightspaceDate(raw: string, timeZone: string): string | undefin
   return parseDate(raw.match(DUE_PART)?.[0] ?? raw, timeZone);
 }
 
+/** A course's assignment list on the school's Brightspace, by the course id. */
+function courseListUrl(origin: string, courseId: string): string {
+  return `${origin}/d2l/lms/dropbox/user/folders_list.d2l?ou=${courseId}`;
+}
+
+/**
+ * Where a page that is not a list (home, a course's home, the course list) sends the bot next:
+ * the assignment list of each course the page links to, or how to make one from a course's id.
+ */
+function courseListsHint(document: Document, url: URL): string {
+  const ids = new Set<string>();
+  for (const link of document.querySelectorAll("a[href]")) {
+    if (!URL.canParse(link.getAttribute("href") ?? "", url)) continue;
+    const target = new URL(link.getAttribute("href") ?? "", url);
+    const id = target.origin === url.origin && target.pathname.match(/^\/d2l\/home\/(\d+)$/)?.[1];
+    if (id) ids.add(id);
+  }
+  if (!ids.size)
+    return `A course's assignment list is ${courseListUrl(url.origin, "<course id>")}, with the id from its /d2l/home/<course id> address.`;
+  const lists = [...ids].slice(0, 20).map((id) => courseListUrl(url.origin, id));
+  return `Assignment lists of the courses this page links to: ${lists.join(" ")}`;
+}
+
 /**
  * Reads a Brightspace course "Assignments" list: a table with one row per assignment (title
  * link, "Due on" text, submission state and score). Home, grades and submission pages are
@@ -53,6 +76,7 @@ export function readBrightspace({
       readings,
       warnings: [
         "Open your Brightspace course, then Assignments. Home, Grades, Quizzes, and submission pages are not assignment lists.",
+        courseListsHint(document, url),
       ],
     };
   }
@@ -162,5 +186,5 @@ export function readBrightspace({
     );
   }
   if (!readings.length) warnings.push("No accessible assignments were found on this page.");
-  return { readings, warnings };
+  return { readings, warnings, listFound: true };
 }

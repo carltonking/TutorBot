@@ -5,6 +5,8 @@ import {
   courseCodeIn,
   hostWithin,
   platformForPage,
+  syncSiteFor,
+  withoutLinkSecrets,
 } from "./assignment-platforms.js";
 
 const sites = [{ platform: "canvas" as const, url: "https://school.instructure.com" }];
@@ -63,6 +65,25 @@ describe("deep link source stability", () => {
     );
   });
 
+  it("drops signed-link and session parameters, and a session id in the path", () => {
+    const host = "school.example.edu";
+    expect(
+      assignmentDeepLink(
+        `https://${host}/files/1/download;jsessionid=ABC123?verifier=v&X-Amz-Signature=s&X-Amz-Credential=c&otp=1&hmac=h&page=2`,
+        host,
+      ),
+    ).toBe(`https://${host}/files/1/download?page=2`);
+  });
+
+  it("cleans a link saved before its session parts were dropped, keeping the rest", () => {
+    expect(
+      withoutLinkSecrets("https://school.example.edu/a;jsessionid=XYZ?verifier=v&course=3#top"),
+    ).toBe("https://school.example.edu/a?course=3#top");
+    expect(withoutLinkSecrets("https://school.example.edu/a?course=3")).toBe(
+      "https://school.example.edu/a?course=3",
+    );
+  });
+
   it("treats an empty site as matching nothing", () => {
     expect(hostWithin("school.instructure.com.", "")).toBe(false);
   });
@@ -97,10 +118,53 @@ describe("the platform a page belongs to", () => {
     );
   });
 
+  it("keeps a homework platform's saved name on its other hosts", () => {
+    const saved = [{ platform: "cengage" as const, url: "https://login.cengage.com" }];
+    expect(platformForPage("https://ng.cengage.com/static/nb/ui/evo/index.html", saved)).toEqual({
+      platform: "cengage",
+      host: "cengage.com",
+    });
+  });
+
+  it("accepts Connect's assignment player and Gradescope's regional sites with no setup", () => {
+    expect(platformForPage("https://ezto.mheducation.com/ext/map/index.html", [])?.platform).toBe(
+      "connect",
+    );
+    expect(platformForPage("https://www.gradescope.ca/courses/1", [])?.platform).toBe("gradescope");
+  });
+
   it("is nothing for a site the student never added", () => {
     expect(
       platformForPage("https://other-school.instructure.org/courses/1", sites),
     ).toBeUndefined();
+  });
+});
+
+describe("the site a sync counts a page toward", () => {
+  it("is a homework platform's first host, whatever host or login page it was saved at", () => {
+    const saved = [
+      { platform: "other" as const, url: "https://www.gradescope.com" },
+      { platform: "other" as const, url: "https://account.cengage.com/login" },
+      { platform: "pearson" as const, url: "https://mylabmastering.pearson.com" },
+    ];
+    for (const [savedAt, read] of [
+      ["https://www.gradescope.com", "https://gradescope.com/courses/1"],
+      ["https://account.cengage.com/login", "https://ng.cengage.com/static/nb/ui/evo/index.html"],
+      ["https://mylabmastering.pearson.com", "https://session.masteringchemistry.com/myct"],
+    ] as const) {
+      expect(syncSiteFor(read, saved)).toEqual(syncSiteFor(savedAt, saved));
+    }
+    expect(syncSiteFor("https://account.cengage.com/login", saved)).toEqual({
+      platform: "cengage",
+      host: "cengage.com",
+    });
+  });
+
+  it("is a school's own learning platform by its saved host, never the platform's parent", () => {
+    expect(syncSiteFor("https://school.instructure.com/courses/1", sites)).toEqual({
+      platform: "canvas",
+      host: "school.instructure.com",
+    });
   });
 });
 

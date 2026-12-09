@@ -15,6 +15,7 @@ export type AssignmentPageResult = {
   platform: AssignmentPlatformId;
   readings: AssignmentReading[];
   warnings: string[];
+  listFound?: boolean;
 };
 
 /** Whether the address is on one of the platform's shared hosts (or a subdomain of one). */

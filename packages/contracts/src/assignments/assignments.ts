@@ -23,6 +23,7 @@ export const AssignmentPlatformId = z.enum([
   "zybooks",
   "top_hat",
   "achieve",
+  "sapling",
   "perusall",
   "other",
 ]);

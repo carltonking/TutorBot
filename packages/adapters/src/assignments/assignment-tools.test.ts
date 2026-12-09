@@ -1,4 +1,4 @@
-import { assignmentSourceKey } from "@rakazo/core";
+import { assignmentSourceKey, SCHOOL_PLATFORMS } from "@rakazo/core";
 import { describe, expect, it, vi } from "vitest";
 import type { AssignmentToolDeps } from "./assignment-tools.js";
 import {
@@ -6,6 +6,7 @@ import {
   NOT_A_SCHOOL_SITE,
   readingsFromItems,
   reportAssignmentSync,
+  SITES_LEFT,
   saveAssignmentsFromPage,
   syncAssignmentsFromHtml,
 } from "./assignment-tools.js";
@@ -236,7 +237,11 @@ describe("reading a page's markup with a built-in parser", () => {
 });
 
 /** fakeDeps with the student's sync row kept in memory, Brightspace saved as a school site. */
-function syncingDeps() {
+function syncingDeps(
+  saved: { platform: string; url: string; name?: string }[] = [
+    { platform: "brightspace", url: "https://lms.example.edu", name: "lms_login" },
+  ],
+) {
   const { prisma, deps } = fakeDeps();
   let row: Record<string, unknown> = {
     id: "sync-1",
@@ -253,31 +258,159 @@ function syncingDeps() {
   prisma.assignmentSync.findUnique.mockImplementation(async () => row);
   prisma.assignmentSync.upsert.mockImplementation(write);
   Object.assign(prisma.assignmentSync, { update: vi.fn(write) });
-  prisma.vaultCredential.findMany.mockResolvedValue([
-    {
+  prisma.vaultCredential.findMany.mockResolvedValue(
+    saved.map((site) => ({
       auth: { type: "login" },
-      schoolPlatform: "brightspace",
-      schoolUrl: "https://lms.example.edu",
-    },
-  ]);
-  return { deps, row: () => row };
+      name: site.name ?? "school_login",
+      origin: new URL(site.url).origin,
+      schoolPlatform: site.platform,
+      schoolUrl: site.url,
+    })),
+  );
+  return { deps, prisma, row: () => row };
 }
 
 describe("ending a sync", () => {
-  it("reports a sync that read Gradescope but not the saved Brightspace as partial", async () => {
+  it("sends a done back while a saved site is unread, naming its address and saved login", async () => {
     const { deps, row } = syncingDeps();
     await saveAssignmentsFromPage(deps, run, { url: "https://www.gradescope.com/courses/1" }, [
       item,
     ]);
     const result = await reportAssignmentSync(deps, run, { outcome: "done" });
+    expect(result).toEqual({
+      error: SITES_LEFT,
+      left: [
+        "lms.example.edu: not read. Open https://lms.example.edu. When it asks to sign in, fill the saved login lms_login with browser_act fill_secret.",
+      ],
+    });
+    expect(row()).toMatchObject({ state: "running" });
+  });
+
+  it("reports a sync that read Gradescope but not the saved Brightspace as partial, given why", async () => {
+    const { deps, row } = syncingDeps();
+    await saveAssignmentsFromPage(deps, run, { url: "https://www.gradescope.com/courses/1" }, [
+      item,
+    ]);
+    const reason = "Brightspace was down.";
+    const result = await reportAssignmentSync(deps, run, { outcome: "done", reason });
     expect(result).toEqual({ ok: true, state: "partial", not_synced: ["lms.example.edu"] });
     expect(row()).toMatchObject({
       state: "partial",
+      reason,
       sites: [
         { host: "lms.example.edu", platform: "brightspace", lastSyncedAt: null },
         { host: "gradescope.com", platform: "gradescope", lastSyncedAt: expect.any(String) },
       ],
     });
+  });
+
+  it("counts each saved site as read when its lists are on another host of its platform", async () => {
+    // Saved as students save them: Gradescope as another site, and login pages of a platform.
+    const { deps } = syncingDeps([
+      { platform: "other", url: "https://www.gradescope.com" },
+      { platform: "other", url: "https://account.cengage.com/login" },
+      { platform: "pearson", url: "https://mylabmastering.pearson.com" },
+    ]);
+    for (const url of [
+      "https://www.gradescope.com/courses/1",
+      "https://ng.cengage.com/static/nb/ui/evo/index.html?deploymentId=1",
+      "https://session.masteringchemistry.com/myct/assignments",
+    ])
+      await saveAssignmentsFromPage(deps, run, { url }, [{ ...item, url }]);
+    expect(await reportAssignmentSync(deps, run, { outcome: "done" })).toEqual({
+      ok: true,
+      state: "done",
+    });
+  });
+
+  it.each(
+    Object.entries({
+      canvas: "https://yourschool.instructure.com/courses/1/assignments",
+      google_classroom: "https://classroom.google.com/u/0/c/MTA/a",
+      brightspace: "https://yourschool.brightspace.com/d2l/lms/dropbox/user/folders_list.d2l?ou=1",
+      blackboard: "https://yourschool.blackboard.com/ultra/courses/_1_1/outline",
+      moodle: "https://moodle.yourschool.edu/mod/assign/index.php?id=1",
+      schoology: "https://yourschool.schoology.com/course/1/materials",
+      gradescope: "https://www.gradescope.com/courses/1",
+      webassign: "https://www.webassign.net/web/Student/Assignment-Responses/last?dep=1",
+      cengage: "https://ng.cengage.com/static/nb/ui/evo/index.html?deploymentId=1",
+      pearson: "https://mylab.pearson.com/courses/1/assignments",
+    }),
+  )(
+    "counts a %s site saved at its catalog address as read from a typical list",
+    async (id, list) => {
+      const platform = SCHOOL_PLATFORMS.find((entry) => entry.id === id)!;
+      const { deps } = syncingDeps([{ platform: id, url: platform.url ?? platform.example }]);
+      await saveAssignmentsFromPage(deps, run, { url: list }, [{ ...item, url: list }]);
+      expect(await reportAssignmentSync(deps, run, { outcome: "done" })).toEqual({
+        ok: true,
+        state: "done",
+      });
+    },
+  );
+
+  it("does not count a sign-in page as reading its site, and names the saved login to fill", async () => {
+    const { deps, row } = syncingDeps([
+      { platform: "other", url: "https://www.gradescope.com", name: "gradescope_login" },
+    ]);
+    const result = await syncAssignmentsFromHtml(
+      deps,
+      run,
+      {
+        url: "https://www.gradescope.com/login",
+        html: '<form><input type="email"><input type="password"></form>',
+      },
+      "UTC",
+    );
+    expect(result).toMatchObject({
+      platform: "gradescope",
+      added: 0,
+      warnings: expect.arrayContaining([
+        expect.stringContaining("Fill the saved login gradescope_login"),
+      ]),
+    });
+    expect(row().sites).toBeNull();
+  });
+
+  it("sends a done back while a course seen on a read site was not read, with its list", async () => {
+    const { deps, prisma } = syncingDeps([
+      { platform: "other", url: "https://www.gradescope.com" },
+    ]);
+    const lastWeek = new Date(Date.now() - 7 * 24 * 60 * 60_000);
+    const recent = (courseId: string, name: string, url: string, lastSeenAt: Date) => ({
+      courseId,
+      platform: "gradescope",
+      url,
+      lastSeenAt,
+      course: { name },
+    });
+    prisma.assignment.findMany.mockImplementation(async (args: { where: object }) =>
+      "lastSeenAt" in args.where
+        ? [
+            recent("c1", "Calculus II", item.url, new Date()),
+            recent(
+              "c2",
+              "Discrete Mathematics",
+              "https://www.gradescope.com/courses/7/assignments/9",
+              lastWeek,
+            ),
+          ]
+        : [],
+    );
+    await saveAssignmentsFromPage(deps, run, { url: "https://www.gradescope.com/courses/1" }, [
+      item,
+    ]);
+    expect(await reportAssignmentSync(deps, run, { outcome: "done" })).toEqual({
+      error: SITES_LEFT,
+      left: [
+        "gradescope.com: Courses not read this run: Discrete Mathematics (https://www.gradescope.com/courses/7).",
+      ],
+    });
+    const ended = await reportAssignmentSync(deps, run, {
+      outcome: "done",
+      reason: "Time ran out.",
+    });
+    expect(ended).toEqual({ ok: true, state: "partial", not_synced: ["gradescope.com"] });
   });
 
   it("reports a sync that read no site as failed, whatever the bot says", async () => {

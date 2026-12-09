@@ -6,9 +6,11 @@ import {
   cleanAssignmentLink,
   courseCodeIn,
   platformForPage,
+  syncSiteFor,
 } from "@rakazo/core";
 import type { AssignmentOwner, AssignmentSiteRef, PrismaClient } from "@rakazo/db";
 import {
+  assignmentSyncCoverage,
   finishAssignmentSync,
   finishAssignmentSyncCoverage,
   getAssignmentSync,
@@ -17,13 +19,14 @@ import {
   recordAssignmentSiteRead,
   reportJsonColumnOnce,
   saveAssignmentReadings,
-  siteReadSince,
+  siteFullyRead,
   startAssignmentSync,
 } from "@rakazo/db";
 import { z } from "zod";
 import { loadSchoolSites, schoolSiteRefs } from "./assignment-sync.js";
 import type { ClassUpdateHooks } from "./class-updates/class-updates.js";
 import { readAssignmentPage } from "./platforms/assignment-page.js";
+import { isSignInPage, loginsForPage, signInHint, unreadSiteHints } from "./sync-coverage.js";
 
 /** What the sync tools need: the database, and a way to tell open dashboards to read again. */
 export interface AssignmentToolDeps {
@@ -130,7 +133,12 @@ async function claimSync(deps: AssignmentToolDeps, run: AssignmentSyncRun) {
 }
 
 /** The run read this site, so it counts toward what the sync covered. */
-async function siteRead(deps: AssignmentToolDeps, run: AssignmentSyncRun, site: AssignmentSiteRef) {
+async function siteRead(
+  deps: AssignmentToolDeps,
+  run: AssignmentSyncRun,
+  site: AssignmentSiteRef | undefined,
+) {
+  if (!site) return;
   await claimSync(deps, run);
   try {
     await recordAssignmentSiteRead(deps.prisma, run.owner, site);
@@ -150,7 +158,9 @@ function screenSites(sites: Parameters<typeof platformForPage>[1], items: readon
   for (const raw of items) {
     const url = (raw as { url?: unknown } | null)?.url;
     const site = typeof url === "string" ? platformForPage(url, sites) : undefined;
-    if (site && readingsFromItems([raw], site).readings.length) read.set(site.host, site);
+    const counted = typeof url === "string" ? syncSiteFor(url, sites) : undefined;
+    if (site && counted && readingsFromItems([raw], site).readings.length)
+      read.set(counted.host, counted);
   }
   return [...read.values()];
 }
@@ -190,7 +200,7 @@ export async function saveAssignmentsFromPage(
   if (!site) return { error: NOT_A_SCHOOL_SITE };
   const { readings, rejected } = readingsFromItems(items, site);
   const saved = await save(deps, run, readings);
-  if (readings.length) await siteRead(deps, run, site);
+  if (readings.length) await siteRead(deps, run, syncSiteFor(page.url, sites));
   return { ...saved, ...(rejected.length ? { rejected } : {}) };
 }
 
@@ -229,7 +239,8 @@ export async function syncAssignmentsFromHtml(
   page: { url: string; html: string; note?: string },
   timeZone: string,
 ) {
-  const site = platformForPage(page.url, await loadSchoolSites(deps.prisma, run.owner));
+  const sites = await loadSchoolSites(deps.prisma, run.owner);
+  const site = platformForPage(page.url, sites);
   if (!site) return { error: NOT_A_SCHOOL_SITE };
   const result = await readAssignmentPage({
     html: page.html,
@@ -238,15 +249,23 @@ export async function syncAssignmentsFromHtml(
     timeZone,
     savedAs: site.platform,
   });
-  if (!result) return { error: NO_READER };
+  const signIn = isSignInPage(page.html)
+    ? signInHint(await loginsForPage(deps.prisma, run.owner, page.url, sites))
+    : undefined;
+  if (!result) return { error: signIn ?? NO_READER };
   const readings = result.readings.map((reading) => {
     const url = reading.url ? assignmentDeepLink(reading.url, site.host) : undefined;
     return { ...reading, url };
   });
   const saved = readings.length ? await save(deps, run, readings) : { added: 0, updated: 0 };
-  await siteRead(deps, run, site);
+  // Only a list counts as reading the site: a sign-in, home or account page does not.
+  if (readings.length || result.listFound) await siteRead(deps, run, syncSiteFor(page.url, sites));
   // The page browser's note, such as a page cut short: assignments after the cut were not read.
-  const warnings = page.note ? [...result.warnings, page.note] : result.warnings;
+  const warnings = [
+    ...(signIn && !readings.length ? [signIn] : []),
+    ...result.warnings,
+    ...(page.note ? [page.note] : []),
+  ];
   return {
     platform: result.platform,
     ...saved,
@@ -259,9 +278,14 @@ const ReportSchema = z.object({
   reason: z.string().trim().max(300).optional(),
 });
 
+export const SITES_LEFT =
+  "Not every site was read whole this run. Read what is left below, then report again. For any you can't read, report done with a reason naming it and why.";
+
 /**
  * report_assignment_sync: how the sync ended, shown on the dashboard. The sites the run read
- * decide it (see finishAssignmentSyncCoverage); the bot's outcome only adds a sign-in wait.
+ * decide it (see finishAssignmentSyncCoverage); the bot's outcome only adds a sign-in wait. A
+ * "done" that left sites or courses unread, with no reason, is sent back with where
+ * each is, so a run never ends at a home or sign-in page it could have gone past.
  */
 export async function reportAssignmentSync(
   deps: AssignmentToolDeps,
@@ -272,15 +296,21 @@ export async function reportAssignmentSync(
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "invalid" };
   const { outcome } = parsed.data;
   const reason = parsed.data.reason || null;
-  const expected = schoolSiteRefs(await loadSchoolSites(deps.prisma, run.owner));
+  const saved = await loadSchoolSites(deps.prisma, run.owner);
+  const expected = schoolSiteRefs(saved);
   let result: { state: string; not_synced?: string[] };
   try {
+    if (outcome === "done" && !reason) {
+      const covered = await assignmentSyncCoverage(deps.prisma, run.owner, expected);
+      const left = unreadSiteHints(covered.sites, covered.since, saved);
+      if (covered.state !== "done" && left.length) return { error: SITES_LEFT, left };
+    }
     const { state, sites, since } = await finishAssignmentSyncCoverage(deps.prisma, run.owner, {
       expected,
       outcome,
       reason,
     });
-    const missed = sites.filter((site) => !siteReadSince(site, since)).map((site) => site.host);
+    const missed = sites.filter((site) => !siteFullyRead(site, since)).map((site) => site.host);
     result = { state, ...(state === "partial" ? { not_synced: missed } : {}) };
   } catch (error) {
     if (!(error instanceof JsonColumnMismatchError)) throw error;

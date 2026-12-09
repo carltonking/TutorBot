@@ -1,5 +1,5 @@
 import type { AssignmentPlatformId, AssignmentStatus } from "@rakazo/contracts";
-import { assignmentPlatform, courseCodeIn, hostWithin } from "@rakazo/core";
+import { assignmentPlatform, courseCodeIn, hostWithin, withoutLinkSecrets } from "@rakazo/core";
 
 /** What every platform parser is given: the loaded page plus the clock and the student's zone. */
 export type PageParserInput = {
@@ -10,8 +10,12 @@ export type PageParserInput = {
   timeZone: string;
 };
 
-/** What every platform parser returns; an empty `readings` list always comes with a warning. */
-export type PageParserResult<R> = { readings: R[]; warnings: string[] };
+/**
+ * What every platform parser returns; an empty `readings` list always comes with a warning.
+ * `listFound` says the page was an assignment list, even an empty one, so
+ * reading it counts toward the sync covering the site; a sign-in or home page is not.
+ */
+export type PageParserResult<R> = { readings: R[]; warnings: string[]; listFound?: boolean };
 
 /** An element's visible text with runs of whitespace collapsed to single spaces. */
 export function text(element: Element | null | undefined): string {
@@ -316,5 +320,6 @@ export function safeAssignmentUrl(
   for (const key of [...url.searchParams.keys()]) {
     if (!kept.includes(key)) url.searchParams.delete(key);
   }
-  return url.href;
+  // A session id in the path (";jsessionid=...") changes every visit too.
+  return withoutLinkSecrets(url.href);
 }

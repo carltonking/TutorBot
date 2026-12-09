@@ -81,6 +81,19 @@ describe("readBrightspace", () => {
     }
   });
 
+  it("points a page that is not a list to the assignment lists of the courses it links to", () => {
+    const home = new URL("/d2l/home", url);
+    const { document } = new JSDOM(
+      '<a href="/d2l/home/100">Biology</a><a href="https://other.example/d2l/home/7">Elsewhere</a>',
+      { url: home.href },
+    ).window;
+    const result = readBrightspace({ document, url: home, now, timeZone: "UTC" });
+    expect(result.warnings[1]).toBe(
+      "Assignment lists of the courses this page links to: https://school.brightspace.com/d2l/lms/dropbox/user/folders_list.d2l?ou=100",
+    );
+    expect(result.listFound).toBeUndefined();
+  });
+
   it("skips wrong-course links and deduplicates ids", () => {
     expect(
       read(row("1") + row("1") + row("2").replaceAll("ou=100", "ou=200")).readings,

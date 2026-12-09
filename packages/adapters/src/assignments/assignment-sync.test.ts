@@ -86,6 +86,30 @@ describe("assignmentSyncStatus", () => {
       ],
     });
   });
+
+  it("names each course the last sync missed on a site it read", async () => {
+    const startedAt = new Date("2026-12-09T19:25:00.000Z");
+    const prisma = fakePrisma({
+      state: "partial",
+      runId: "run-1",
+      startedAt,
+      sites: [
+        {
+          host: "gradescope.com",
+          platform: "gradescope",
+          lastSyncedAt: "2026-12-09T19:30:00.000Z",
+          missed: [{ name: "Discrete Mathematics", lastSyncedAt: "2026-12-02T10:00:00.000Z" }],
+        },
+      ],
+    });
+    await expect(assignmentSyncStatus(prisma, owner)).resolves.toMatchObject({
+      lastSyncedAt: "2026-12-02T10:00:00.000Z",
+      sites: [
+        { name: "Gradescope", synced: true },
+        { name: "Discrete Mathematics", lastSyncedAt: "2026-12-02T10:00:00.000Z", synced: false },
+      ],
+    });
+  });
 });
 
 describe("autoSyncDue", () => {

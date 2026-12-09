@@ -61,7 +61,7 @@ export const assignmentTools: ConnectorTool[] = [
   {
     name: REPORT_ASSIGNMENT_SYNC_TOOL,
     description:
-      "End an assignment sync on the learner's dashboard. The dashboard decides done or partial from the sites read and names any left, so report done unless no site could be read (failed) or a site still needs the learner to sign in (needs_sign_in). For those two, reason is one short sentence to the learner naming the site and what they can do, in plain words: no tool or reader names, not in the first person.",
+      "End an assignment sync on the learner's dashboard. The dashboard decides done or partial from the sites read and names any left, so report done unless no site could be read (failed) or a site still needs the learner to sign in (needs_sign_in). A done with sites or courses left unread comes back with them to read; report done again with a reason only for those you can't. For failed, needs_sign_in and such a done, reason is one short sentence to the learner naming the site and what they can do, in plain words: no tool or reader names, not in the first person.",
     inputSchema: {
       type: "object",
       properties: {

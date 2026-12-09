@@ -80,5 +80,5 @@ export function readGradescope({
   }
 
   if (!readings.length) warnings.push("No assignments found in this course list.");
-  return { readings, warnings: warnings.slice(0, 20) };
+  return { readings, warnings: warnings.slice(0, 20), listFound: true };
 }

@@ -25,6 +25,7 @@ import {
   assignmentSyncDailyCost,
   isOneShotRoutineCron,
   nextCronDate,
+  syncSiteFor,
 } from "@rakazo/core";
 import type { AssignmentOwner, AssignmentSiteRef, PrismaClient, StoredSyncSite } from "@rakazo/db";
 import {
@@ -62,21 +63,35 @@ export const SYNC_SIGN_IN_REASON =
 export async function loadSchoolSites(
   prisma: Pick<PrismaClient, "vaultCredential" | "spaceSettingOverride">,
   owner: AssignmentOwner,
-): Promise<SchoolSite[]> {
+): Promise<SavedSchoolSite[]> {
   const rows = await prisma.vaultCredential.findMany({
     where: { ...(await vaultFields(prisma, owner)), schoolPlatform: { not: null } },
-    select: schoolSite,
+    select: { ...schoolSite, name: true },
     orderBy: { createdAt: "asc" },
   });
   return rows.flatMap((row) => {
     const site = savedSchoolSite(row);
-    return site ? [site] : [];
+    return site ? [{ ...site, login: row.name }] : [];
   });
 }
 
-/** The saved school sites as the sync counts them: by the host `platformForPage` gives each. */
+/** A saved school site and the name of the Vault login it was saved with. */
+export type SavedSchoolSite = SchoolSite & { login: string };
+
+/**
+ * The saved school sites as the sync counts them: each the site `syncSiteFor` names, as reads
+ * are counted, so a site saved at a login page or another host of its platform still counts.
+ */
 export function schoolSiteRefs(sites: readonly SchoolSite[]): AssignmentSiteRef[] {
-  return sites.map((site) => ({ host: new URL(site.url).hostname, platform: site.platform }));
+  const refs: AssignmentSiteRef[] = [];
+  for (const site of sites) {
+    const ref = syncSiteFor(site.url, sites) ?? {
+      host: new URL(site.url).hostname,
+      platform: site.platform,
+    };
+    if (!refs.some((seen) => seen.host === ref.host)) refs.push(ref);
+  }
+  return refs;
 }
 
 /** What the student calls a site: its platform's name, or its address for another kind. */
@@ -257,7 +272,21 @@ export async function assignmentSyncStatus(
         { fallback: [] },
       )
     : [];
-  const reads = stored.flatMap((site) => (site.lastSyncedAt ? [site.lastSyncedAt] : []));
+  const since = row?.startedAt ?? null;
+  // A site read without some of its courses lists those courses as not synced, each by name.
+  const sites = stored.flatMap((site) => [
+    {
+      name: syncSiteName(site),
+      lastSyncedAt: site.lastSyncedAt,
+      synced: siteReadSince(site, since),
+    },
+    ...(siteReadSince(site, since) ? (site.missed ?? []) : []).map((course) => ({
+      name: course.name,
+      lastSyncedAt: course.lastSyncedAt,
+      synced: false,
+    })),
+  ]);
+  const reads = sites.flatMap((site) => (site.lastSyncedAt ? [site.lastSyncedAt] : []));
   // "Last synced" is when every site was last read, so a site left behind holds it back.
   const lastSyncedAt = reads.length
     ? reads.reduce((oldest, read) => (Date.parse(read) < Date.parse(oldest) ? read : oldest))
@@ -267,11 +296,7 @@ export async function assignmentSyncStatus(
     reason,
     startedAt: row?.startedAt?.toISOString() ?? null,
     lastSyncedAt,
-    sites: stored.map((site) => ({
-      name: syncSiteName(site),
-      lastSyncedAt: site.lastSyncedAt,
-      synced: siteReadSince(site, row?.startedAt ?? null),
-    })),
+    sites,
     hasSchoolSites: hasLogin,
     counselorBotId: counselor?.id ?? null,
   };

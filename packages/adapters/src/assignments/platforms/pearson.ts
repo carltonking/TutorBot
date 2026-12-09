@@ -98,5 +98,5 @@ export function readPearson({
   const hidden = [...table.querySelectorAll("a")].filter((a) => /^see score/i.test(text(a))).length;
   if (hidden)
     warnings.push(`${hidden} Pearson scores could not be expanded; try reading the page again.`);
-  return { readings, warnings };
+  return { readings, warnings, listFound: true };
 }
