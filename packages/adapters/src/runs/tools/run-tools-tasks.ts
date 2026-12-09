@@ -2,6 +2,10 @@ import { redactSecrets } from "@rakazo/core";
 import type { FleetCardSummary } from "../../approvals/approval-ask.js";
 import { approvalDetailLength, MAX_APPROVAL_SUMMARY_LENGTH } from "../../approvals/approval-ask.js";
 import {
+  assignmentSyncCostNote,
+  isAssignmentSyncRoutine,
+} from "../../assignments/assignment-sync.js";
+import {
   desktopGuardApplies,
   desktopGuardRefusalMessage,
   protectedComputerLifecycleRefusal,
@@ -223,14 +227,13 @@ export const taskTools: ToolHandlers = {
       threadId: thread.id,
       ...scheduleCreateFields(args),
     });
-    return call.finish(created);
+    return call.finish(await withSyncCost(ctx, created));
   },
   async schedule_update(ctx, call) {
-    return call.finish(
-      await onScheduleUpdateCall(ctx, call.args, (deps, input) =>
-        updateScheduleFromTool(deps, input),
-      ),
+    const updated = await onScheduleUpdateCall(ctx, call.args, (deps, input) =>
+      updateScheduleFromTool(deps, input),
     );
+    return call.finish(await withSyncCost(ctx, updated));
   },
   async schedule_list(ctx, call) {
     const { deps, run } = ctx;
@@ -331,6 +334,26 @@ export const taskTools: ToolHandlers = {
     );
   },
 };
+
+/**
+ * A schedule saved for this Counselor's assignment sync, with a cost note when it now runs more
+ * often than the default, for the learner to hear.
+ */
+export async function withSyncCost<T extends object>(ctx: RunContext, result: T): Promise<T> {
+  const saved = result as { ok?: unknown; routineId?: unknown; name?: unknown };
+  if (
+    saved.ok !== true ||
+    typeof saved.routineId !== "string" ||
+    !isAssignmentSyncRoutine({ name: String(saved.name) }, ctx.bot)
+  )
+    return result;
+  const routine = await ctx.deps.prisma.routine.findFirst({
+    where: { id: saved.routineId, botId: ctx.bot.id, active: true },
+    select: { crons: true, timezone: true },
+  });
+  const costNote = routine && assignmentSyncCostNote(routine.crons, routine.timezone);
+  return costNote ? { ...result, costNote } : result;
+}
 
 function routinesTarget(ctx: RunContext, name: string, args: Record<string, unknown>) {
   const { deps, fleetRun, bot, thread } = ctx;

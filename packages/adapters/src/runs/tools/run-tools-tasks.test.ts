@@ -1,7 +1,9 @@
+import { COLLEGE_COUNSELOR_SPAWN_KEY } from "@rakazo/contracts";
+import { ASSIGNMENT_SYNC_ROUTINE_CRON, ASSIGNMENT_SYNC_ROUTINE_NAME } from "@rakazo/core";
 import { describe, expect, it, vi } from "vitest";
 import type { RunContext } from "../assembly/run-context.js";
 import type { ToolCall } from "./run-tool-gate.js";
-import { taskTools } from "./run-tools-tasks.js";
+import { taskTools, withSyncCost } from "./run-tools-tasks.js";
 
 type Row = {
   id: string;
@@ -230,5 +232,36 @@ describe("routine tools on a bot this bot manages", () => {
       error: "That routine is not this group chat's. Change it from the bot's own chat.",
     });
     expect(deleteMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("the assignment sync's schedule", () => {
+  function counselor(spawnKey: string | null, crons: string[]) {
+    const findFirst = vi.fn(async () => ({ crons, timezone: "UTC" }));
+    const ctx = {
+      bot: { id: "counselor-1", spawnKey },
+      deps: { prisma: { routine: { findFirst } } },
+    } as unknown as RunContext;
+    return { ctx, findFirst };
+  }
+  const saved = { ok: true as const, routineId: "routine-1", name: ASSIGNMENT_SYNC_ROUTINE_NAME };
+
+  it("states the daily cost when the Counselor sets the sync to run more often", async () => {
+    const { ctx, findFirst } = counselor(COLLEGE_COUNSELOR_SPAWN_KEY, ["*/30 * * * *"]);
+    expect(await withSyncCost(ctx, saved)).toEqual({
+      ...saved,
+      costNote: expect.stringContaining("about 48 times a day, about $5.52 of model usage a day"),
+    });
+    expect(findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: "routine-1", botId: "counselor-1", active: true } }),
+    );
+  });
+
+  it("adds nothing at the default schedule or for another bot's routine of that name", async () => {
+    const atDefault = counselor(COLLEGE_COUNSELOR_SPAWN_KEY, [ASSIGNMENT_SYNC_ROUTINE_CRON]);
+    expect(await withSyncCost(atDefault.ctx, saved)).toEqual(saved);
+    const tutor = counselor(null, ["*/30 * * * *"]);
+    expect(await withSyncCost(tutor.ctx, saved)).toEqual(saved);
+    expect(tutor.findFirst).not.toHaveBeenCalled();
   });
 });

@@ -18,9 +18,13 @@ import {
   AssignmentType as TypeSchema,
 } from "@rakazo/contracts";
 import {
+  ASSIGNMENT_SYNC_DEFAULT_RUNS_PER_DAY,
   ASSIGNMENT_SYNC_ROUTINE_NAME,
   ASSIGNMENT_SYNC_ROUTINE_PROMPT,
   assignmentPlatformName,
+  assignmentSyncDailyCost,
+  isOneShotRoutineCron,
+  nextCronDate,
 } from "@rakazo/core";
 import type { AssignmentOwner, AssignmentSiteRef, PrismaClient, StoredSyncSite } from "@rakazo/db";
 import {
@@ -89,6 +93,33 @@ export function isAssignmentSyncRoutine(
   return (
     routine.name === ASSIGNMENT_SYNC_ROUTINE_NAME && bot.spawnKey === COLLEGE_COUNSELOR_SPAWN_KEY
   );
+}
+
+/** How many times a schedule's crons fire in the day after `from`. */
+export function cronRunsPerDay(crons: readonly string[], timezone: string, from: Date): number {
+  const end = from.getTime() + 24 * 60 * 60_000;
+  let runs = 0;
+  for (const cron of crons) {
+    if (isOneShotRoutineCron(cron)) continue;
+    for (let at = nextCronDate(cron, from, timezone); at.getTime() <= end; runs++)
+      at = nextCronDate(cron, at, timezone);
+  }
+  return runs;
+}
+
+/**
+ * What a schedule tool tells the Counselor when it sets the sync to run more often than its
+ * default: the daily cost, for the learner to hear before relying on it. Faster schedules are
+ * allowed; the student decides.
+ */
+export function assignmentSyncCostNote(
+  crons: readonly string[],
+  timezone: string,
+  from = new Date(),
+): string | undefined {
+  const runs = cronRunsPerDay(crons, timezone, from);
+  if (runs <= ASSIGNMENT_SYNC_DEFAULT_RUNS_PER_DAY) return undefined;
+  return `This runs the assignment sync about ${runs} times a day, about ${assignmentSyncDailyCost(runs)} of model usage a day (every 2 hours is about ${assignmentSyncDailyCost(ASSIGNMENT_SYNC_DEFAULT_RUNS_PER_DAY)}). Tell the learner this daily cost when you confirm the change.`;
 }
 
 /**
