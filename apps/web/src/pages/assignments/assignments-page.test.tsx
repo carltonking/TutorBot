@@ -334,3 +334,48 @@ it("names each site a partial sync missed, with when it last synced", async () =
   );
   expect(document.body.textContent).toContain("Last synced 22h ago");
 });
+
+const syncedDashboard = (rows: Assignment[]) =>
+  ({
+    courses: [],
+    assignments: rows,
+    sync: {
+      state: "done",
+      reason: null,
+      startedAt: stamp,
+      lastSyncedAt: stamp,
+      sites: [],
+      hasSchoolSites: true,
+      counselorBotId: "counselor-1",
+    },
+  }) satisfies AssignmentDashboard;
+
+it("marks an assignment done from its row without opening it", async () => {
+  assignments.list.mockResolvedValue(syncedDashboard([homework]));
+  assignments.update.mockResolvedValue({ ...homework, done: true, completed: true });
+  await render(<AssignmentsPage />);
+
+  await click(button("Mark done"));
+  expect(assignments.update.mock.calls[0]?.[0]).toEqual({
+    assignmentId: "assignment-1",
+    done: true,
+  });
+  expect(document.querySelector('[data-testid="assignment-detail"]')).toBeNull();
+});
+
+it("offers Mark not done on done work and no row button on submitted work", async () => {
+  const done = { ...homework, id: "done-1", title: "Done set", done: true, completed: true };
+  const submitted = {
+    ...homework,
+    id: "sub-1",
+    title: "Submitted set",
+    status: "submitted" as const,
+    completed: true,
+  };
+  assignments.list.mockResolvedValue(syncedDashboard([done, submitted]));
+  await render(<AssignmentsPage />);
+  await click(button("Completed"));
+
+  expect(document.querySelectorAll('[aria-label="Mark not done"]')).toHaveLength(1);
+  expect(document.querySelectorAll('[aria-label="Mark done"]')).toHaveLength(0);
+});
