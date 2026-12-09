@@ -21,7 +21,8 @@ export type SchoolPlatform = {
   signIn: readonly string[];
 };
 
-// Ordered by how many students use each; Other last.
+// Learning platforms first, ordered by how many students use each, then homework platforms; Other
+// last. Every id is also an assignment platform id.
 export const SCHOOL_PLATFORMS: readonly SchoolPlatform[] = [
   {
     id: "canvas",
@@ -57,6 +58,34 @@ export const SCHOOL_PLATFORMS: readonly SchoolPlatform[] = [
     name: "Schoology",
     template: "https://{school}.schoology.com",
     example: "https://yourschool.schoology.com",
+    signIn: [],
+  },
+  {
+    id: "gradescope",
+    name: "Gradescope",
+    url: "https://www.gradescope.com",
+    example: "https://www.gradescope.com",
+    signIn: [],
+  },
+  {
+    id: "webassign",
+    name: "WebAssign",
+    url: "https://www.webassign.net",
+    example: "https://www.webassign.net",
+    signIn: [],
+  },
+  {
+    id: "cengage",
+    name: "Cengage",
+    url: "https://login.cengage.com",
+    example: "https://login.cengage.com",
+    signIn: [],
+  },
+  {
+    id: "pearson",
+    name: "Pearson",
+    url: "https://mylabmastering.pearson.com",
+    example: "https://mylabmastering.pearson.com",
     signIn: [],
   },
   { id: "other", name: "Other", example: "https://learn.yourschool.edu", signIn: [] },

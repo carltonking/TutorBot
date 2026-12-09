@@ -314,14 +314,3 @@ export function courseSummaries(
     };
   });
 }
-
-/**
- * A stable palette slot for a course, so its color strip never changes between visits. The id
- * is hashed (a simple string hash) rather than using the list position, which shifts when
- * courses are added.
- */
-export function courseColorIndex(courseId: string, paletteSize: number): number {
-  let hash = 0;
-  for (const char of courseId) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return hash % paletteSize;
-}

@@ -25,7 +25,6 @@ import {
   typeLabel,
   weekdayDate,
 } from "./assignment-labels";
-import { courseColor } from "./assignment-overview";
 
 export function AssignmentList({
   rows,
@@ -101,7 +100,7 @@ export function AssignmentList({
           <Trans>Showing {course.name}</Trans>
           <Button
             variant="ghost"
-            size="icon-sm"
+            size="icon"
             aria-label={t`Show all courses`}
             onClick={onClearCourse}
           >
@@ -140,7 +139,7 @@ export function AssignmentList({
           {query || course ? (
             <Trans>No assignments match.</Trans>
           ) : tab === "overdue" ? (
-            <Trans>Nothing overdue. You're all caught up.</Trans>
+            <Trans>Nothing overdue.</Trans>
           ) : tab === "completed" ? (
             <Trans>Submitted and graded work shows here.</Trans>
           ) : (
@@ -164,6 +163,7 @@ function AssignmentRow({
   now: Date;
   onOpen: () => void;
 }) {
+  const { t } = useLingui();
   const due = dueDate(assignment);
   const overdue = isOverdue(assignment, now);
   // "Calculus I, Homework": the course and the kind of work, joined by a comma.
@@ -175,17 +175,11 @@ function AssignmentRow({
       data-testid="assignment-row"
       className="flex w-full items-center gap-3 px-4 py-3 text-start transition-colors duration-150 hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
     >
-      {/* The course's color as a short bar, so rows of one course read as a set. */}
-      <span
-        aria-hidden="true"
-        className="w-1 self-stretch rounded-full"
-        style={{ backgroundColor: courseColor(assignment.courseId) }}
-      />
       <div className="min-w-0 flex-1">
         <p className="truncate text-caption text-muted-foreground">{kicker}</p>
         <p className="truncate text-body font-medium text-foreground">{assignment.title}</p>
         <Badge variant="outline" className="mt-1">
-          {`${assignment.platformName}, ${statusLabel(assignment.status)}`}
+          {`${assignment.platformName}, ${assignment.done ? t`Done` : statusLabel(assignment.status)}`}
         </Badge>
       </div>
       <div className="shrink-0 text-end text-body-sm">
@@ -195,11 +189,12 @@ function AssignmentRow({
             {sameDay(due, now) ? timeOfDay(due) : `${weekdayDate(due)}, ${timeOfDay(due)}`}
           </p>
         ) : null}
-        <p className={overdue ? "text-destructive" : "text-muted-foreground"}>
-          {assignment.completed
-            ? statusLabel(assignment.status)
-            : timeLeftLabel(timeLeft(assignment, now))}
-        </p>
+        {/* A finished row already shows its status in the badge. */}
+        {assignment.completed ? null : (
+          <p className={overdue ? "text-destructive" : "text-muted-foreground"}>
+            {timeLeftLabel(timeLeft(assignment, now))}
+          </p>
+        )}
       </div>
     </button>
   );

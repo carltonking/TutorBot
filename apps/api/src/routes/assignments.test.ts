@@ -35,6 +35,7 @@ const row = {
   estimatedMinutes: null,
   priority: "auto",
   notes: "",
+  done: false,
   createdAt: now,
   updatedAt: now,
 };
@@ -124,6 +125,16 @@ describe("assignments routes", () => {
     expect(prisma.assignment.updateMany).toHaveBeenCalledWith({
       where: { id: "a-1", spaceId: "space-1", userId: "student-1" },
       data: { notes: "Start early", priority: "high", estimatedMinutes: 45 },
+    });
+  });
+
+  it("saves done as one of the student's own fields", async () => {
+    const prisma = fakePrisma();
+    const { status } = await rpc(prisma, "update", { assignmentId: "a-1", done: true });
+    expect(status).toBe(200);
+    expect(prisma.assignment.updateMany).toHaveBeenCalledWith({
+      where: { id: "a-1", spaceId: "space-1", userId: "student-1" },
+      data: { done: true },
     });
   });
 

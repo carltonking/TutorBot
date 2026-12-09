@@ -61,7 +61,7 @@ describePostgres("assignments (PostgreSQL)", () => {
     expect(await prisma.assignmentCourse.count({ where: student })).toBe(2);
   });
 
-  it("keeps the student's minutes, priority and notes when a sync reads the assignment again", async () => {
+  it("keeps the student's minutes, priority, notes and done when a sync reads the assignment again", async () => {
     const student = owner();
     await saveAssignmentReadings(prisma, student, readings(1));
     const row = await prisma.assignment.findFirstOrThrow({ where: student });
@@ -69,6 +69,7 @@ describePostgres("assignments (PostgreSQL)", () => {
       estimatedMinutes: 90,
       priority: "high",
       notes: "Ask about question 3",
+      done: true,
     });
     await saveAssignmentReadings(prisma, student, [{ ...readings(1)[0]!, status: "submitted" }]);
     expect(await prisma.assignment.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({
@@ -76,6 +77,7 @@ describePostgres("assignments (PostgreSQL)", () => {
       estimatedMinutes: 90,
       priority: "high",
       notes: "Ask about question 3",
+      done: true,
     });
   });
 

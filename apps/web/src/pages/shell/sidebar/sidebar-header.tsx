@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import type { Bot } from "@rakazo/contracts";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@rakazo/ui-web";
 import { Bell, GraduationCap, PanelLeft, PanelLeftClose, Plus, Search } from "lucide-react";
+import { useMatch } from "react-router-dom";
 import { IconTooltip } from "../../../components/IconTooltip";
 import { WindowChrome } from "../../../components/WindowChrome";
 import { desktopBridge, windowChromeKind } from "../../../lib/platform/desktop";
@@ -48,6 +49,8 @@ export function SidebarHeader({
   setCreateBotOpen: (open: boolean) => void;
 }) {
   const { t } = useLingui();
+  // The Dashboard button reads as pressed while its page is open, like Search and Activity.
+  const dashboardOpen = useMatch("/app/assignments") !== null;
   const hasWindowChrome = Boolean(desktopBridge());
   // The rail holds the window controls from md up; the phone drawer still needs them.
   const rail = useAppRail();
@@ -93,6 +96,7 @@ export function SidebarHeader({
             variant={mini ? "ghost" : "floating"}
             size="icon"
             aria-label={t`Dashboard`}
+            aria-pressed={dashboardOpen}
             data-testid="sidebar-dashboard"
             onClick={() => {
               setMobileSidebarOpen(false);

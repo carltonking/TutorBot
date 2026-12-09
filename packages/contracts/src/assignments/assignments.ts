@@ -76,7 +76,7 @@ export const AssignmentSchema = z.object({
   type: AssignmentType,
   dueAt: IsoDate.nullable(),
   status: AssignmentStatus,
-  /** True when the platform shows it submitted or graded. */
+  /** True when the platform shows it submitted or graded, or the student marked it done. */
   completed: z.boolean(),
   score: z.number().nullable(),
   points: z.number().nullable(),
@@ -89,6 +89,8 @@ export const AssignmentSchema = z.object({
   estimatedMinutes: z.number().int().nullable(),
   priority: AssignmentPriority,
   notes: z.string(),
+  /** The student marked it done. */
+  done: z.boolean(),
 });
 export type Assignment = z.infer<typeof AssignmentSchema>;
 
@@ -157,6 +159,7 @@ export const UpdateAssignmentInput = z.object({
   estimatedMinutes: z.number().int().min(1).max(ASSIGNMENT_MINUTES_MAX).nullable().optional(),
   priority: AssignmentPriority.optional(),
   notes: z.string().max(ASSIGNMENT_NOTES_MAX_LENGTH).optional(),
+  done: z.boolean().optional(),
 });
 export type UpdateAssignmentInput = z.infer<typeof UpdateAssignmentInput>;
 

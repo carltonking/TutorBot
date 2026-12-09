@@ -2103,6 +2103,8 @@ model Assignment {
   estimatedMinutes Int?
   priority         String           @default("auto")
   notes            String           @default("")
+  /// The student marked it done. Moves it out of Overdue and Upcoming; a sync never writes it.
+  done             Boolean          @default(false)
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
 

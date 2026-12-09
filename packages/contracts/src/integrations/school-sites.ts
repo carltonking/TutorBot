@@ -8,6 +8,10 @@ export const SchoolPlatformId = z.enum([
   "moodle",
   "blackboard",
   "schoology",
+  "gradescope",
+  "webassign",
+  "cengage",
+  "pearson",
   "other",
 ]);
 export type SchoolPlatformId = z.infer<typeof SchoolPlatformId>;

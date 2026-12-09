@@ -12,7 +12,7 @@ export const assignmentsRpc = {
   assignments: {
     /** The caller's own courses, assignments and sync state in the current Space. */
     list: oc.output(AssignmentDashboardSchema),
-    /** Saves the student's own fields (minutes, priority, notes); platform fields are read-only. */
+    /** Saves the student's own fields (minutes, priority, notes, done); platform fields are read-only. */
     update: oc.input(UpdateAssignmentInput).output(AssignmentSchema),
     syncStatus: oc.output(AssignmentSyncStatusSchema),
     /**

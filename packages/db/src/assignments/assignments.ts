@@ -28,7 +28,7 @@ export interface AssignmentSaveResult {
 
 /**
  * The fields a sync writes on an assignment it has seen before: only what the platform shows.
- * The student's own fields (minutes, priority, notes) are never here, so a sync can't change them.
+ * The student's own fields (minutes, priority, notes, done) are never here, so a sync can't change them.
  * A field the reading leaves out keeps its value, so a page that shows less (a list without
  * scores, say) never erases what a fuller page read earlier.
  */
@@ -336,6 +336,7 @@ export interface AssignmentStudentFields {
   estimatedMinutes?: number | null;
   priority?: string;
   notes?: string;
+  done?: boolean;
 }
 
 /** Saves the student's own fields on one of their assignments; null when it isn't theirs. */
@@ -353,6 +354,7 @@ export async function updateAssignmentStudentFields(
         : {}),
       ...(fields.priority !== undefined ? { priority: fields.priority } : {}),
       ...(fields.notes !== undefined ? { notes: fields.notes } : {}),
+      ...(fields.done !== undefined ? { done: fields.done } : {}),
     },
   });
   if (count === 0) return null;

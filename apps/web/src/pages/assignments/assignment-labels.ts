@@ -85,7 +85,7 @@ export function nextUpReasonLabel(reason: NextUpReason): string {
     case "due_within_day":
       return t`Due within 24 hours and still incomplete.`;
     case "due_tomorrow":
-      return t`Due tomorrow. Give yourself a head start.`;
+      return t`Due tomorrow.`;
     case "next_deadline":
       return t`Your next deadline.`;
     case "no_due_date":

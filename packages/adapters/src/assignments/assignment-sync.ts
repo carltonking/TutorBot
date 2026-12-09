@@ -270,7 +270,7 @@ export function assignmentView(row: AssignmentRow): Assignment {
     type: oneOf<AssignmentType>(TypeSchema, row.type, "other"),
     dueAt: row.dueAt?.toISOString() ?? null,
     status,
-    completed: isCompletedAssignmentStatus(status),
+    completed: row.done || isCompletedAssignmentStatus(status),
     score: row.score,
     points: row.points,
     url: row.url,
@@ -280,6 +280,7 @@ export function assignmentView(row: AssignmentRow): Assignment {
     estimatedMinutes: row.estimatedMinutes,
     priority: oneOf<AssignmentPriority>(PrioritySchema, row.priority, "auto"),
     notes: row.notes,
+    done: row.done,
   };
 }
 

@@ -4,7 +4,6 @@
 import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { Assignment, AssignmentCourse } from "@rakazo/contracts";
-import { botColors } from "@rakazo/ui-tokens";
 import { Badge, Button, Card, SectionHeading } from "@rakazo/ui-web";
 import { ArrowRight, CalendarDays, Check, CircleAlert, Clock3 } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
@@ -14,16 +13,8 @@ import type {
   DashboardStats,
   NextUpReason,
 } from "./assignment-dashboard";
-import { courseColorIndex, dueDate, isOverdue, timeLeft } from "./assignment-dashboard";
+import { dueDate, isOverdue, timeLeft } from "./assignment-dashboard";
 import { courseSubtitle, nextUpReasonLabel, shortDate, timeLeftLabel } from "./assignment-labels";
-
-/**
- * A course's color, from the bot identity palette (the app's only hues), chosen by its id so it
- * never changes between visits.
- */
-export function courseColor(courseId: string): string {
-  return botColors[courseColorIndex(courseId, botColors.length)] ?? botColors[0];
-}
 
 // ---------------------------------------------------------------------------------------------
 // My courses
@@ -60,8 +51,6 @@ function CourseCard({ summary, onView }: { summary: CourseSummary; onView: () =>
   const next = nextDue ? dueDate(nextDue) : null;
   return (
     <Card className="flex h-full flex-col gap-0 overflow-hidden p-0" data-testid="course-card">
-      {/* The thin color strip that tells courses apart at a glance. */}
-      <div aria-hidden="true" className="h-1" style={{ backgroundColor: courseColor(course.id) }} />
       <div className="flex flex-1 flex-col gap-3 px-4 py-3">
         <div className="min-w-0">
           <div className="flex items-start justify-between gap-2">
@@ -127,7 +116,7 @@ export function StatTiles({
     {
       label: t`Due today`,
       value: stats.dueToday,
-      line: stats.dueToday ? t`You've got this` : t`Nothing left for today`,
+      line: stats.dueToday ? t`Due later today` : t`Nothing left for today`,
       Icon: Clock3,
       tab: "upcoming",
     },
@@ -141,7 +130,7 @@ export function StatTiles({
     {
       label: t`Completed`,
       value: stats.completed,
-      line: stats.completed ? t`Submitted or graded. Nice work` : t`Your first one is coming`,
+      line: t`Submitted, graded or done`,
       Icon: Check,
       tone: "text-success",
       tab: "completed",
@@ -149,7 +138,7 @@ export function StatTiles({
     {
       label: t`Overdue`,
       value: stats.overdue,
-      line: stats.overdue ? t`Past due, still worth finishing` : t`You're all caught up`,
+      line: stats.overdue ? t`Past due` : t`Nothing overdue`,
       Icon: CircleAlert,
       tone: stats.overdue ? "text-destructive" : undefined,
       tab: "overdue",

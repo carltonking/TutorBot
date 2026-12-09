@@ -1,7 +1,9 @@
 import { SchoolPlatformId } from "@rakazo/contracts";
 import { describe, expect, it } from "vitest";
+import { schoolSiteAssignmentPlatform } from "../assignments/assignment-platforms.js";
 import {
   SCHOOL_PLATFORMS,
+  schoolPlatform,
   schoolSiteAddress,
   schoolSiteLogin,
   schoolSiteUrl,
@@ -17,6 +19,16 @@ describe("school platform catalog", () => {
   it("gives each templated platform an example its own template makes", () => {
     for (const platform of SCHOOL_PLATFORMS.filter((entry) => entry.template))
       expect(schoolSiteUrl(platform.id, "yourschool")).toBe(platform.example);
+  });
+});
+
+describe("homework platforms", () => {
+  it("are school platforms with a fixed address and an assignment platform of the same id", () => {
+    for (const id of ["gradescope", "webassign", "cengage", "pearson"] as const) {
+      expect(schoolSiteUrl(id, "")).toBe(schoolPlatform(id).url);
+      expect(schoolSiteAssignmentPlatform(id)).toBe(id);
+    }
+    expect(schoolSiteUrl("gradescope", "http://evil.example")).toBe("https://www.gradescope.com");
   });
 });
 

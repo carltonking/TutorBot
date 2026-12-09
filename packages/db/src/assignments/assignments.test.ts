@@ -117,7 +117,7 @@ describe("saving assignment readings", () => {
     ]);
   });
 
-  it("keeps the student's minutes, priority and notes through a later sync", async () => {
+  it("keeps the student's minutes, priority, notes and done through a later sync", async () => {
     const { db, assignments } = fakeDb();
     await saveAssignmentReadings(db, owner, [reading()]);
     const id = [...assignments.values()][0]!.id;
@@ -125,6 +125,7 @@ describe("saving assignment readings", () => {
       estimatedMinutes: 90,
       priority: "high",
       notes: "Start with problem 3",
+      done: true,
     });
     await saveAssignmentReadings(db, owner, [
       reading({ status: "submitted", title: "Problem Set 14 (revised)" }),
@@ -135,6 +136,7 @@ describe("saving assignment readings", () => {
       estimatedMinutes: 90,
       priority: "high",
       notes: "Start with problem 3",
+      done: true,
     });
   });
 

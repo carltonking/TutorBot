@@ -91,6 +91,16 @@ export function AssignmentDetailDialog({
     closesScreen: true,
   });
 
+  // One button for the student's own "done": it leaves Overdue and Upcoming, and a sync keeps it.
+  // Work the platform already shows submitted or graded needs no button.
+  const markDone = useSave({
+    save: async (_input: undefined, rpc) =>
+      rpc.assignments.update({ assignmentId: assignment.id, done: !assignment.done }),
+    stale: [queries.assignments.list.key()],
+    onSaved: onClose,
+    closesScreen: true,
+  });
+
   const due = dueDate(assignment);
   const url = safeAssignmentUrl(assignment.url);
   const score =
@@ -188,8 +198,10 @@ export function AssignmentDetailDialog({
             </Field>
           </FieldGroup>
 
-          {save.error ? (
-            <Notice tone="error">{errorText(save.error, t`Could not save your changes.`)}</Notice>
+          {save.error || markDone.error ? (
+            <Notice tone="error">
+              {errorText(save.error ?? markDone.error, t`Could not save your changes.`)}
+            </Notice>
           ) : null}
           <p className="text-caption text-faint-foreground">
             <Trans>Last synced {formatRelativeTime(assignment.lastSyncedAt)}</Trans>
@@ -207,8 +219,17 @@ export function AssignmentDetailDialog({
               <Trans>Open assignment</Trans>
             </a>
           ) : null}
+          {assignment.done || !assignment.completed ? (
+            <Button
+              variant="secondary"
+              disabled={save.pending || markDone.pending}
+              onClick={() => markDone.run(undefined)}
+            >
+              {assignment.done ? <Trans>Mark not done</Trans> : <Trans>Mark done</Trans>}
+            </Button>
+          ) : null}
           <Button
-            disabled={save.pending || minutes === undefined}
+            disabled={save.pending || markDone.pending || minutes === undefined}
             onClick={() => save.run(undefined)}
           >
             {save.pending ? <Trans>Saving…</Trans> : <Trans>Save changes</Trans>}

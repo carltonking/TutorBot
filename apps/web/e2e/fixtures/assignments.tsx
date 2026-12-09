@@ -121,6 +121,7 @@ function build(index: number, spec: Spec): Assignment {
     estimatedMinutes: index % 2 ? 45 : null,
     priority: index % 5 === 0 ? "high" : "auto",
     notes: "",
+    done: false,
   };
 }
 

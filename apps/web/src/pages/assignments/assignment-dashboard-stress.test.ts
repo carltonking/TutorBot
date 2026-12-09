@@ -45,6 +45,7 @@ function assignment(fields: Partial<Assignment>): Assignment {
     estimatedMinutes: null,
     priority: "auto",
     notes: "",
+    done: false,
     ...fields,
   };
 }

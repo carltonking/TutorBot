@@ -29,6 +29,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { ROW_SHELL } from "../../components/integrations/plugin-marketplace";
+import { Notice } from "../../components/Notice";
 import { LoginFieldsInput } from "../../components/vault/LoginFieldsInput";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
 import { errorText } from "../../lib/query/user-error";
@@ -291,9 +292,7 @@ function AddSchoolSite({ onClose }: { onClose: () => void }) {
             ) : null}
           </FieldGroup>
           {add.error ? (
-            <p role="alert" className="text-body-sm text-destructive">
-              {errorText(add.error, t`Could not save the school site`)}
-            </p>
+            <Notice tone="error">{errorText(add.error, t`Could not save the school site`)}</Notice>
           ) : null}
           <div className="mt-1 flex justify-end">
             <Button type="submit" data-testid="school-site-save" disabled={!ready || add.pending}>

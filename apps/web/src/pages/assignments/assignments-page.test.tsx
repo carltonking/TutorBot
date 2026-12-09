@@ -58,6 +58,7 @@ const homework: Assignment = {
   estimatedMinutes: 45,
   priority: "auto",
   notes: "",
+  done: false,
 };
 
 let container: HTMLDivElement;
@@ -152,6 +153,32 @@ it("saves only the student's own fields from the detail dialog", async () => {
     notes: "Start with question 3",
   });
   await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
+});
+
+it("marks an assignment done without touching its other fields", async () => {
+  assignments.update.mockResolvedValue({ ...homework, done: true, completed: true });
+  const onClose = vi.fn();
+  await render(
+    <AssignmentDetailDialog assignment={homework} course={undefined} onClose={onClose} />,
+  );
+  await click(button("Mark done"));
+  expect(assignments.update.mock.calls[0]?.[0]).toEqual({
+    assignmentId: "assignment-1",
+    done: true,
+  });
+  await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
+});
+
+it("offers to undo done, and no button for work the platform shows submitted", async () => {
+  const done = { ...homework, done: true, completed: true };
+  await render(<AssignmentDetailDialog assignment={done} course={undefined} onClose={vi.fn()} />);
+  expect(button("Mark not done")).toBeTruthy();
+  const submitted = { ...homework, status: "submitted" as const, completed: true };
+  await render(
+    <AssignmentDetailDialog assignment={submitted} course={undefined} onClose={vi.fn()} />,
+  );
+  expect(() => button("Mark not done")).toThrow();
+  expect(() => button("Mark done")).toThrow();
 });
 
 it("does not save an estimate that is not a whole number of minutes", async () => {

@@ -37,6 +37,7 @@ function assignment(fields: Partial<Assignment>): Assignment {
     estimatedMinutes: null,
     priority: "auto",
     notes: "",
+    done: false,
     ...fields,
   };
 }
@@ -64,6 +65,14 @@ describe("dashboardStats", () => {
       NOW,
     );
     expect(stats).toEqual({ dueToday: 0, thisWeek: 0, completed: 1, overdue: 0 });
+  });
+
+  it("treats work the student marked done as completed, never overdue", () => {
+    const row = assignment({ dueAt: at(1), completed: true, done: true });
+    expect(dashboardStats([row], NOW)).toMatchObject({ completed: 1, overdue: 0 });
+    expect(assignmentsForTab([row], "overdue", NOW)).toEqual([]);
+    expect(assignmentsForTab([row], "upcoming", NOW)).toEqual([]);
+    expect(assignmentsForTab([row], "completed", NOW)).toEqual([row]);
   });
 
   it("leaves work without a due date out of the dated tiles", () => {
