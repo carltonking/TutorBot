@@ -27,6 +27,7 @@ function fakeDb() {
         return ![...assignments.values()].some((a) => a.courseId === row.id);
       if (test && typeof test === "object" && "in" in test)
         return (test.in as unknown[]).includes(row[field]);
+      if (test && typeof test === "object" && "not" in test) return row[field] !== test.not;
       if (test && typeof test === "object" && "startsWith" in test)
         return String(row[field]).startsWith(test.startsWith as string);
       return row[field] === test;
@@ -253,6 +254,56 @@ describe("saving assignment readings", () => {
     expect([...assignments.values()]).toEqual([
       expect.objectContaining({ platform: "gradescope", sourceKey: "id:200" }),
     ]);
+  });
+
+  it("finds a course saved with its code for a page that shows only its name", async () => {
+    const { db, courses } = fakeDb();
+    const lab = (courseName: string, courseCode?: string) =>
+      reading({
+        platform: "brightspace",
+        externalId: undefined,
+        url: undefined,
+        courseName,
+        courseCode,
+      });
+    await saveAssignmentReadings(db, owner, [
+      lab("CSCI-UA 101 Intro to Computer Science", "CSCI-UA 101"),
+    ]);
+    await saveAssignmentReadings(db, owner, [lab("Intro to Computer Science")]);
+    expect(courses.size).toBe(1);
+  });
+
+  it("keeps one row for Cengage work read once on its MindTap path and once on Cengage", async () => {
+    const { db, assignments } = fakeDb();
+    const homework = (platform: "mindtap" | "cengage") =>
+      reading({ platform, externalId: undefined, url: undefined, title: "Chapter 5 Homework" });
+    await saveAssignmentReadings(db, owner, [homework("mindtap")]);
+    await saveAssignmentReadings(db, owner, [homework("cengage")]);
+    expect(assignments.size).toBe(1);
+  });
+
+  it("keeps two closed assignments with the same title apart, save after save", async () => {
+    const { db, assignments } = fakeDb();
+    const quiz = reading({
+      externalId: undefined,
+      url: undefined,
+      title: "Quiz",
+      status: "graded",
+    });
+    await saveAssignmentReadings(db, owner, [quiz, quiz]);
+    await saveAssignmentReadings(db, owner, [quiz, quiz]);
+    expect(assignments.size).toBe(2);
+  });
+
+  it("drops a session id saved in a link on the next save", async () => {
+    const { db, assignments } = fakeDb();
+    await saveAssignmentReadings(db, owner, [reading()]);
+    const [row] = [...assignments.values()];
+    row!.url = "https://www.gradescope.com/courses/100;jsessionid=ABC?verifier=v";
+    await saveAssignmentReadings(db, owner, [reading({ externalId: "201", title: "Other" })]);
+    expect(assignments.get(`${owner.spaceId}|${owner.userId}|gradescope|id:200`)?.url).toBe(
+      "https://www.gradescope.com/courses/100",
+    );
   });
 
   it("refuses to edit another student's assignment", async () => {

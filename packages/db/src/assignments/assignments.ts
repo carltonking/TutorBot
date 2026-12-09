@@ -6,7 +6,11 @@ import {
   assignmentSourceKey,
   assignmentTitleKey,
   assignmentTitleSourceKey,
+  courseNameWithoutCode,
   hostWithin,
+  platformFamily,
+  samePlatformFamily,
+  withoutLinkSecrets,
 } from "@rakazo/core";
 import type { Prisma, PrismaClient } from "../database/client.js";
 import { isUniqueViolation } from "../database/prisma-errors.js";
@@ -138,8 +142,14 @@ async function courseFor(
       where: { ...owner, key: { startsWith: "code:" } },
       select: { id: true, name: true },
     });
-    const named = courses.find((course) => assignmentCourseNameKey(course.name) === key);
-    return named?.id ?? (await create()).id;
+    // "CSCI-UA 101 Intro to Computer Science" is the course a page calls "Intro to Computer
+    // Science", when no other course could be.
+    const named = courses.filter(
+      (course) =>
+        assignmentCourseNameKey(course.name) === key ||
+        assignmentCourseNameKey(courseNameWithoutCode(course.name)) === key,
+    );
+    return named.length === 1 ? named[0]!.id : (await create()).id;
   }
   const [byCode, byName] = await Promise.all(
     [key, nameKey].map((courseKey) =>
@@ -180,9 +190,12 @@ type SavedAssignment = {
   lastSeenAt: Date;
 };
 
-/** Whether a saved row may be this reading's: same platform, or a link saved as "other" on it. */
+/**
+ * Whether a saved row may be this reading's: same platform (Cengage and its MindTap path are
+ * one), or a link saved as "other" on it.
+ */
 function samePlatform(row: SavedAssignment, platform: AssignmentReading["platform"]): boolean {
-  if (row.platform === platform) return true;
+  if (samePlatformFamily(row.platform, platform)) return true;
   if (row.platform !== "other" || !row.url || !URL.canParse(row.url)) return false;
   const host = new URL(row.url).hostname;
   return assignmentPlatform(platform).hosts.some((site) => hostWithin(host, site));
@@ -202,12 +215,14 @@ async function savedMatch(
   reading: AssignmentReading,
   courseId: string,
   sourceKey: string,
+  claimed: ReadonlySet<string>,
 ): Promise<{ match?: SavedAssignment; keyTaken: boolean }> {
+  const platforms = reading.platform === "other" ? [] : platformFamily(reading.platform);
   const rows = (
     await prisma.assignment.findMany({
       where: {
         ...owner,
-        platform: { in: reading.platform === "other" ? ["other"] : [reading.platform, "other"] },
+        platform: { in: [...platforms, "other"] },
         OR: [{ sourceKey }, { courseId }],
       },
       select: {
@@ -220,11 +235,14 @@ async function savedMatch(
         lastSeenAt: true,
       },
     })
-  ).filter((row) => samePlatform(row, reading.platform));
+  )
+    .filter((row) => samePlatform(row, reading.platform))
+    // Two readings of one save keyed by course and title (two closed "Quiz" rows) are two rows.
+    .filter((row) => !(sourceKey.startsWith("title:") && claimed.has(row.id)));
   const title = assignmentTitleKey(reading.title);
   const keyed = rows.find((row) => row.sourceKey === sourceKey);
   const keyTaken = rows.some(
-    (row) => row.platform === reading.platform && row.sourceKey === sourceKey,
+    (row) => samePlatformFamily(row.platform, reading.platform) && row.sourceKey === sourceKey,
   );
   // One page saved under two titles is two assignments sharing a link, never a rename.
   if (keyed && (!keyed.sourceKey.startsWith("url:") || assignmentTitleKey(keyed.title) === title))
@@ -260,6 +278,8 @@ export async function saveAssignmentReadings(
   now: Date = new Date(),
 ): Promise<AssignmentSaveResult> {
   const courseIds = new Map<string, string>();
+  const titleKeys = new Map<string, number>();
+  const claimed = new Set<string>();
   let added = 0;
   let updated = 0;
   for (const reading of readings) {
@@ -269,11 +289,39 @@ export async function saveAssignmentReadings(
       courseId = await upsertRacingSyncs(() => courseFor(prisma, owner, reading));
       courseIds.set(courseKey, courseId);
     }
-    const saved = await upsertRacingSyncs(() => saveReading(prisma, owner, reading, courseId, now));
-    if (saved === "added") added++;
+    // The second of two same-titled readings with no id or link of their own is a second row.
+    let sourceKey = assignmentSourceKey(reading);
+    if (sourceKey.startsWith("title:")) {
+      const seen = titleKeys.get(sourceKey) ?? 0;
+      titleKeys.set(sourceKey, seen + 1);
+      if (seen) sourceKey = `${sourceKey}#${seen + 1}`;
+    }
+    const key = sourceKey;
+    const saved = await upsertRacingSyncs(() =>
+      saveReading(prisma, owner, reading, courseId, now, key, claimed),
+    );
+    claimed.add(saved.id);
+    if (saved.added) added++;
     else updated++;
   }
+  if (readings.length) await cleanStoredLinks(prisma, owner);
   return { added, updated };
+}
+
+/**
+ * Links saved before their session parts were dropped (a signed file link, a session id in the
+ * path) lose those parts on the student's next sync.
+ */
+async function cleanStoredLinks(prisma: AssignmentDb, owner: AssignmentOwner) {
+  const rows = await prisma.assignment.findMany({
+    where: { ...owner, url: { not: null } },
+    select: { id: true, url: true },
+  });
+  for (const row of rows) {
+    const url = row.url && withoutLinkSecrets(row.url);
+    if (url !== row.url)
+      await prisma.assignment.updateMany({ where: { id: row.id, ...owner }, data: { url } });
+  }
 }
 
 async function saveReading(
@@ -282,9 +330,17 @@ async function saveReading(
   reading: AssignmentReading,
   courseId: string,
   now: Date,
-): Promise<"added" | "updated"> {
-  const sourceKey = assignmentSourceKey(reading);
-  const { match, keyTaken } = await savedMatch(prisma, owner, reading, courseId, sourceKey);
+  sourceKey: string,
+  claimed: ReadonlySet<string>,
+): Promise<{ id: string; added: boolean }> {
+  const { match, keyTaken } = await savedMatch(
+    prisma,
+    owner,
+    reading,
+    courseId,
+    sourceKey,
+    claimed,
+  );
   const freeKey = keyTaken ? assignmentTitleSourceKey(reading) : sourceKey;
   if (!match) {
     const where = {
@@ -295,16 +351,18 @@ async function saveReading(
       },
     };
     // Another sync of the same page may have added it a moment ago: then this updates it.
-    await prisma.assignment.upsert({
+    const row = await prisma.assignment.upsert({
       where,
       create: assignmentSyncCreate(owner, reading, courseId, now, freeKey),
       update: assignmentSyncUpdate(reading, courseId, now),
+      select: { id: true },
     });
-    return "added";
+    return { id: row.id, added: true };
   }
   const update = assignmentSyncUpdate(reading, courseId, now);
+  // A row saved as "other" moves onto its platform; Cengage and MindTap rows stay as saved.
   const rekey =
-    match.platform !== reading.platform
+    match.platform === "other" && reading.platform !== "other"
       ? { platform: reading.platform, sourceKey: freeKey }
       : reading.externalId && match.sourceKey !== sourceKey
         ? { sourceKey }
@@ -316,7 +374,7 @@ async function saveReading(
     if (!rekey || !isUniqueViolation(error)) throw error;
     await prisma.assignment.update({ where: { id: match.id }, data: update });
   }
-  return "updated";
+  return { id: match.id, added: false };
 }
 
 /** The student's courses and assignments, soonest due first. */
@@ -328,7 +386,11 @@ export async function listAssignments(prisma: AssignmentDb, owner: AssignmentOwn
       orderBy: [{ dueAt: { sort: "asc", nulls: "last" } }, { title: "asc" }],
     }),
   ]);
-  return { courses, assignments };
+  // A link saved with its session parts shows without them until the next sync cleans it.
+  const shown = assignments.map((row) =>
+    row.url ? { ...row, url: withoutLinkSecrets(row.url) } : row,
+  );
+  return { courses, assignments: shown };
 }
 
 /** The fields the student edits. Undefined leaves a field as it is. */
