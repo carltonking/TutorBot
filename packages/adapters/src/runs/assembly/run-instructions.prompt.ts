@@ -2,6 +2,7 @@ import { FLEET_WRITE_TOOL_NAMES } from "@rakazo/contracts";
 import {
   runReadsThreadHistory,
   toolRequiresExplicitApproval,
+  withCourseManagerGuidance,
   withCurrentTutorGuidance,
 } from "@rakazo/core";
 import { MODEL_CANNOT_SEE_MESSAGE } from "../../models/model-vision.prompt.js";
@@ -628,8 +629,11 @@ export function runIdentityInstruction(
   trigger: string,
 ): string {
   const description = bot.description?.trim() ?? "";
-  // A tutor made before newer teaching guidance existed gets it here, without editing its saved text.
-  const rawInstructions = withCurrentTutorGuidance(bot.instructions ?? "");
+  // A tutor made before newer teaching or class manager guidance existed gets it here, without
+  // editing its saved text.
+  const rawInstructions = withCourseManagerGuidance(
+    withCurrentTutorGuidance(bot.instructions ?? ""),
+  );
   const instructions = rawInstructions.trim();
   if (trigger !== "created") {
     const identity = description ? `${bot.name}\n${description}` : bot.name;

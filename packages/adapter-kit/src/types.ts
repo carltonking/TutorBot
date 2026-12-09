@@ -1087,6 +1087,10 @@ export interface BackgroundJobPayloads {
   "computer.update": { updateId: string };
   "computer.control-expire": { computerId: string; leaseId: string };
   "skill.teaching-expire": { skillId: string };
+  /** Post what a student's assignment sync changed, from their class tutors, if no update did. */
+  "assignments.class-updates": { spaceId: string; userId: string };
+  /** Remind the student of an assignment due at `dueAt`, unless it moved or the work is done. */
+  "assignments.reminder": { assignmentId: string; lead: string; dueAt: string };
   /** Drop the run-only logins and codes of a run still waiting on someone after the expiry. */
   "run.forget-secrets": { runId: string };
   "approval.expire": { runId: string; effectId: string };

@@ -7,7 +7,7 @@ import type {
   ThinkingLevel,
 } from "@rakazo/contracts";
 import { BOT_NAME_MAX_LENGTH, isBuiltinToolName, resolveBotAvatarSet } from "@rakazo/contracts";
-import { botModelState, modelOptionKey } from "@rakazo/core";
+import { botModelState, managesClasses, modelOptionKey } from "@rakazo/core";
 import { localizeModelEntry } from "@rakazo/i18n/model-provider";
 import {
   Button,
@@ -103,6 +103,7 @@ export function BotSettings({
     fleetManagement?: boolean;
     crossSpaceCommunication?: boolean;
     dailyCheckIns?: boolean;
+    classUpdates?: boolean;
     voiceId?: string | null;
     modelProvider?: string | null;
     modelId?: string | null;
@@ -152,6 +153,8 @@ export function BotSettings({
   );
   const [dailyCheckIns, setDailyCheckIns] = useState(bot.dailyCheckIns ?? true);
   useEffect(() => setDailyCheckIns(bot.dailyCheckIns ?? true), [bot.dailyCheckIns]);
+  const [classUpdates, setClassUpdates] = useState(bot.classUpdates ?? true);
+  useEffect(() => setClassUpdates(bot.classUpdates ?? true), [bot.classUpdates]);
   const [fleetManagement, setFleetManagement] = useState(bot.fleetManagement);
   useEffect(() => setFleetManagement(bot.fleetManagement), [bot.fleetManagement]);
   // A setting this panel no longer offers still shows while the bot has it changed from the
@@ -242,6 +245,7 @@ export function BotSettings({
         fleetManagement?: boolean;
         crossSpaceCommunication?: boolean;
         dailyCheckIns?: boolean;
+        classUpdates?: boolean;
         disabledBuiltinTools?: string[];
         baseDisabledBuiltinTools?: string[];
       },
@@ -305,6 +309,7 @@ export function BotSettings({
       fleetManagement?: boolean;
       crossSpaceCommunication?: boolean;
       dailyCheckIns?: boolean;
+      classUpdates?: boolean;
       disabledBuiltinTools?: string[];
       baseDisabledBuiltinTools?: string[];
     },
@@ -319,6 +324,10 @@ export function BotSettings({
       }
       if (patchOverrides?.dailyCheckIns !== undefined) {
         await onSave({ dailyCheckIns: patchOverrides.dailyCheckIns });
+        return;
+      }
+      if (patchOverrides?.classUpdates !== undefined) {
+        await onSave({ classUpdates: patchOverrides.classUpdates });
         return;
       }
       if (patchOverrides?.fleetManagement !== undefined) {
@@ -426,6 +435,7 @@ export function BotSettings({
         setCrossSpaceCommunication(!patchOverrides.crossSpaceCommunication);
       if (patchOverrides?.dailyCheckIns !== undefined)
         setDailyCheckIns(!patchOverrides.dailyCheckIns);
+      if (patchOverrides?.classUpdates !== undefined) setClassUpdates(!patchOverrides.classUpdates);
       if (patchOverrides?.fleetManagement !== undefined)
         setFleetManagement(!patchOverrides.fleetManagement);
       // A refused model, computer or voice change goes back to what the server still holds.
@@ -468,6 +478,7 @@ export function BotSettings({
     fleetManagement?: boolean;
     crossSpaceCommunication?: boolean;
     dailyCheckIns?: boolean;
+    classUpdates?: boolean;
     disabledBuiltinTools?: string[];
   }) {
     // Serialize full-object auto-saves so an older in-flight request cannot
@@ -691,6 +702,18 @@ export function BotSettings({
                   void enqueueSave({ notifyOnFinish: checked });
                 }}
               />
+              {managesClasses(bot) ? (
+                <SwitchRow
+                  id={`${ids}-class-updates`}
+                  label={<Trans>Class updates and reminders</Trans>}
+                  checked={classUpdates}
+                  disabled={saving}
+                  onChange={(checked) => {
+                    setClassUpdates(checked);
+                    void enqueueSave({ classUpdates: checked });
+                  }}
+                />
+              ) : null}
               <SwitchRow
                 id={`${ids}-own-computer`}
                 label={<Trans>Own computer</Trans>}

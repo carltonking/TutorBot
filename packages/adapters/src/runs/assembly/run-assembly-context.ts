@@ -1,4 +1,5 @@
 import type { AgentRunRequest } from "@rakazo/adapter-kit";
+import { isValidTimeZone } from "@rakazo/contracts";
 import {
   expandSkillReferencesInPrompt,
   formatSkillRunPrompt,
@@ -8,6 +9,7 @@ import {
   renderBotDirectory,
 } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging";
+import { loadClassNote } from "../../assignments/class-updates/class-note.js";
 import { loadBotGroupDirectory } from "../../bots/group-handoff.js";
 import { parsePlaybook } from "../../bots/teaching-session.js";
 import type { RunMediaSources } from "../../media/media-sources.js";
@@ -274,6 +276,7 @@ export async function buildTurnPrompt(
   let { turnCheckpoint } = parts.saved;
   const {
     agentSkills,
+    bot,
     nonOwnerChatRun,
     ownerComputerRoutine,
     savedSkills,
@@ -407,6 +410,20 @@ export async function buildTurnPrompt(
           "load the user's school sites for the run's prompt",
           loadSchoolSitesNote(deps.prisma, run, disabledBuiltinTools),
         );
+  // A tutor's class is its owner's own Dashboard, so it is read only in their own runs.
+  const classNote =
+    nonOwnerChatRun || ownerComputerRoutine || bot.userId !== run.userId
+      ? undefined
+      : await bestEffort(
+          "load the tutor's class for the run's prompt",
+          loadClassNote(
+            deps.prisma,
+            { spaceId: run.spaceId, userId: run.userId },
+            bot,
+            userTimeZone && isValidTimeZone(userTimeZone) ? userTimeZone : "UTC",
+            deps.now?.() ?? new Date(),
+          ),
+        );
   const prompt = [
     replyContext,
     parts.meetingContext,
@@ -426,6 +443,7 @@ export async function buildTurnPrompt(
     lateRoutineNote,
     sharedSpaceNote,
     schoolSitesNote,
+    classNote,
   ]
     .filter(Boolean)
     .join("\n\n");

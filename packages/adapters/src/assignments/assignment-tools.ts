@@ -22,6 +22,7 @@ import {
 } from "@rakazo/db";
 import { z } from "zod";
 import { loadSchoolSites, schoolSiteRefs } from "./assignment-sync.js";
+import type { ClassUpdateHooks } from "./class-updates/class-updates.js";
 import { readAssignmentPage } from "./platforms/assignment-page.js";
 
 /** What the sync tools need: the database, and a way to tell open dashboards to read again. */
@@ -37,6 +38,8 @@ export interface AssignmentToolDeps {
   >;
   /** Signals the student's open dashboards that their assignments changed. */
   changed: () => Promise<void>;
+  /** Tells the student, from their class tutors, what the sync changed. */
+  classUpdates?: ClassUpdateHooks;
 }
 
 /** The run doing the sync: whose dashboard it fills, and which run it is. */
@@ -161,6 +164,7 @@ async function save(
   const saved = await saveAssignmentReadings(deps.prisma, run.owner, readings);
   if (readings.length) await markAssignmentsSynced(deps.prisma, run.owner, run.runId);
   await deps.changed();
+  if (readings.length) await deps.classUpdates?.saved(run.owner);
   return saved;
 }
 
@@ -284,5 +288,6 @@ export async function reportAssignmentSync(
     result = { state: outcome };
   }
   await deps.changed();
+  await deps.classUpdates?.syncEnded(run.owner);
   return { ok: true, ...result };
 }

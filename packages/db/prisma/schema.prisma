@@ -961,6 +961,7 @@ model Space {
   assignmentCourses           AssignmentCourse[]
   assignments                 Assignment[]
   assignmentSyncs             AssignmentSync[]
+  assignmentNotices           AssignmentNotice[]
   taughtSkills                TaughtSkill[]
   agentSkills                 AgentSkill[]
   agentImports                AgentImport[]
@@ -1312,6 +1313,8 @@ model Bot {
   teamChatRules          String  @default("")
   crossSpaceCommunication Boolean @default(true)
   dailyCheckIns Boolean @default(true)
+  /// A tutor posts what changed in its class and reminds the learner before work is due.
+  classUpdates  Boolean @default(true)
   fleetManagement        Boolean @default(true)
   replyMode              String  @default("chat")
   routines          Routine[]
@@ -1340,6 +1343,7 @@ model Bot {
   sources           BotSource[]
   sourceChunks      BotSourceChunk[]
   concepts          BotConcept[]
+  managedCourses    AssignmentCourse[]
 
   @@unique([spaceId, spawnKey])
   @@index([spaceId, userId, archivedAt, pinned, updatedAt])
@@ -2065,11 +2069,15 @@ model AssignmentCourse {
   name        String
   code        String?
   term        String?
+  /// The tutor that manages this class: it posts the class's updates and reminders.
+  tutorBotId  String?
+  tutorBot    Bot?         @relation(fields: [tutorBotId], references: [id], onDelete: SetNull)
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
   assignments Assignment[]
 
   @@unique([spaceId, userId, key])
+  @@index([tutorBotId])
   @@map("assignment_courses")
 }
 
@@ -2105,6 +2113,7 @@ model Assignment {
   notes            String           @default("")
   /// The student marked it done. Moves it out of Overdue and Upcoming; a sync never writes it.
   done             Boolean          @default(false)
+  notice           AssignmentNotice?
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
 
@@ -2112,6 +2121,30 @@ model Assignment {
   @@index([spaceId, userId, dueAt])
   @@index([courseId])
   @@map("assignments")
+}
+
+/// What the class's tutor last told the student about an assignment, so each sync reports only
+/// what changed since. No row means the student has not heard of it yet.
+model AssignmentNotice {
+  assignmentId   String     @id
+  assignment     Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  spaceId        String
+  space          Space      @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  userId         String
+  dueAt          DateTime?
+  status         String
+  score          Float?
+  /// The last change reported (new, due_added, due_moved, graded, regraded or missing) and when.
+  change         String?
+  changedAt      DateTime?
+  /// The due date the reminders are queued for, and the reminders already sent for it.
+  remindersDueAt DateTime?
+  remindedLeads  String[]   @default([])
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  @@index([spaceId, userId])
+  @@map("assignment_notices")
 }
 
 /// Where a student's assignment sync is, for the dashboard: one row per student and Space.

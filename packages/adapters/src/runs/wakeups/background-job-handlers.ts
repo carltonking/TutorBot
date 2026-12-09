@@ -25,6 +25,8 @@ import type { PrismaClient, ThreadEvents } from "@rakazo/db";
 import { runAsSystem, runAsTenant } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
 import { expireApprovalCard } from "../../approvals/approval-expiry.js";
+import { sendAssignmentReminder } from "../../assignments/class-updates/class-reminders.js";
+import { announceClassUpdates } from "../../assignments/class-updates/class-updates.js";
 import { expireTaughtSkillTeaching } from "../../bots/teaching-session.js";
 import { settleCallRequest } from "../../calls/call-request.js";
 import type {
@@ -149,6 +151,8 @@ export function createBackgroundJobHandlers(deps: {
     deps.prisma.taskCallback.findUnique({ where: { taskId }, select: OWNER });
   const skill = ({ skillId }: { skillId: string }) =>
     deps.prisma.taughtSkill.findUnique({ where: { id: skillId }, select: OWNER });
+  const assignment = ({ assignmentId }: { assignmentId: string }) =>
+    deps.prisma.assignment.findUnique({ where: { id: assignmentId }, select: OWNER });
   const cloudAgent = ({ agentId }: { agentId: string }) =>
     deps.prisma.cloudAgent.findUnique({ where: { id: agentId }, select: OWNER });
   const purchase = ({ purchaseId }: { purchaseId: string }) =>
@@ -330,6 +334,15 @@ export function createBackgroundJobHandlers(deps: {
     }),
     "skill.teaching-expire": asOwner(skill, async (payload) => {
       await expireTaughtSkillTeaching(deps, payload.skillId);
+    }),
+    "assignments.class-updates": asOwner(
+      async (payload: BackgroundJobPayloads["assignments.class-updates"]) => payload,
+      async (_payload, _execution, owner) => {
+        await announceClassUpdates(deps, owner);
+      },
+    ),
+    "assignments.reminder": asOwner(assignment, async (payload, _execution, owner) => {
+      await sendAssignmentReminder(deps, owner, payload);
     }),
     "run.forget-secrets": asOwner(run, async ({ runId }) => {
       await expireRunSecrets({ ...deps, now: new Date() }, runId);

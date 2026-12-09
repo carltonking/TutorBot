@@ -12,6 +12,7 @@ import {
   botModelState,
   DEFAULT_BOT_AVATAR_COLOR,
   MODEL_SEARCH_THRESHOLD,
+  managesClasses,
   modelOptionKey,
 } from "@rakazo/core";
 import { localizeModelEntry } from "@rakazo/i18n/model-provider";
@@ -135,6 +136,9 @@ function BotSettings() {
   const dailyCheckIns = useBotSetting(botId, "dailyCheckIns", bot?.dailyCheckIns ?? true, {
     onFailed: saveFailed,
   });
+  const classUpdates = useBotSetting(botId, "classUpdates", bot?.classUpdates ?? true, {
+    onFailed: saveFailed,
+  });
   const crossSpace = useBotSetting(
     botId,
     "crossSpaceCommunication",
@@ -149,6 +153,7 @@ function BotSettings() {
     nameSetting.pending ||
     notify.pending ||
     dailyCheckIns.pending ||
+    classUpdates.pending ||
     crossSpace.pending ||
     fleet.pending;
 
@@ -521,6 +526,17 @@ function BotSettings() {
               disabled={saving.pending}
               onChange={notify.set}
             />
+            {bot && managesClasses(bot) ? (
+              <SettingsSwitch
+                label={t`Class updates and reminders`}
+                value={classUpdates.value}
+                disabled={saving.pending}
+                onChange={(value) => {
+                  setError(null);
+                  classUpdates.set(value);
+                }}
+              />
+            ) : null}
           </SettingsGroup>
         </View>
         {botId ? <BotContextCards key={`${botId}-work`} botId={botId} section="work" /> : null}

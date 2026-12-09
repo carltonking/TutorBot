@@ -11,6 +11,7 @@ export * from "./artifacts/artifact-versions.js";
 export * from "./artifacts/board.js";
 export * from "./artifacts/board-live.js";
 export * from "./artifacts/page-shares.js";
+export * from "./assignments/assignment-notices.js";
 export * from "./assignments/assignment-sync-sites.js";
 export * from "./assignments/assignments.js";
 export * from "./billing/billing.js";

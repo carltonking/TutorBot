@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import type { Bot } from "@rakazo/contracts";
+import { COLLEGE_COUNSELOR_SPAWN_KEY } from "@rakazo/contracts";
 import type { Deferred } from "@rakazo/core/test-async";
 import { deferred, flush } from "@rakazo/core/test-async";
 import type * as UiWeb from "@rakazo/ui-web";
@@ -219,6 +220,23 @@ describe("BotSettings rarely changed settings", () => {
       expect(onSave).toHaveBeenLastCalledWith(patch);
       expect(container.querySelector(`[id$="${row}"]`)?.getAttribute("aria-checked")).toBe("true");
     }
+  });
+});
+
+describe("BotSettings class updates", () => {
+  it("offers the switch only on bots that speak for a class, and saves it at once", async () => {
+    await renderSettings(vi.fn(async () => undefined));
+    expect(container.querySelector('[id$="-class-updates"]')).toBeNull();
+    const onSave = vi.fn<(patch: SavePatch) => Promise<void>>(async () => undefined);
+    await renderSettings(onSave, { ...bot, spawnKey: COLLEGE_COUNSELOR_SPAWN_KEY });
+    expect(container.querySelector('label[for$="-class-updates"]')?.textContent?.trim()).toBe(
+      "Class updates and reminders",
+    );
+    const toggle = container.querySelector<HTMLButtonElement>('[id$="-class-updates"]')!;
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    await act(async () => toggle.click());
+    await flush();
+    expect(onSave).toHaveBeenLastCalledWith({ classUpdates: false });
   });
 });
 

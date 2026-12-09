@@ -169,6 +169,35 @@ export async function notifyMemberMessage(
   });
 }
 
+/**
+ * A bot's own notice in its chat, such as a class update: the one person it is about hears of
+ * it, as they would a reply, unless the chat is muted.
+ */
+export async function notifyBotNotice(
+  deps: Pick<ExecutorDeps, "prisma" | "events" | "notifications">,
+  input: { spaceId: string; userId: string; botId: string; threadId: string; text: string },
+) {
+  if (!deps.notifications && !deps.events.publishChatAlert) return;
+  const bot = await deps.prisma.bot.findFirst({
+    where: { id: input.botId, spaceId: input.spaceId },
+    select: { id: true, name: true, color: true, avatarSet: true, notifyOnFinish: true },
+  });
+  if (!bot?.notifyOnFinish) return;
+  await deliverChatNotice(deps, {
+    spaceId: input.spaceId,
+    recipients: [input.userId],
+    message: {
+      kind: "completion",
+      title: displayName(bot.name, "Chat"),
+      body: completionNotificationPreview(input.text),
+      botId: bot.id,
+      threadId: input.threadId,
+    },
+    groupId: null,
+    bot,
+  });
+}
+
 /** Everyone in the Space. Leaving it ends their notifications from it. */
 async function spaceMemberIds(prisma: PrismaClient, spaceId: string): Promise<string[]> {
   const members = await prisma.spaceMember.findMany({

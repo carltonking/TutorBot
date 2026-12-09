@@ -287,6 +287,22 @@ describe("ending a sync", () => {
     expect(row()).toMatchObject({ state: "failed", reason: null });
   });
 
+  it("queues the class updates backup on a save and reports them when the sync ends", async () => {
+    const { deps } = fakeDeps();
+    const classUpdates = { saved: vi.fn(async () => {}), syncEnded: vi.fn(async () => {}) };
+    const withUpdates = { ...deps, classUpdates };
+    await saveAssignmentsFromPage(
+      withUpdates,
+      run,
+      { url: "https://www.gradescope.com/courses/1" },
+      [item],
+    );
+    expect(classUpdates.saved).toHaveBeenCalledWith(run.owner);
+    expect(classUpdates.syncEnded).not.toHaveBeenCalled();
+    await reportAssignmentSync(withUpdates, run, { outcome: "done" });
+    expect(classUpdates.syncEnded).toHaveBeenCalledWith(run.owner);
+  });
+
   it("records how it ended for the dashboard", async () => {
     const { deps, prisma } = fakeDeps();
     await reportAssignmentSync(deps, run, {

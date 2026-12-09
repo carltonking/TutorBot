@@ -15,6 +15,7 @@ import {
   SAVE_ASSIGNMENTS_TOOL,
   SYNC_ASSIGNMENTS_PAGE_TOOL,
 } from "../../assignments/assignments.tool-definition.js";
+import { classUpdateHooks } from "../../assignments/class-updates/class-updates.js";
 import { PAGE_BROWSER_TIMED_OUT } from "../../computers/screens/computer-screens.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { refusal } from "../turn/tool-refusal.js";
@@ -62,6 +63,7 @@ function toolDeps(ctx: RunContext, spaceId: string): AssignmentToolDeps {
       const publish = ctx.deps.events?.publishSpaceChange;
       if (publish) await bestEffort("signal assignments change", publish(spaceId, "assignments"));
     },
+    classUpdates: classUpdateHooks(ctx.deps),
   };
 }
 

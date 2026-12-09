@@ -317,6 +317,14 @@ export const areas = [
         status: "missing",
       },
       {
+        id: "class-updates",
+        name: "Tutors post class updates and due-date reminders, with a switch to turn them off",
+        web: ["panel:settings"],
+        mobile: ["bot-settings"],
+        exact: [],
+        status: "missing",
+      },
+      {
         id: "bot-knowledge",
         name: "Bot knowledge, description, tools and scratchpad",
         web: ["panel:settings"],

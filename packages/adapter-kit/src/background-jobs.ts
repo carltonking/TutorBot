@@ -36,6 +36,15 @@ const payloadSchemas = {
     leaseId: z.string().min(1),
   }),
   "skill.teaching-expire": z.object({ skillId: z.string().min(1) }),
+  "assignments.class-updates": z.object({
+    spaceId: z.string().min(1),
+    userId: z.string().min(1),
+  }),
+  "assignments.reminder": z.object({
+    assignmentId: z.string().min(1),
+    lead: z.string().min(1),
+    dueAt: z.string().datetime({ offset: true }),
+  }),
   "run.forget-secrets": z.object({ runId: z.string().min(1) }),
   "approval.expire": z.object({ runId: z.string().min(1), effectId: z.string().min(1) }),
   "call.expire": z.object({ threadId: z.string().min(1), callId: z.string().min(1) }),
@@ -323,6 +332,47 @@ export function skillTeachingExpireJob(skillId: string, availableAt: Date): Back
     payload: { skillId },
     availableAt,
     replaceKey: skillTeachingExpireJobKey(skillId),
+  };
+}
+
+export function classUpdatesJobKey(owner: { spaceId: string; userId: string }): string {
+  return `assignments.class-updates:${owner.spaceId}:${owner.userId}`;
+}
+
+/**
+ * The backup for a student's class updates: due once a sync has gone quiet, or when quiet hours
+ * end. Each save replaces it, so a sync still saving keeps pushing it back.
+ */
+export function classUpdatesJob(
+  owner: { spaceId: string; userId: string },
+  availableAt: Date,
+): BackgroundJob {
+  const key = classUpdatesJobKey(owner);
+  return {
+    name: "assignments.class-updates",
+    payload: { spaceId: owner.spaceId, userId: owner.userId },
+    availableAt,
+    replaceKey: key,
+    queueName: key,
+  };
+}
+
+export function assignmentReminderJobKey(assignmentId: string, lead: string): string {
+  return `assignments.reminder:${assignmentId}:${lead}`;
+}
+
+/** One reminder for one due date; a moved date replaces it under the same key. */
+export function assignmentReminderJob(
+  assignmentId: string,
+  lead: string,
+  dueAt: Date,
+  availableAt: Date,
+): BackgroundJob {
+  return {
+    name: "assignments.reminder",
+    payload: { assignmentId, lead, dueAt: dueAt.toISOString() },
+    availableAt,
+    replaceKey: assignmentReminderJobKey(assignmentId, lead),
   };
 }
 
