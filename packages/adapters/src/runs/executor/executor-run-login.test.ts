@@ -436,6 +436,22 @@ describe("request_secret for a school site", () => {
     expect(vaultWrites(calls)).toBeNull();
   });
 
+  it("adds a site that signs in on another host with one card at the site's own address", async () => {
+    const site = { platform: "brightspace", url: "https://lms.example.test/d2l/home" };
+    const { toolResults, calls, cards } = await runTool(
+      requestLogin({ school_site: site, fields: [] }),
+    );
+    expect(toolResults).toMatchObject(paused);
+    expect(cards).toEqual([
+      expect.objectContaining({
+        credential: { ...DESTINATION, origin: "https://lms.example.test" },
+        schoolSite: site,
+        loginFields: [],
+      }),
+    ]);
+    expect(vaultWrites(calls)).toBeNull();
+  });
+
   it.each([
     ["off the login's own site", { ...SITE, url: "https://lms.example.test" }, "own site"],
     ["off HTTPS", { ...SITE, url: "http://login.example.test" }, "HTTPS address"],

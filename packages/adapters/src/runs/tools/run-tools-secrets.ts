@@ -122,10 +122,13 @@ export const secretTools: ToolHandlers = {
     let destination = resolvedSecret.destination;
     const connectionId = resolvedSecret.connectionId;
     const codeOrigin = resolvedSecret.oneTimeCodeOrigin;
-    const school = requestedSchoolSite(args.school_site, destination);
+    const noFields = Array.isArray(args.fields) && args.fields.length === 0;
+    const school = requestedSchoolSite(args.school_site, destination, noFields);
     if (school.error) return call.finish({ error: school.error });
-    // A school site the person signs in to themselves (Google or SSO) keeps no fields at all.
-    const signsInThemselves = school.site && Array.isArray(args.fields) && args.fields.length === 0;
+    // A school site the person signs in to themselves (Google or SSO) keeps no fields at all, and
+    // is saved at its own address even when the bot named its sign-in page's host.
+    const signsInThemselves = school.site && noFields;
+    if (school.origin && destination) destination = { ...destination, origin: school.origin };
     const loginFields =
       destination?.auth.type === "login"
         ? signsInThemselves

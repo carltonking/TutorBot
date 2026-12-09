@@ -3,6 +3,8 @@ import { encodeLoginSecret, FULL_VAULT_ANSWER, VAULT_ITEM_LIMIT } from "@rakazo/
 import type { PrismaClient } from "@rakazo/db";
 import { runLoginKind } from "@rakazo/db";
 import { describe, expect, it, vi } from "vitest";
+import type { AssignmentToolDeps } from "../assignments/assignment-tools.js";
+import { NOT_A_SCHOOL_SITE, saveAssignmentsFromPage } from "../assignments/assignment-tools.js";
 import { storeBotSecret, VaultFullError } from "./bot-secrets.js";
 import { fakeDatabase } from "./bot-secrets.test-support.js";
 import {
@@ -334,6 +336,36 @@ describe("answering a login card that adds a school site", () => {
     expect(await secretStore.load(row!.ciphertext, row!.id)).toBe(
       encodeLoginSecret({ fields: [] }),
     );
+  });
+
+  it("lets the sync save from a site it turned away once the learner confirms its card", async () => {
+    /** Just enough of the tables a save from a page reads and writes, with the given Vault. */
+    const syncDeps = (vault: unknown[]) => {
+      const prisma = {
+        vaultCredential: { findMany: async () => vault },
+        spaceSettingOverride: { findUnique: async () => null },
+        assignmentCourse: {
+          findUnique: async () => null,
+          findMany: async () => [],
+          upsert: async () => ({ id: "course-1" }),
+        },
+        assignment: { findMany: async () => [], upsert: async () => ({ id: "row-1" }) },
+        assignmentSync: { findUnique: async () => null, upsert: async () => ({}) },
+        $executeRaw: async () => 1,
+        $transaction: async (work: (tx: unknown) => unknown) => work(prisma),
+      };
+      return { prisma, changed: async () => {} } as unknown as AssignmentToolDeps;
+    };
+    const run = { owner: { spaceId: "space", userId: "user" }, runId: "run" };
+    const page = { url: "https://lms.example.test/courses/1/assignments" };
+    const item = { course: "Biology", title: "Lab 1", status: "not_started", url: page.url };
+    expect(await saveAssignmentsFromPage(syncDeps([]), run, page, [item])).toEqual({
+      error: NOT_A_SCHOOL_SITE,
+    });
+    const rows = await answerCard({ credential, schoolSite, loginFields: [] }, []);
+    expect(await saveAssignmentsFromPage(syncDeps(rows), run, page, [item])).toMatchObject({
+      added: 1,
+    });
   });
 });
 

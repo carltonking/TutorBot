@@ -189,12 +189,15 @@ export function requestedLoginFields(value: unknown): { labels?: string[]; error
 /**
  * The school site a login card asks to add, from request_secret's `school_site`: the platform and
  * an HTTPS address on the login's own site, as the Vault saves one. The card shows it and only the
- * person's answer marks it, so this checks what the bot asked for and decides nothing.
+ * person's answer marks it, so this checks what the bot asked for and decides nothing. A site the
+ * person signs in to themselves (no fields) keeps only its address, so its card is for the site's
+ * own origin whatever host its sign-in page is on: `origin` is then the one the card saves.
  */
 export function requestedSchoolSite(
   value: unknown,
   destination: BotSecretDestination | undefined,
-): { site?: SchoolSite; error?: string } {
+  noFields = false,
+): { site?: SchoolSite; origin?: string; error?: string } {
   if (value === undefined || value === null) return {};
   if (destination?.auth.type !== "login")
     return { error: "school_site goes with a website login (auth type login)." };
@@ -204,11 +207,13 @@ export function requestedSchoolSite(
     return {
       error: `school_site needs platform (${SchoolPlatformId.options.join(", ")}) and url, the site's HTTPS address.`,
     };
-  if (new URL(url).origin !== destination.origin)
-    return {
-      error: `school_site must be on the login's own site, ${destination.origin}. When the site signs in on another host, save that login as usual, then ask for the site itself at its own origin with school_site and fields [].`,
-    };
-  return { site: { platform: parsed.data.platform, url } };
+  const site = { platform: parsed.data.platform, url };
+  const origin = new URL(url).origin;
+  if (origin === destination.origin) return { site };
+  if (noFields) return { site, origin };
+  return {
+    error: `school_site must be on the login's own site, ${destination.origin}. When the site signs in on another host, save that login as usual, then add the site with school_site and fields [].`,
+  };
 }
 
 /** Whether two school sites are the same platform at the same address. */
