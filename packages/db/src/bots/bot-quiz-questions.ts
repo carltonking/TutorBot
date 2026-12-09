@@ -1,9 +1,56 @@
-import { QUIZ_EXPLAIN_FIRST_ACTION_ID } from "@rakazo/contracts";
-import type { QuizQuestionState } from "@rakazo/core";
-import { QUIZ_EXPLAIN_FIRST_NOTE, quizVerdictNote } from "@rakazo/core";
+import type { MessageBlock } from "@rakazo/contracts";
+import { QUIZ_EXPLAIN_FIRST_ACTION_ID, QUIZ_EXPLANATION_MAX_LENGTH } from "@rakazo/contracts";
+import type { AnswerResult, ConceptReview, QuizPurpose, QuizQuestionState } from "@rakazo/core";
+import { QUIZ_EXPLAIN_FIRST_NOTE, quizVerdictNote, reviewAfterAnswer } from "@rakazo/core";
+import { z } from "zod";
 import type { Prisma, PrismaClient } from "../database/client.js";
+import { readJsonColumn } from "../database/json-column.js";
+import { appendEventInTransaction } from "../threads/events.js";
+import { changeMessageBlocks } from "../threads/message-blocks.js";
 import type { BotConceptScope } from "./bot-concepts.js";
-import { recordBotConceptAnswer } from "./bot-concepts.js";
+import {
+  conceptReview,
+  learnerTeaching,
+  recordBotConceptAnswer,
+  writeBotConceptReview,
+} from "./bot-concepts.js";
+import { requestBotExplanationInTransaction } from "./bot-explanation-requests.js";
+
+type QuizQuestionRow = Prisma.BotQuizQuestionGetPayload<Record<string, never>>;
+type QuizVerdict = NonNullable<Extract<MessageBlock, { kind: "ask" }>["quizVerdict"]>;
+
+/** A concept's review state as a question stores it from before its answer was recorded. */
+const StoredReview = z.object({
+  level: z.number().int(),
+  dueAt: z.string().nullable(),
+  misconception: z.string().nullable(),
+  answerCount: z.number().int(),
+  correctCount: z.number().int(),
+  lastPracticedAt: z.string().nullable(),
+});
+
+function storedReview(review: ConceptReview): Prisma.InputJsonObject {
+  return {
+    ...review,
+    dueAt: review.dueAt?.toISOString() ?? null,
+    lastPracticedAt: review.lastPracticedAt?.toISOString() ?? null,
+  };
+}
+
+function reviewFromRow(question: QuizQuestionRow): ConceptReview | undefined {
+  if (question.reviewBefore === null) return undefined;
+  const stored = readJsonColumn(
+    StoredReview,
+    question.reviewBefore,
+    { table: "bot_quiz_questions", column: "reviewBefore", id: question.id },
+    "reject",
+  );
+  return {
+    ...stored,
+    dueAt: stored.dueAt ? new Date(stored.dueAt) : null,
+    lastPracticedAt: stored.lastPracticedAt ? new Date(stored.lastPracticedAt) : null,
+  };
+}
 
 /** A tutor's quiz card: every one offers asking for an explanation first. */
 export function isQuizAsk(ask: { actions?: ReadonlyArray<{ id: string }> }): boolean {
@@ -16,6 +63,8 @@ export function askBotQuizQuestion(
   scope: BotConceptScope,
   question: {
     runId: string;
+    userId: string;
+    purpose: QuizPurpose;
     concept: { key: string; label: string };
     question: string;
     correctOption?: string;
@@ -26,7 +75,9 @@ export function askBotQuizQuestion(
     data: {
       spaceId: scope.spaceId,
       botId: scope.botId,
+      userId: question.userId,
       runId: question.runId,
+      purpose: question.purpose,
       conceptKey: question.concept.key,
       conceptLabel: question.concept.label,
       question: question.question,
@@ -44,14 +95,25 @@ export function latestBotQuizQuestion(prisma: PrismaClient, scope: BotConceptSco
   });
 }
 
-/** Notes that the tutor recorded a result for the question. */
+/** Diagnostic questions this bot asked after `after`: how long it has probed without teaching. */
+export function countBotDiagnosticsSince(
+  prisma: PrismaClient,
+  scope: BotConceptScope,
+  after: Date,
+) {
+  return prisma.botQuizQuestion.count({
+    where: { botId: scope.botId, purpose: "diagnostic", createdAt: { gt: after } },
+  });
+}
+
+/** Notes that the tutor acknowledged a result the card already recorded. */
 export function markBotQuizQuestionRecorded(prisma: PrismaClient, id: string, now = new Date()) {
   return prisma.botQuizQuestion.update({ where: { id }, data: { recordedAt: now } });
 }
 
 export interface QuizAnswerOutcome {
   /** For a picked option on a multiple-choice question: shown on the card at once. */
-  verdict?: { correct: boolean; answer: string; explanation: string };
+  verdict?: QuizVerdict;
   /** Added to the answer the run resumes with. */
   note?: string;
 }
@@ -59,14 +121,19 @@ export interface QuizAnswerOutcome {
 /**
  * Settles the learner's answer to a tutor's question inside the transaction that answers its
  * card. A picked option is judged against the answer key and recorded for spaced review, with no
- * model involved; asking for an explanation first leaves the concept untaught; a typed answer
- * waits for the tutor to judge it. Undefined when the card is not a tutor's open question.
+ * model involved; asking for an explanation first leaves the concept untaught and owes an
+ * explanation; a typed answer waits for the tutor's verdict. Undefined when the card is not a
+ * tutor's open question.
  */
 export async function settleQuizAnswerInTransaction(
   tx: Prisma.TransactionClient,
   input: {
     scope: BotConceptScope;
     runId: string;
+    userId: string;
+    threadId: string;
+    /** The message holding the card. */
+    messageId: string;
     askText: string;
     /** The option picked, when the answer was one of the card's options. */
     choice?: { id: string; label: string };
@@ -80,13 +147,24 @@ export async function settleQuizAnswerInTransaction(
   });
   if (!question || question.question !== input.askText) return undefined;
   const concept = { key: question.conceptKey, label: question.conceptLabel };
-  const settle = (state: QuizQuestionState) =>
-    tx.botQuizQuestion.update({ where: { id: question.id }, data: { state, answeredAt: now } });
+  const settle = (state: QuizQuestionState, data: Prisma.BotQuizQuestionUpdateInput = {}) =>
+    tx.botQuizQuestion.update({
+      where: { id: question.id },
+      data: { state, answeredAt: now, askMessageId: input.messageId, ...data },
+    });
   if (input.choice?.id === QUIZ_EXPLAIN_FIRST_ACTION_ID) {
     await settle("explain");
     await tx.botConcept.updateMany({
       where: { botId: input.scope.botId, key: concept.key },
       data: { taughtAt: null },
+    });
+    await requestBotExplanationInTransaction(tx, {
+      spaceId: input.scope.spaceId,
+      userId: input.userId,
+      botId: input.scope.botId,
+      threadId: input.threadId,
+      about: question.conceptLabel,
+      requestedAt: now,
     });
     return { note: QUIZ_EXPLAIN_FIRST_NOTE };
   }
@@ -99,13 +177,174 @@ export async function settleQuizAnswerInTransaction(
     answer: question.correctOption,
     explanation: question.explanation ?? "",
   };
-  await settle("judged");
-  await recordBotConceptAnswer(
+  const result = verdict.correct ? "correct" : "wrong";
+  const { before } = await recordBotConceptAnswer(
     tx,
     input.scope,
     concept,
-    { result: verdict.correct ? "correct" : "wrong" },
+    { result },
     now,
+    (await learnerTeaching(tx, input.userId)).timeZone,
   );
+  await settle("judged", {
+    result,
+    feedback: verdict.explanation,
+    reviewBefore: storedReview(before),
+  });
   return { verdict, note: quizVerdictNote(verdict) };
+}
+
+/**
+ * Puts a verdict on the question's card, so the learner sees it there whatever the tutor writes.
+ * A card still waiting for an answer keeps its buttons until its run stops waiting. Answers the
+ * thread event to signal, or undefined when the card is gone (the chat was cleared).
+ */
+async function showVerdictInTransaction(
+  tx: Prisma.TransactionClient,
+  question: QuizQuestionRow,
+  verdict: QuizVerdict,
+): Promise<{ threadId: string; seq: number } | undefined> {
+  const messages = await tx.message.findMany({
+    where: question.askMessageId
+      ? { id: question.askMessageId }
+      : { runId: question.runId, role: "bot", botId: question.botId },
+    select: { id: true, threadId: true, blocks: true },
+  });
+  for (const message of messages) {
+    const changed = changeMessageBlocks(message, (block) =>
+      block.kind === "ask" && block.text === question.question && isQuizAsk(block)
+        ? { ...block, quizVerdict: verdict }
+        : block,
+    );
+    if (!changed) continue;
+    await tx.message.update({ where: { id: message.id }, data: { blocks: changed.stored } });
+    const event = await appendEventInTransaction(tx, {
+      spaceId: question.spaceId,
+      threadId: message.threadId,
+      botId: question.botId,
+      type: "thread.message.updated",
+      payload: { messageId: message.id, role: "bot", blocks: changed.blocks },
+    });
+    return { threadId: event.threadId, seq: event.seq };
+  }
+  return undefined;
+}
+
+function verdictFor(result: AnswerResult, feedback: string): QuizVerdict {
+  return {
+    correct: result !== "wrong",
+    answer: "",
+    explanation: feedback.trim().slice(0, QUIZ_EXPLANATION_MAX_LENGTH),
+  };
+}
+
+/**
+ * Records the tutor's result for a question that has no verdict yet (a written answer, or one
+ * given outside its card) and shows its feedback on the card. A skipped question records nothing
+ * on the concept and shows nothing.
+ */
+export function recordQuizResult(
+  prisma: PrismaClient,
+  question: QuizQuestionRow,
+  input: {
+    result: AnswerResult;
+    feedback?: string;
+    misconception?: string;
+    timeZone: string;
+    now: Date;
+  },
+) {
+  return prisma.$transaction(async (tx) => {
+    const scope = { spaceId: question.spaceId, botId: question.botId };
+    const concept = { key: question.conceptKey, label: question.conceptLabel };
+    const recorded =
+      input.result === "skipped"
+        ? undefined
+        : await recordBotConceptAnswer(
+            tx,
+            scope,
+            concept,
+            {
+              result: input.result,
+              ...(input.misconception ? { misconception: input.misconception } : {}),
+            },
+            input.now,
+            input.timeZone,
+          );
+    const settled = await tx.botQuizQuestion.update({
+      where: { id: question.id },
+      data: {
+        ...(question.state === "asked" ? { state: "answered", answeredAt: input.now } : {}),
+        result: input.result,
+        feedback: input.feedback?.trim() || null,
+        recordedAt: input.now,
+        ...(recorded ? { reviewBefore: storedReview(recorded.before) } : {}),
+      },
+    });
+    const shown =
+      input.result === "skipped" || !input.feedback?.trim()
+        ? undefined
+        : await showVerdictInTransaction(tx, settled, verdictFor(input.result, input.feedback));
+    return { concept: recorded?.concept, shown };
+  });
+}
+
+/** Why a verdict cannot be corrected, for the tutor. */
+export type VerdictCorrectionRefusal = "unchanged" | "later_answer" | "not_recorded";
+
+/**
+ * Corrects the recorded result of a judged or recorded question, as when the tutor's answer key
+ * was wrong: the concept's review is recomputed from its state before that answer, and the card
+ * shows the corrected verdict. Refused once a later answer on the concept was recorded, since
+ * recomputing would erase it.
+ */
+export function correctQuizVerdict(
+  prisma: PrismaClient,
+  question: QuizQuestionRow,
+  input: { result: Exclude<AnswerResult, "skipped">; feedback: string; timeZone: string },
+): Promise<
+  | { refused: VerdictCorrectionRefusal }
+  | { concept: ConceptReview; shown?: { threadId: string; seq: number } }
+> {
+  return prisma.$transaction(async (tx) => {
+    const before = reviewFromRow(question);
+    if (!before || !question.result) return { refused: "not_recorded" as const };
+    if (question.result === input.result) return { refused: "unchanged" as const };
+    const scope = { spaceId: question.spaceId, botId: question.botId };
+    const current = await tx.botConcept.findUnique({
+      where: { botId_key: { botId: question.botId, key: question.conceptKey } },
+    });
+    if (!current || current.answerCount !== before.answerCount + 1) {
+      return { refused: "later_answer" as const };
+    }
+    const answeredAt = question.answeredAt ?? question.recordedAt ?? question.createdAt;
+    const review = reviewAfterAnswer(before, { result: input.result }, answeredAt, input.timeZone);
+    // Keeps the misconception the earlier record noted only when the answer is still not right.
+    const corrected = await writeBotConceptReview(tx, scope, question.conceptKey, {
+      ...review,
+      misconception: input.result === "correct" ? null : review.misconception,
+    });
+    const settled = await tx.botQuizQuestion.update({
+      where: { id: question.id },
+      data: { result: input.result, feedback: input.feedback.trim() },
+    });
+    const shown = await showVerdictInTransaction(tx, settled, {
+      ...verdictFor(input.result, input.feedback),
+      corrected: true,
+    });
+    return { concept: conceptReview(corrected), ...(shown ? { shown } : {}) };
+  });
+}
+
+/** The latest question on a concept with a recorded result, which a correction may change. */
+export function latestJudgedQuestion(
+  prisma: PrismaClient,
+  scope: BotConceptScope,
+  conceptKey: string,
+  since: Date,
+) {
+  return prisma.botQuizQuestion.findFirst({
+    where: { botId: scope.botId, conceptKey, result: { not: null }, createdAt: { gte: since } },
+    orderBy: { createdAt: "desc" },
+  });
 }

@@ -183,14 +183,16 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     status: z.enum(["pending", "answered"]).optional(),
     answer: z.string().optional(),
     /**
-     * On a tutor's multiple-choice quiz, added by the server when the learner picks an option:
-     * whether it was right, the right option and why. Never present before the answer.
+     * On a tutor's quiz, added by the server once the answer is judged: whether it was right, the
+     * right option (empty for a written answer) and why. Never present before the answer.
      */
     quizVerdict: z
       .object({
         correct: z.boolean(),
         answer: z.string().max(80),
         explanation: z.string().max(QUIZ_EXPLANATION_MAX_LENGTH),
+        /** The tutor corrected an earlier verdict on this answer, and its record with it. */
+        corrected: z.literal(true).optional(),
       })
       .optional(),
     /** Composer message that durably records this answer; absent on older or card-only replies. */

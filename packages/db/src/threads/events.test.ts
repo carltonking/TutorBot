@@ -1691,6 +1691,7 @@ describe("answerRunInput", () => {
         }),
         update: vi.fn().mockResolvedValue({}),
       },
+      user: { findUnique: vi.fn().mockResolvedValue({ timezone: "UTC", teachFirst: false }) },
       botConcept: {
         upsert: vi.fn().mockResolvedValue({
           level: 0,

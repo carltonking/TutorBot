@@ -25,6 +25,7 @@ export * from "./billing/spending.js";
 export * from "./billing/usage.js";
 export * from "./bots/approval-settings.js";
 export * from "./bots/bot-concepts.js";
+export * from "./bots/bot-explanation-requests.js";
 export * from "./bots/bot-email-address.js";
 export * from "./bots/bot-email-attachments.js";
 export * from "./bots/bot-email-sends.js";

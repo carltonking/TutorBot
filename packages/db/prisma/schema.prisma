@@ -79,6 +79,8 @@ model User {
   botEmailDailyLimit          Int                          @default(10)
   /// Allows replies to authenticated incoming senders; never arbitrary outbound recipients.
   botEmailRepliesEnabled      Boolean                      @default(false)
+  /// The learner asked every course tutor to teach a concept before any question on it.
+  teachFirst                  Boolean                      @default(false)
   botEmailAllowedRecipients   String[]                     @default([])
   sessions                    Session[]
   accounts                    Account[]
@@ -959,6 +961,7 @@ model Space {
   botSourceChunks             BotSourceChunk[]
   botConcepts                 BotConcept[]
   botQuizQuestions            BotQuizQuestion[]
+  botExplanationRequests      BotExplanationRequest[]
   assignmentCourses           AssignmentCourse[]
   assignments                 Assignment[]
   assignmentSyncs             AssignmentSync[]
@@ -1347,6 +1350,7 @@ model Bot {
   concepts          BotConcept[]
   managedCourses    AssignmentCourse[]
   quizQuestions     BotQuizQuestion[]
+  explanationRequests BotExplanationRequest[]
 
   @@unique([spaceId, spawnKey])
   @@index([spaceId, userId, archivedAt, pinned, updatedAt])
@@ -2073,12 +2077,44 @@ model BotQuizQuestion {
   answeredAt    DateTime?
   /// When the tutor recorded a result for it with record_answer.
   recordedAt    DateTime?
+  /// The learner the run asked; null only on rows the release before this one wrote.
+  userId        String?
+  /// diagnostic or practice.
+  purpose       String?
+  /// The message holding its card, once answered, where its verdict is shown.
+  askMessageId  String?
+  /// The recorded result (ANSWER_RESULTS) and the verdict the learner was shown.
+  result        String?
+  feedback      String?
+  /// The concept's review state before this answer was recorded, so a corrected verdict can
+  /// record it again.
+  reviewBefore  Json?
   createdAt     DateTime  @default(now())
 
   @@index([botId, createdAt])
   @@index([runId])
   @@index([spaceId])
   @@map("bot_quiz_questions")
+}
+
+/// A learner asked a course tutor to explain something; it may ask nothing new until it has
+/// replied and the learner has answered.
+model BotExplanationRequest {
+  id          String    @id @default(cuid())
+  spaceId     String
+  space       Space     @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  userId      String
+  botId       String
+  bot         Bot       @relation(fields: [botId], references: [id], onDelete: Cascade)
+  threadId    String
+  /// What to explain, when known: a concept or term.
+  about       String?
+  requestedAt DateTime  @default(now())
+  resolvedAt  DateTime?
+
+  @@index([botId, requestedAt])
+  @@index([spaceId])
+  @@map("bot_explanation_requests")
 }
 
 /// One email a bot sent, for the daily send limits. Kept apart from the bot and its Space, so

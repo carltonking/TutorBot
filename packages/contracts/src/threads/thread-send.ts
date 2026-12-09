@@ -40,6 +40,8 @@ const threadSendFields = threadTarget.safeExtend({
   replyToMessageId: Id.optional(),
   replyQuote: z.string().trim().min(1).max(REPLY_QUOTE_MAX_LENGTH).optional(),
   nativeCalendarDeviceKey: NativeCalendarDeviceKey.optional(),
+  /** Sent with "Explain this" on a tutor's message: it explains before asking anything new. */
+  explainFirst: z.literal(true).optional(),
   /** Sent from the open page: a reply to its card that quotes nothing. */
   fromPage: z.literal(true).optional(),
   clientNonce: z.string().min(1).max(200).optional(),

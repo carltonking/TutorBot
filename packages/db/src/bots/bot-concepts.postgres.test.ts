@@ -1,9 +1,11 @@
-import { readFileSync } from "node:fs";
-import { PrismaPg } from "@prisma/adapter-pg";
+import type { MessageBlock } from "@rakazo/contracts";
 import { QUIZ_EXPLAIN_FIRST_ACTION_ID } from "@rakazo/contracts";
-import { Pool } from "pg";
+import { COURSE_TUTOR_INSTRUCTIONS, openQuestionSince } from "@rakazo/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { PrismaClient } from "../database/client.js";
+import type { PrismaClient } from "../database/client.js";
+import { createDb } from "../database/client.js";
+import { asSystem } from "../database/row-security.js";
+import { storedMessageBlocks } from "../threads/message-blocks.js";
 import {
   claimBotConceptProbe,
   getBotConcept,
@@ -12,48 +14,129 @@ import {
   recordBotConceptAnswer,
 } from "./bot-concepts.js";
 import {
+  owedBotExplanation,
+  requestTutorExplanationInTransaction,
+} from "./bot-explanation-requests.js";
+import {
   askBotQuizQuestion,
+  correctQuizVerdict,
+  countBotDiagnosticsSince,
   latestBotQuizQuestion,
+  recordQuizResult,
   settleQuizAnswerInTransaction,
 } from "./bot-quiz-questions.js";
 
-// Temporary tables built from the migrations' own statements shadow the product tables.
-const enabled = process.env.VERIFY_DATABASE && process.env.DATABASE_URL;
-const postgres = enabled ? describe : describe.skip;
-postgres("bot concepts (PostgreSQL)", () => {
-  let pool: Pool;
+const databaseUrl = process.env.DATABASE_URL;
+const describePostgres = process.env.VERIFY_DATABASE && databaseUrl ? describe : describe.skip;
+
+describePostgres("course tutor teaching records (PostgreSQL)", () => {
+  const suffix = `${process.pid}-${Date.now()}`;
+  const organizationId = `teach-org-${suffix}`;
+  const spaceId = `teach-space-${suffix}`;
+  const userId = `teach-user-${suffix}`;
+  const now = new Date("2030-04-01T12:00:00Z");
   let prisma: PrismaClient;
-  const scope = { spaceId: "space-1", botId: "bot-1" };
-  const limits = { key: "limits", label: "Limits" };
+  let close: () => Promise<void>;
+  let made = 0;
+
   beforeAll(async () => {
-    const migration = (name: string) =>
-      readFileSync(
-        new URL(`../../prisma/migrations/${name}/migration.sql`, import.meta.url),
-        "utf8",
-      );
-    const statements = [
-      ...(migration("20270108120000_bot_concepts").match(
-        /(CREATE (UNIQUE )?(TABLE|INDEX) [^;]*;)/g,
-      ) ?? []),
-      ...(migration("20270114120000_bot_concept_reviews").match(
-        /(ALTER TABLE "bot_concepts" ADD COLUMN [^;]*;|CREATE (TABLE|INDEX) [^;]*;)/g,
-      ) ?? []),
-    ];
-    pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
-    prisma = new PrismaClient({ adapter: new PrismaPg(pool, { schema: "pg_temp" }) });
-    await pool.query(
-      statements
-        .join("\n")
-        .replace('CREATE TABLE "bot_concepts"', 'CREATE TEMP TABLE "bot_concepts"')
-        .replace('CREATE TABLE "bot_quiz_questions"', 'CREATE TEMP TABLE "bot_quiz_questions"'),
-    );
-  });
-  afterAll(async () => {
-    await prisma?.$disconnect();
-    await pool?.end();
+    const db = createDb(databaseUrl!);
+    prisma = asSystem(db.prisma);
+    close = async () => {
+      await prisma.organization.deleteMany({ where: { id: organizationId } });
+      await prisma.user.deleteMany({ where: { id: userId } });
+      await db.prisma.$disconnect();
+      await db.pool.end();
+    };
+    await prisma.organization.create({
+      data: { id: organizationId, name: "School", slug: organizationId, createdAt: new Date() },
+    });
+    await prisma.space.create({ data: { id: spaceId, organizationId, name: "Classes" } });
+    await prisma.user.create({
+      data: { id: userId, name: "Learner", email: `${userId}@example.test`, emailVerified: true },
+    });
   });
 
+  afterAll(async () => close?.());
+
+  /** A fresh tutor with its chat, so each case starts with no concepts or questions. */
+  async function tutor(instructions = COURSE_TUTOR_INSTRUCTIONS) {
+    const id = `teach-bot-${suffix}-${++made}`;
+    await prisma.bot.create({
+      data: { id, spaceId, userId, name: "Tutor", color: "#000000", instructions },
+    });
+    const thread = await prisma.thread.create({
+      data: { id: `teach-thread-${suffix}-${made}`, spaceId, userId, botId: id },
+    });
+    let seq = 0;
+    const post = (role: "bot" | "user", blocks: MessageBlock[], createdAt = now, runId?: string) =>
+      prisma.message.create({
+        data: {
+          threadId: thread.id,
+          seq: ++seq,
+          role,
+          blocks,
+          botId: role === "bot" ? id : null,
+          runId: runId ?? null,
+          createdAt,
+        },
+      });
+    return { scope: { spaceId, botId: id }, threadId: thread.id, post };
+  }
+
+  const card = (question: string, options: string[] = []): MessageBlock => ({
+    kind: "ask",
+    text: question,
+    actions: [
+      ...options.map((label, index) => ({ id: `choice-${index + 1}`, label })),
+      { id: QUIZ_EXPLAIN_FIRST_ACTION_ID, label: "Explain this first" },
+    ],
+  });
+
+  async function askedCard(
+    t: Awaited<ReturnType<typeof tutor>>,
+    question: string,
+    key?: { correctOption: string; explanation: string },
+  ) {
+    await askBotQuizQuestion(prisma, t.scope, {
+      runId: `run-${question}`,
+      userId,
+      purpose: "practice",
+      concept: { key: "sums", label: "Sums" },
+      question,
+      ...(key ?? {}),
+    });
+    return t.post("bot", [card(question, key ? ["Two", "Four"] : [])], now, `run-${question}`);
+  }
+
+  const settle = (
+    t: Awaited<ReturnType<typeof tutor>>,
+    messageId: string,
+    question: string,
+    choice?: { id: string; label: string },
+  ) =>
+    prisma.$transaction((tx) =>
+      settleQuizAnswerInTransaction(tx, {
+        scope: t.scope,
+        runId: `run-${question}`,
+        userId,
+        threadId: t.threadId,
+        messageId,
+        askText: question,
+        ...(choice ? { choice } : {}),
+        now,
+      }),
+    );
+
+  const verdictOn = async (messageId: string) => {
+    const message = await prisma.message.findUniqueOrThrow({ where: { id: messageId } });
+    const block = storedMessageBlocks(message).find((entry) => entry.kind === "ask");
+    return block?.kind === "ask" ? block.quizVerdict : undefined;
+  };
+
   it("counts diagnostic probes up to the limit, even when calls race", async () => {
+    const { scope } = await tutor();
+    const limits = { key: "limits", label: "Limits" };
     const results = await Promise.all(
       Array.from({ length: 5 }, () => claimBotConceptProbe(prisma, scope, limits, 3)),
     );
@@ -61,14 +144,10 @@ postgres("bot concepts (PostgreSQL)", () => {
     expect((await getBotConcept(prisma, scope, "limits"))?.probeCount).toBe(3);
   });
 
-  it("records a concept as taught by a run", async () => {
-    expect((await getBotConcept(prisma, scope, "limits"))?.taughtAt).toBeNull();
+  it("records an answer, keeping its misconception and the state before it", async () => {
+    const { scope } = await tutor();
+    const limits = { key: "limits", label: "Limits" };
     await markBotConceptTaught(prisma, scope, limits, "run-1");
-    expect((await getBotConcept(prisma, scope, "limits"))?.taughtRunId).toBe("run-1");
-  });
-
-  it("records an answer and schedules the concept's review", async () => {
-    const now = new Date("2030-03-01T15:00:00Z");
     const recorded = await recordBotConceptAnswer(
       prisma,
       scope,
@@ -76,91 +155,134 @@ postgres("bot concepts (PostgreSQL)", () => {
       { result: "wrong", misconception: "confuses limit with value" },
       now,
     );
-    expect(recorded).toMatchObject({ level: 0, answerCount: 1, dueAt: now });
+    expect(recorded.concept).toMatchObject({ level: 0, answerCount: 1, dueAt: now });
+    expect(recorded.before.answerCount).toBe(0);
     const listed = await listBotConceptProgress(prisma, scope);
-    expect(listed.find((concept) => concept.label === "Limits")?.misconception).toBe(
-      "confuses limit with value",
-    );
+    expect(listed[0]?.misconception).toBe("confuses limit with value");
   });
 
-  describe("answering a quiz card", () => {
-    const now = new Date("2030-04-01T12:00:00Z");
-    const ask = (runId: string, concept: { key: string; label: string }, choices = true) =>
-      askBotQuizQuestion(prisma, scope, {
-        runId,
-        concept,
-        question: `Question ${runId}`,
-        ...(choices ? { correctOption: "Four", explanation: "Two plus two." } : {}),
+  it("judges a picked option against the key and keeps the result for a correction", async () => {
+    const t = await tutor();
+    const message = await askedCard(t, "2 + 2?", { correctOption: "Four", explanation: "Sum." });
+    const outcome = await settle(t, message.id, "2 + 2?", { id: "choice-1", label: "Two" });
+    expect(outcome?.verdict).toEqual({ correct: false, answer: "Four", explanation: "Sum." });
+    expect(await latestBotQuizQuestion(prisma, t.scope, new Date(0))).toMatchObject({
+      state: "judged",
+      result: "wrong",
+      askMessageId: message.id,
+    });
+  });
+
+  it("shows the tutor's verdict on the card of a written answer", async () => {
+    const t = await tutor();
+    const message = await askedCard(t, "Why is 2 + 2 four?");
+    expect(await settle(t, message.id, "Why is 2 + 2 four?")).toEqual({});
+    const question = await latestBotQuizQuestion(prisma, t.scope, new Date(0));
+    expect(question?.state).toBe("answered");
+    await recordQuizResult(prisma, question!, {
+      result: "wrong",
+      feedback: "Not quite: count on from two.",
+      timeZone: "UTC",
+      now,
+    });
+    expect(await verdictOn(message.id)).toEqual({
+      correct: false,
+      answer: "",
+      explanation: "Not quite: count on from two.",
+    });
+    expect(await getBotConcept(prisma, t.scope, "sums")).toMatchObject({ level: 0 });
+  });
+
+  it("puts the verdict on a card still waiting when the answer came in chat", async () => {
+    const t = await tutor();
+    const message = await askedCard(t, "What is 3 + 3?");
+    const question = await latestBotQuizQuestion(prisma, t.scope, new Date(0));
+    await recordQuizResult(prisma, question!, {
+      result: "correct",
+      feedback: "Right: six.",
+      timeZone: "UTC",
+      now,
+    });
+    expect((await verdictOn(message.id))?.correct).toBe(true);
+    expect(await latestBotQuizQuestion(prisma, t.scope, new Date(0))).toMatchObject({
+      state: "answered",
+      result: "correct",
+    });
+  });
+
+  it("corrects a wrong answer key, recording the answer as right and showing the correction", async () => {
+    const t = await tutor();
+    const message = await askedCard(t, "4 + 0?", { correctOption: "Two", explanation: "Oops." });
+    await settle(t, message.id, "4 + 0?", { id: "choice-2", label: "Four" });
+    const judged = await latestBotQuizQuestion(prisma, t.scope, new Date(0));
+    const corrected = await correctQuizVerdict(prisma, judged!, {
+      result: "correct",
+      feedback: "You were right: 4 + 0 is four.",
+      timeZone: "UTC",
+    });
+    expect(corrected).toMatchObject({ concept: { level: 1, correctCount: 1, answerCount: 1 } });
+    expect(await verdictOn(message.id)).toMatchObject({ correct: true, corrected: true });
+  });
+
+  it("refuses a correction once a later answer on the concept is recorded", async () => {
+    const t = await tutor();
+    const message = await askedCard(t, "5 + 0?", { correctOption: "Five", explanation: "Zero." });
+    await settle(t, message.id, "5 + 0?", { id: "choice-1", label: "Two" });
+    const judged = await latestBotQuizQuestion(prisma, t.scope, new Date(0));
+    await recordBotConceptAnswer(
+      prisma,
+      t.scope,
+      { key: "sums", label: "Sums" },
+      { result: "correct" },
+    );
+    expect(
+      await correctQuizVerdict(prisma, judged!, {
+        result: "correct",
+        feedback: "x",
+        timeZone: "UTC",
+      }),
+    ).toEqual({ refused: "later_answer" });
+  });
+
+  it("owes an explanation asked for on a card until the tutor replied and the learner wrote back", async () => {
+    const t = await tutor();
+    await markBotConceptTaught(prisma, t.scope, { key: "sums", label: "Sums" }, "run-0");
+    const message = await askedCard(t, "Carry the one?");
+    const outcome = await settle(t, message.id, "Carry the one?", {
+      id: QUIZ_EXPLAIN_FIRST_ACTION_ID,
+      label: "Explain this first",
+    });
+    expect(outcome?.verdict).toBeUndefined();
+    expect((await getBotConcept(prisma, t.scope, "sums"))?.taughtAt).toBeNull();
+    const since = openQuestionSince(now);
+    expect(await owedBotExplanation(prisma, t.scope.botId, since)).toEqual({ about: "Sums" });
+    const later = (minutes: number) => new Date(now.getTime() + minutes * 60_000);
+    await t.post("bot", [{ kind: "text", text: "Carrying means..." }], later(1));
+    expect(await owedBotExplanation(prisma, t.scope.botId, since)).toBeDefined();
+    await t.post("user", [{ kind: "text", text: "Got it" }], later(2));
+    expect(await owedBotExplanation(prisma, t.scope.botId, since)).toBeUndefined();
+  });
+
+  it("holds an explanation only for a course tutor's chat", async () => {
+    const t = await tutor("You help with email.");
+    const request = { spaceId, userId, botId: t.scope.botId, threadId: t.threadId };
+    expect(
+      await prisma.$transaction((tx) => requestTutorExplanationInTransaction(tx, request)),
+    ).toBe(false);
+  });
+
+  it("counts the diagnostics asked since a time", async () => {
+    const t = await tutor();
+    for (const question of ["a?", "b?"]) {
+      await askBotQuizQuestion(prisma, t.scope, {
+        runId: "run-probe",
+        userId,
+        purpose: "diagnostic",
+        concept: { key: "sums", label: "Sums" },
+        question,
       });
-    const settle = (runId: string, choice?: { id: string; label: string }) =>
-      prisma.$transaction((tx) =>
-        settleQuizAnswerInTransaction(tx, {
-          scope,
-          runId,
-          askText: `Question ${runId}`,
-          ...(choice ? { choice } : {}),
-          now,
-        }),
-      );
-    const latestState = async () =>
-      (await latestBotQuizQuestion(prisma, scope, new Date(0)))?.state;
-
-    it("judges a right pick against the key and schedules the next review", async () => {
-      await ask("run-right", { key: "sums", label: "Sums" });
-      const outcome = await settle("run-right", { id: "choice-2", label: "Four" });
-      expect(outcome?.verdict).toEqual({
-        correct: true,
-        answer: "Four",
-        explanation: "Two plus two.",
-      });
-      const concept = await getBotConcept(prisma, scope, "sums");
-      expect(concept).toMatchObject({ level: 1, answerCount: 1, correctCount: 1 });
-      expect(concept?.dueAt?.getTime()).toBe(now.getTime() + 86_400_000);
-      expect(await latestState()).toBe("judged");
-    });
-
-    it("judges a wrong pick and makes the concept due now", async () => {
-      await ask("run-wrong", { key: "products", label: "Products" });
-      const outcome = await settle("run-wrong", { id: "choice-1", label: "Two" });
-      expect(outcome?.verdict).toMatchObject({ correct: false, answer: "Four" });
-      expect(await getBotConcept(prisma, scope, "products")).toMatchObject({
-        level: 0,
-        correctCount: 0,
-        dueAt: now,
-      });
-    });
-
-    it("owes an explanation and unmarks the concept when asked to explain first", async () => {
-      await markBotConceptTaught(prisma, scope, limits, "run-1");
-      await ask("run-explain", limits);
-      const outcome = await settle("run-explain", {
-        id: QUIZ_EXPLAIN_FIRST_ACTION_ID,
-        label: "Explain this first",
-      });
-      expect(outcome?.verdict).toBeUndefined();
-      expect((await getBotConcept(prisma, scope, "limits"))?.taughtAt).toBeNull();
-      expect(await latestState()).toBe("explain");
-    });
-
-    it("leaves a typed answer for the tutor to judge", async () => {
-      await ask("run-written", { key: "proofs", label: "Proofs" }, false);
-      expect(await settle("run-written")).toEqual({});
-      expect(await latestState()).toBe("answered");
-      expect(await getBotConcept(prisma, scope, "proofs")).toBeNull();
-    });
-
-    it("ignores a card that is not the run's open question", async () => {
-      await ask("run-other", { key: "sums", label: "Sums" });
-      const outcome = await prisma.$transaction((tx) =>
-        settleQuizAnswerInTransaction(tx, {
-          scope,
-          runId: "run-other",
-          askText: "A setup question",
-          choice: { id: "choice-1", label: "Two" },
-        }),
-      );
-      expect(outcome).toBeUndefined();
-      expect(await latestState()).toBe("asked");
-    });
+    }
+    expect(await countBotDiagnosticsSince(prisma, t.scope, new Date(0))).toBe(2);
+    expect(await countBotDiagnosticsSince(prisma, t.scope, new Date(Date.now() + 60_000))).toBe(0);
   });
 });

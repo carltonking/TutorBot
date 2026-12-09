@@ -1,4 +1,4 @@
-import type { AnswerResult, ConceptProgress } from "@rakazo/core";
+import type { AnswerResult, ConceptProgress, ConceptReview } from "@rakazo/core";
 import { reviewAfterAnswer } from "@rakazo/core";
 import type { Prisma, PrismaClient } from "../database/client.js";
 
@@ -59,25 +59,77 @@ export function markBotConceptTaught(
   });
 }
 
-/** Records how the learner did on one answer and schedules the concept's next review. */
+/** The review fields of a stored concept. */
+export function conceptReview(row: ConceptReview): ConceptReview {
+  const { level, dueAt, misconception, answerCount, correctCount, lastPracticedAt } = row;
+  return { level, dueAt, misconception, answerCount, correctCount, lastPracticedAt };
+}
+
+/**
+ * Records how the learner did on one answer and schedules the concept's next review, counting
+ * days in the learner's time zone. Answers the concept and its review state before the answer.
+ */
 export async function recordBotConceptAnswer(
   db: Prisma.TransactionClient,
   scope: BotConceptScope,
   concept: { key: string; label: string },
   answer: { result: AnswerResult; misconception?: string },
   now = new Date(),
+  timeZone = "UTC",
 ) {
-  const { level, dueAt, misconception, answerCount, correctCount, lastPracticedAt } =
-    await ensureBotConcept(db, scope, concept);
-  const review = reviewAfterAnswer(
-    { level, dueAt, misconception, answerCount, correctCount, lastPracticedAt },
-    answer,
-    now,
-  );
-  return db.botConcept.update({
+  const before = conceptReview(await ensureBotConcept(db, scope, concept));
+  const recorded = await db.botConcept.update({
     where: { botId_key: { botId: scope.botId, key: concept.key } },
+    data: reviewAfterAnswer(before, answer, now, timeZone),
+  });
+  return { concept: recorded, before };
+}
+
+/** Replaces a concept's review state, as a corrected verdict recomputes it. */
+export function writeBotConceptReview(
+  db: Prisma.TransactionClient,
+  scope: BotConceptScope,
+  key: string,
+  review: ConceptReview,
+) {
+  return db.botConcept.update({
+    where: { botId_key: { botId: scope.botId, key } },
     data: review,
   });
+}
+
+/** This bot's concept keys and labels, to catch a concept renamed by a variant spelling. */
+export function listBotConceptKeys(prisma: PrismaClient, scope: BotConceptScope) {
+  return prisma.botConcept.findMany({
+    where: { botId: scope.botId },
+    orderBy: { updatedAt: "desc" },
+    take: MAX_LISTED_CONCEPTS,
+    select: { key: true, label: true },
+  });
+}
+
+/** When this bot last recorded teaching anything, which ends a run of diagnostic questions. */
+export async function lastTaughtAt(prisma: PrismaClient, scope: BotConceptScope) {
+  const latest = await prisma.botConcept.findFirst({
+    where: { botId: scope.botId, taughtAt: { not: null } },
+    orderBy: { taughtAt: "desc" },
+    select: { taughtAt: true },
+  });
+  return latest?.taughtAt ?? null;
+}
+
+/** The learner's time zone and whether they asked to be taught before any question. */
+export async function learnerTeaching(db: Prisma.TransactionClient, userId: string) {
+  const user = await db.user.findUnique({
+    where: { id: userId },
+    select: { timezone: true, teachFirst: true },
+  });
+  return { timeZone: user?.timezone ?? "UTC", teachFirst: user?.teachFirst ?? false };
+}
+
+/** Saves the learner's wish to be taught a concept before any question on it. */
+export function setLearnerTeachFirst(prisma: PrismaClient, userId: string, teachFirst: boolean) {
+  return prisma.user.update({ where: { id: userId }, data: { teachFirst }, select: { id: true } });
 }
 
 /** This bot's concepts, most recently changed first, for its course-progress summary. */

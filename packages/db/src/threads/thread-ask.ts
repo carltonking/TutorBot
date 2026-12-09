@@ -527,6 +527,9 @@ async function commitAnswerRunInput(
         : await settleQuizAnswerInTransaction(tx, {
             scope: { spaceId: input.spaceId, botId: run.botId },
             runId: input.runId,
+            userId: run.userId,
+            threadId: input.threadId,
+            messageId: message.id,
             askText: pendingAsk.text,
             ...(selectedChoice ? { choice: selectedChoice } : {}),
           });
@@ -670,7 +673,7 @@ export async function retireWaitingQuestionInTransaction(
     stored: Prisma.InputJsonArray;
     blocks: MessageBlock[];
   }> = [];
-  const retiredAskTexts: string[] = [];
+  const retiredAskTexts: Array<{ text: string; messageId: string }> = [];
   for (const message of messages) {
     const { blocks } = readMessageBlocks(message);
     const pending = blocks.filter((block) => block.kind === "ask" && block.status !== "answered");
@@ -683,7 +686,8 @@ export async function retireWaitingQuestionInTransaction(
       return false;
     if (!pending.length) continue;
     for (const block of pending) {
-      if (block.kind === "ask" && isQuizAsk(block)) retiredAskTexts.push(block.text);
+      if (block.kind === "ask" && isQuizAsk(block))
+        retiredAskTexts.push({ text: block.text, messageId: message.id });
     }
     // Answer only these blocks and keep every sibling exactly as the row stores it.
     const edited = changeMessageBlocks(message, (block) =>
@@ -713,11 +717,14 @@ export async function retireWaitingQuestionInTransaction(
   });
   if (retired.count !== 1) return false;
   // A tutor's question answered this way waits for the tutor to judge the typed answer.
-  for (const askText of retiredAskTexts) {
+  for (const ask of retiredAskTexts) {
     await settleQuizAnswerInTransaction(tx, {
       scope: { spaceId: input.spaceId, botId: input.botId },
       runId: input.runId,
-      askText,
+      userId: run.userId,
+      threadId: input.threadId,
+      messageId: ask.messageId,
+      askText: ask.text,
     });
   }
   await tx.externalEffect.deleteMany({
