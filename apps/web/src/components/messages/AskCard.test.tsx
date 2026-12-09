@@ -1057,6 +1057,23 @@ it("shows the site a replace card moves the login from only to the person answer
   expect(container.textContent).not.toContain(replaced);
 });
 
+it("shows the school site a card adds, and saves one signed in to with SSO with no fields", async () => {
+  const onAnswer = vi.fn(async () => undefined);
+  await render(
+    {
+      ...loginCard,
+      loginFields: [],
+      schoolSite: { platform: "other", url: "https://login.example.test/courses" },
+    },
+    undefined,
+    onAnswer,
+  );
+  expect(container.textContent).toContain("Adds login.example.test/courses to your school sites");
+  await openEditor();
+  await act(async () => dialogButton("Save")!.click());
+  expect(onAnswer).toHaveBeenCalledWith("", []);
+});
+
 it("sends Undo to the chat's space, not the one selected in another tab", async () => {
   vi.clearAllMocks();
   const card = (block: AskBlock) =>

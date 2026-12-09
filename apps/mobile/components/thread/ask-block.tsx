@@ -2,7 +2,7 @@ import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { LoginFieldInput } from "@rakazo/contracts";
 import { normalizeOneTimeCode, vaultKind } from "@rakazo/contracts";
-import { isQuestionAskBlock, isSecretAskBlock, siteHost } from "@rakazo/core";
+import { isQuestionAskBlock, isSecretAskBlock, schoolSiteAddress, siteHost } from "@rakazo/core";
 import { secretAnswerErrorText } from "@rakazo/i18n/vault";
 import { fontWeight, typeScale } from "@rakazo/ui-tokens";
 import { useRef, useState } from "react";
@@ -152,6 +152,11 @@ export function AskBlock({
             {destination ? (
               <Text style={{ color: tokens.mutedForeground, ...typeScale.secondary }}>
                 {destination}
+              </Text>
+            ) : null}
+            {ask.schoolSite && !ownerOnly && !answered ? (
+              <Text style={{ color: tokens.mutedForeground, ...typeScale.secondary }}>
+                {t`Adds ${ph({ site: schoolSiteAddress(ask.schoolSite.url) })} to your school sites`}
               </Text>
             ) : null}
           </View>

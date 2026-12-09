@@ -17,6 +17,13 @@ export const AssignmentPlatformId = z.enum([
   "mindtap",
   "cengage",
   "pearson",
+  "connect",
+  "aleks",
+  "wileyplus",
+  "zybooks",
+  "top_hat",
+  "achieve",
+  "perusall",
   "other",
 ]);
 export type AssignmentPlatformId = z.infer<typeof AssignmentPlatformId>;

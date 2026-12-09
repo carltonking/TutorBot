@@ -12,7 +12,9 @@ export {
   oneTimeCodeArgument,
   pageUrlOrigin,
   requestedLoginFields,
+  requestedSchoolSite,
   resolveRequestSecretDestination,
+  sameSchoolSite,
   sameSecretDestination,
 } from "./bot-secret-destination.js";
 export { linkHeaderEntries, requestWithBotSecret, responsePaging } from "./bot-secret-request.js";

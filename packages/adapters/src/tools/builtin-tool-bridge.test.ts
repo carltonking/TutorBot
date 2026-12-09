@@ -78,8 +78,9 @@ describe("built-in tool bridge", () => {
     // finds no display; schedule_create takes an end date for a repeat or watch, so a limited
     // stretch is one routine; find_tool also finds apps and paid services; ask_user says the
     // card adds its own "Something else" row, so bots stop adding a second one; code_editor is
-    // listed so a tutor posts an exercise card without a lookup first.
-    expect(definitionBytes(listed)).toBeLessThanOrEqual(39_200);
+    // listed so a tutor posts an exercise card without a lookup first; request_secret can add the
+    // login's site to the learner's school sites, which only their answer on the card confirms.
+    expect(definitionBytes(listed)).toBeLessThanOrEqual(39_700);
     expect(deferred.map((tool) => tool.name)).toEqual(
       expect.arrayContaining(["render_plot", "create_space", "generate_secret", "scratchpad_add"]),
     );

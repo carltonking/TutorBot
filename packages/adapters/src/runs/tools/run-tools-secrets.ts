@@ -26,8 +26,10 @@ import {
   oneTimeCodeRedactions,
   readRunCode,
   requestedLoginFields,
+  requestedSchoolSite,
   requestWithBotSecret,
   resolveRequestSecretDestination,
+  sameSchoolSite,
   sameSecretDestination,
 } from "../../secrets/bot-secrets.js";
 import {
@@ -120,8 +122,16 @@ export const secretTools: ToolHandlers = {
     let destination = resolvedSecret.destination;
     const connectionId = resolvedSecret.connectionId;
     const codeOrigin = resolvedSecret.oneTimeCodeOrigin;
+    const school = requestedSchoolSite(args.school_site, destination);
+    if (school.error) return call.finish({ error: school.error });
+    // A school site the person signs in to themselves (Google or SSO) keeps no fields at all.
+    const signsInThemselves = school.site && Array.isArray(args.fields) && args.fields.length === 0;
     const loginFields =
-      destination?.auth.type === "login" ? requestedLoginFields(args.fields) : undefined;
+      destination?.auth.type === "login"
+        ? signsInThemselves
+          ? { labels: [] as [] }
+          : requestedLoginFields(args.fields)
+        : undefined;
     if (loginFields?.error) return call.finish({ error: loginFields.error });
     // A saved login whose site was wrong is replaced only from a card answered for this site.
     let replaces: { id: string; origin: string } | undefined;
@@ -186,12 +196,23 @@ export const secretTools: ToolHandlers = {
       ) {
         return call.finish(known ?? { error: "The saved credential is no longer available." });
       }
-      if (known && args.replace !== true) return call.finish(known);
+      // A login not yet saved as the school site asked for is asked for again, so the person's
+      // answer on a card that shows the site is what adds it.
+      const schoolAdded =
+        !school.site || (held ? false : sameSchoolSite(saved?.school, school.site));
+      if (known && args.replace !== true && schoolAdded) return call.finish(known);
       // A login saved for this exact site under another name is the one to fill.
       const siteLogin =
         !known && destination.auth.type === "login" && args.replace !== true
           ? await findSiteLogin(deps.prisma, run, destination.origin)
           : null;
+      if (siteLogin && school.site) {
+        const other = await findBotSecret(deps.prisma, run, siteLogin.name);
+        if (!other || "hidden" in other || !sameSchoolSite(other.school, school.site))
+          return call.finish({
+            error: `A login for ${destination.origin} is saved as ${siteLogin.name}. Ask again under that name to add it as a school site.`,
+          });
+      }
       if (siteLogin)
         return call.finish({
           saved: true,
@@ -405,6 +426,7 @@ export const secretTools: ToolHandlers = {
           ...(codeOrigin ? { oneTimeCode: { origin: codeOrigin } } : {}),
           ...(replaces ? { replaces } : {}),
           ...(loginFields?.labels ? { loginFields: loginFields.labels } : {}),
+          ...(school.site ? { schoolSite: school.site } : {}),
           ...(loginFields && (await spaceIsShared(deps.prisma, run.spaceId))
             ? { sharedBrowser: true as const }
             : {}),

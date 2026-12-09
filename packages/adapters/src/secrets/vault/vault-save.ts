@@ -96,6 +96,11 @@ export async function prepareBotSecret(input: {
   alsoOn?: readonly string[];
   /** Marks the login as one of the owner's school sites; left as it is when omitted. */
   school?: SchoolSite;
+  /**
+   * The school site a login card showed, from the card the owner answered: their answer marks
+   * it, so a bot's save may carry it. Never from the bot's own arguments.
+   */
+  cardSchool?: SchoolSite;
 }) {
   const { prisma, secretStore, scope } = input;
   let { plaintext } = input;
@@ -107,7 +112,11 @@ export async function prepareBotSecret(input: {
   if (scope.botId && (input.alsoOn || input.school))
     throw new VaultItemRefusedError(UNSUPPORTED_ACCESS);
   const sites = alsoOnField(destination.auth, destination.origin, input.alsoOn);
-  const school = schoolSiteField(destination.auth, destination.origin, input.school);
+  const school = schoolSiteField(
+    destination.auth,
+    destination.origin,
+    input.school ?? input.cardSchool,
+  );
   if (
     destination.auth.type === "login" ||
     destination.auth.type === "card" ||

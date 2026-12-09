@@ -191,6 +191,7 @@ export function createRunSecretWriter(secretStore: SecretStore): RunSecretWriter
                 destination: ask.credential,
                 plaintext,
                 replaces: ask.replaces?.id,
+                ...(ask.schoolSite ? { cardSchool: ask.schoolSite } : {}),
               })
             : await secretStore.put(
                 ask.oneTimeCode

@@ -47,11 +47,16 @@ import { openVaultValue } from "./vault-values.js";
 export async function findBotSecret(prisma: PrismaClient, scope: BotSecretScope, name: string) {
   const row = await prisma.vaultCredential.findFirst({
     where: { ...(await vaultFields(prisma, scope)), name },
-    select: { ...metadata, id: true, alsoOn: true },
+    select: { ...metadata, ...schoolSite, id: true, alsoOn: true },
   });
   if (!row) return null;
   if (await hiddenFromBot(prisma, scope, name)) return { hidden: true as const };
-  return { id: row.id, destination: normalizeSecretDestination(row), alsoOn: row.alsoOn ?? [] };
+  return {
+    id: row.id,
+    destination: normalizeSecretDestination(row),
+    alsoOn: row.alsoOn ?? [],
+    school: savedSchoolSite(row),
+  };
 }
 
 /**

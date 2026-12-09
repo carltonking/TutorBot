@@ -163,8 +163,11 @@ export const threadsRpc = {
             answer: z.string(),
             /** Carries the call id for an answer spoken during a call. */
             clientNonce: z.string().min(1).max(200).optional(),
-            /** A login card's answer, one per requested field; `answer` is then empty. */
-            fields: z.array(LoginFieldInput).min(1).max(LOGIN_FIELD_LIMIT).optional(),
+            /**
+             * A login card's answer, one per requested field; `answer` is then empty. None for a
+             * school site card that asks for no fields.
+             */
+            fields: z.array(LoginFieldInput).max(LOGIN_FIELD_LIMIT).optional(),
             /** A login card's answer from apps that predate `fields`; `answer` carries its password. */
             username: z.string().min(1).max(512).optional(),
             /** Only for a login card: use the login for this run only instead of saving it. */

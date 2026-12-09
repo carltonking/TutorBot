@@ -446,13 +446,12 @@ describe("request_secret login card arguments", () => {
     ).toMatchObject({ credential: login, fields: ["ID number", "Phone"] });
   });
 
-  it("rejects a purpose outside the allowed values and an empty field list", () => {
+  // An empty field list is a school site the learner signs in to themselves; the server refuses
+  // one without a school site.
+  it("rejects a purpose outside the allowed values", () => {
     const schema = requestSecretSchema();
     expect(() =>
       parseConnectorToolArgs(schema, { label: "c", purpose: "login", credential: login }),
-    ).toThrow();
-    expect(() =>
-      parseConnectorToolArgs(schema, { label: "c", purpose: "otp", credential: login, fields: [] }),
     ).toThrow();
   });
 });

@@ -4,6 +4,17 @@ export const ASSIGNMENT_SYNC_ROUTINE_NAME = "Assignment sync";
 /** Every two hours, so a new or graded assignment shows up within the morning or afternoon. */
 export const ASSIGNMENT_SYNC_ROUTINE_CRON = "0 */2 * * *";
 
+/** How many times a day the default schedule runs the sync. */
+export const ASSIGNMENT_SYNC_DEFAULT_RUNS_PER_DAY = 12;
+
+/** Model usage of one sync run, as measured on TutorBot's default model. */
+export const ASSIGNMENT_SYNC_RUN_COST_USD = 0.115;
+
+/** About what a sync costs a day at this many runs, in dollars, such as "$1.38". */
+export function assignmentSyncDailyCost(runsPerDay: number): string {
+  return `$${(runsPerDay * ASSIGNMENT_SYNC_RUN_COST_USD).toFixed(2)}`;
+}
+
 export const ASSIGNMENT_SYNC_ROUTINE_PROMPT = `
-Sync the learner's assignments to their Assignments dashboard. Find sync_assignments_page, save_assignments and report_assignment_sync with find_tool. Start from the learner's saved school sites and the other school logins in your Vault (list_secrets), such as their LMS and homework platforms (Gradescope, WebAssign), plus each homework platform their courses link to. Open every course's assignment list in your browser and call sync_assignments_page. When it has no reader for a page, read the page and call save_assignments with each assignment's own link, a page's assignments in one call; work posted only in an announcement or syllabus takes that page's link, without due_at when none is given. A page that times out or doesn't settle is often still loading: call sync_assignments_page on it again before skipping the site. This is read-only: never submit, start, change or mark anything on a site. When a site asks to sign in, fill its saved login with browser_act fill_secret. Ask the learner with request_takeover only when no saved login works, a site's login has no password (it signs in with Google or the school's SSO), or a Duo, CAPTCHA or other check needs them; if they can't finish, report needs_sign_in naming the site. End with report_assignment_sync, its reason naming each site as synced, skipped or failed. Post in this chat only when something needs the learner.
+Sync the learner's assignments to their Assignments dashboard. Find sync_assignments_page, save_assignments and report_assignment_sync with find_tool. Cover every site: first the learner's saved school sites (list_secrets shows them with schoolSite), then each homework platform their courses link to. On each site, list the current term's courses and open each one's assignment list, plus its quizzes and discussions where the site keeps them on separate pages, and every page of a list that has more. Call sync_assignments_page on each list. When it has no reader for a page, read the page and call save_assignments, a page's assignments in one call; work posted only in an announcement or syllabus takes that page's link. A page that times out or doesn't settle is often still loading: call sync_assignments_page on it again before skipping the site. This is read-only: never submit, start, change or mark anything on a site. When a site asks to sign in, fill its saved login with browser_act fill_secret. Ask the learner with request_takeover only when no saved login works, a site's login keeps no fields (they sign in with Google or the school's SSO), or a Duo, CAPTCHA or other check needs them; if they can't finish, report needs_sign_in naming the site. End with report_assignment_sync once every site is done or time runs out: the dashboard counts the sites read and names the ones left, so a site skipped for time shows as not synced. Post in this chat only when something needs the learner, such as a site with their course work that isn't one of their school sites, which they can add when you ask.
 `.trim();

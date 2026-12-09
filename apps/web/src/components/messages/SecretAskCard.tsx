@@ -2,7 +2,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { ChatMarkdown } from "@rakazo/chat-ui/web";
 import type { LoginFieldInput } from "@rakazo/contracts";
 import { loginCardFields, normalizeOneTimeCode, vaultKind } from "@rakazo/contracts";
-import { siteHost } from "@rakazo/core";
+import { schoolSiteAddress, siteHost } from "@rakazo/core";
 import { secretAnswerErrorText } from "@rakazo/i18n/vault";
 import { Button, Input } from "@rakazo/ui-web";
 import { Check } from "lucide-react";
@@ -185,6 +185,14 @@ export function SecretAskCard({ block, canAnswer, canDismiss, onAnswer, onDismis
           {block.sharedBrowser && !ownerOnly && !answered ? (
             <div className="text-body-sm text-muted-foreground">
               {t`The bot's browser stays signed in for everyone in this space`}
+            </div>
+          ) : null}
+          {block.schoolSite && !ownerOnly && !answered ? (
+            <div
+              data-testid="secret-ask-school-site"
+              className="break-all text-body-sm text-muted-foreground"
+            >
+              {t`Adds ${schoolSiteAddress(block.schoolSite.url)} to your school sites`}
             </div>
           ) : null}
           {block.replaces && !ownerOnly && !answered ? (

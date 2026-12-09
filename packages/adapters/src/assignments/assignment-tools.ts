@@ -46,7 +46,7 @@ export interface AssignmentSyncRun {
 }
 
 export const NOT_A_SCHOOL_SITE =
-  "This page isn't on one of the learner's saved school sites or a homework platform. Open the assignment list there first, or ask the learner to add this site under School sites.";
+  "This page isn't on one of the learner's saved school sites or a homework platform. Open the assignment list there first; if their course work is on this site, ask the learner to add it as a school site.";
 const NOT_ON_A_SCHOOL_SITE =
   "its url must be its own page on one of the learner's saved school sites or a homework platform.";
 export const NO_PAGE_READER =

@@ -1,3 +1,4 @@
+import type { LoginFieldInput } from "@rakazo/contracts";
 import { encodeLoginSecret, FULL_VAULT_ANSWER, VAULT_ITEM_LIMIT } from "@rakazo/contracts";
 import type { PrismaClient } from "@rakazo/db";
 import { runLoginKind } from "@rakazo/db";
@@ -260,6 +261,79 @@ describe("answering a login card that replaces a saved login's site", () => {
     expect(refused).toBeInstanceOf(VaultFullError);
     expect((refused as Error).message).toBe(FULL_VAULT_ANSWER);
     expect(db.rows()).toHaveLength(VAULT_ITEM_LIMIT);
+  });
+});
+
+describe("answering a login card that adds a school site", () => {
+  const credential = {
+    name: "lms_login",
+    origin: "https://lms.example.test",
+    auth: { type: "login" as const },
+  };
+  const schoolSite = { platform: "other" as const, url: "https://lms.example.test/courses" };
+  const secretStore = new EncryptedSecretStore("test-only-encryption-key");
+
+  async function answerCard(ask: Record<string, unknown>, fields: LoginFieldInput[]) {
+    const db = fakeDatabase();
+    Object.assign(db.prisma, {
+      run: { findFirst: async () => ({ botId: "bot", userId: "user" }) },
+      message: {
+        findFirst: async () => ({
+          blocks: [{ kind: "ask", text: "Sign in", input: "secret", status: "pending", ...ask }],
+        }),
+      },
+      secret: { deleteMany: async () => ({ count: 0 }) },
+    });
+    const plaintext = encodeLoginSecret({ fields });
+    await createRunSecretWriter(secretStore).withPrepared!(
+      db.prisma,
+      {
+        spaceId: "space",
+        runId: "run",
+        threadId: "thread",
+        messageId: "message",
+        answeredByUserId: "user",
+        answer: "",
+        fields,
+      },
+      (writer) =>
+        db.prisma.$transaction((tx) =>
+          writer.store({
+            botId: "bot",
+            credential,
+            remember: true,
+            runId: "run",
+            userId: "user",
+            spaceId: "space",
+            plaintext,
+            tx: tx as never,
+          }),
+        ),
+    );
+    return db.rows();
+  }
+
+  it("marks the saved login as the school site the card showed", async () => {
+    const rows = await answerCard({ credential, schoolSite }, [
+      { label: "Username", value: "fake-user", hidden: false },
+      { label: "Password", value: "fake-password-lms", hidden: true },
+    ]);
+    expect(rows).toEqual([
+      expect.objectContaining({
+        name: "lms_login",
+        origin: credential.origin,
+        schoolPlatform: "other",
+        schoolUrl: schoolSite.url,
+      }),
+    ]);
+  });
+
+  it("saves a site the learner signs in to themselves by its address alone", async () => {
+    const [row] = await answerCard({ credential, schoolSite, loginFields: [] }, []);
+    expect(row).toMatchObject({ schoolPlatform: "other", schoolUrl: schoolSite.url });
+    expect(await secretStore.load(row!.ciphertext, row!.id)).toBe(
+      encodeLoginSecret({ fields: [] }),
+    );
   });
 });
 

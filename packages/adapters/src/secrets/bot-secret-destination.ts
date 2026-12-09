@@ -14,8 +14,10 @@ import {
   LOGIN_FIELD_LIMIT,
   LoginFieldLabels,
   OneTimeCodeTarget,
+  SchoolPlatformId,
+  SchoolSite,
 } from "@rakazo/contracts";
-import { isRecord } from "@rakazo/core";
+import { isRecord, schoolSiteUrl } from "@rakazo/core";
 import { z } from "zod";
 import { VaultItemRefusedError } from "./vault/vault-access.js";
 
@@ -182,6 +184,36 @@ export function requestedLoginFields(value: unknown): { labels?: string[]; error
   return {
     error: `fields must list 1 to ${LOGIN_FIELD_LIMIT} different labels of at most 64 characters, such as ["Email", "Password"].`,
   };
+}
+
+/**
+ * The school site a login card asks to add, from request_secret's `school_site`: the platform and
+ * an HTTPS address on the login's own site, as the Vault saves one. The card shows it and only the
+ * person's answer marks it, so this checks what the bot asked for and decides nothing.
+ */
+export function requestedSchoolSite(
+  value: unknown,
+  destination: BotSecretDestination | undefined,
+): { site?: SchoolSite; error?: string } {
+  if (value === undefined || value === null) return {};
+  if (destination?.auth.type !== "login")
+    return { error: "school_site goes with a website login (auth type login)." };
+  const parsed = SchoolSite.safeParse(value);
+  const url = parsed.success ? schoolSiteUrl(parsed.data.platform, parsed.data.url) : undefined;
+  if (!parsed.success || !url)
+    return {
+      error: `school_site needs platform (${SchoolPlatformId.options.join(", ")}) and url, the site's HTTPS address.`,
+    };
+  if (new URL(url).origin !== destination.origin)
+    return {
+      error: `school_site must be on the login's own site, ${destination.origin}. When the site signs in on another host, save that login as usual, then ask for the site itself at its own origin with school_site and fields [].`,
+    };
+  return { site: { platform: parsed.data.platform, url } };
+}
+
+/** Whether two school sites are the same platform at the same address. */
+export function sameSchoolSite(left: SchoolSite | undefined, right: SchoolSite): boolean {
+  return left?.platform === right.platform && left.url === right.url;
 }
 
 const destinationFields = ["name", "origin", "auth"] as const;

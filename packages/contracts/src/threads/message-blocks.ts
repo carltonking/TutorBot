@@ -11,6 +11,7 @@ import { AgentImportSetupItemSchema } from "../integrations/agent-import-setup.j
 import { McpTransportSchema } from "../integrations/mcp.js";
 import { McpAppCspSchema } from "../integrations/mcp-app.js";
 import { OutgoingDraft } from "../integrations/outgoing-draft.js";
+import { SchoolSite } from "../integrations/school-sites.js";
 import { ToolQuestionSchema } from "../integrations/tool-question.js";
 import { CodeEditorBlock } from "./code-editor.js";
 
@@ -162,8 +163,13 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     oneTimeCode: OneTimeCodeTarget.optional(),
     /** On a login card, the saved login this card replaces and the site it is saved for. */
     replaces: z.object({ id: z.string().max(64), origin: z.string().max(2048) }).optional(),
-    /** The fields a login card asks for, by label; absent means DEFAULT_LOGIN_FIELD_LABELS. */
-    loginFields: LoginFieldLabels.optional(),
+    /**
+     * The fields a login card asks for, by label; absent means DEFAULT_LOGIN_FIELD_LABELS. None
+     * only on a school site the person signs in to themselves, which keeps just its address.
+     */
+    loginFields: z.union([LoginFieldLabels, z.tuple([])]).optional(),
+    /** On a login card, the school site the person's answer adds; only their answer marks it. */
+    schoolSite: SchoolSite.optional(),
     /** On a login card in a shared Space: the site stays signed in for everyone in it. */
     sharedBrowser: z.literal(true).optional(),
     /** On a fetch approval, the site an "always" answer allows. */

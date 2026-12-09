@@ -8,6 +8,7 @@ import {
   MEMORY_INDEX_PATH,
   PAGE_ICON_COLORS,
   PAGE_LIST_MAX_LIMIT,
+  SchoolPlatformId,
   SecretAskPurpose,
   SecretHttpRequest,
 } from "@rakazo/contracts";
@@ -79,10 +80,20 @@ function secretAskToolSurface() {
             fields: {
               type: "array",
               items: { type: "string" },
-              minItems: 1,
               maxItems: LOGIN_FIELD_LIMIT,
               description:
-                "For a login: the labels of the values the site signs in with, in order, such as Email and Password or ID number and Phone number.",
+                "For a login: the labels of the values the site signs in with, in order, such as Email and Password or ID number and Phone number. [] only with school_site, for a site the learner signs in to themselves (Google or SSO).",
+            },
+            school_site: {
+              type: "object",
+              description:
+                "Adds the login's site to the learner's school sites once they confirm. url: its HTTPS address on the credential's origin.",
+              properties: {
+                platform: { type: "string", enum: SchoolPlatformId.options },
+                url: { type: "string" },
+              },
+              required: ["platform", "url"],
+              additionalProperties: false,
             },
           },
           required: ["label", "purpose", "credential"],
@@ -124,7 +135,7 @@ export const conversationTools: ConnectorTool[] = [
   {
     name: "ask_user",
     description:
-      "Ask the user one question and wait. `options` (2-4) shows buttons; omit them for a written answer. A typed \"Something else\" row is always added; never add your own. Use this instead of asking in plain text. Write math as LaTeX: $...$, or $$ on its own lines. Put what they are deciding on, like a draft email, in `detail`.",
+      'Ask the user one question and wait. `options` (2-4) shows buttons; omit them for a written answer. A typed "Something else" row is always added; never add your own. Use this instead of asking in plain text. Write math as LaTeX: $...$, or $$ on its own lines. Put what they are deciding on, like a draft email, in `detail`.',
     inputSchema: {
       type: "object",
       properties: {

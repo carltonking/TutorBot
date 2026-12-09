@@ -1,5 +1,6 @@
 import type { ConnectorTool } from "@rakazo/adapter-kit";
 import { ASSIGNMENT_STATUSES, ASSIGNMENT_TYPES } from "@rakazo/contracts";
+import { ASSIGNMENT_PLATFORMS } from "@rakazo/core";
 
 export const SYNC_ASSIGNMENTS_PAGE_TOOL = "sync_assignments_page";
 export const SAVE_ASSIGNMENTS_TOOL = "save_assignments";
@@ -7,6 +8,11 @@ export const REPORT_ASSIGNMENT_SYNC_TOOL = "report_assignment_sync";
 
 /** The most assignments one save_assignments call takes: a long list is saved in parts. */
 export const SAVE_ASSIGNMENTS_MAX_ITEMS = 100;
+
+/** The homework platforms saved from without being a school site: each has hosts every school shares. */
+const HOMEWORK_PLATFORM_NAMES = ASSIGNMENT_PLATFORMS.filter((platform) => platform.hosts.length)
+  .map((platform) => platform.name)
+  .join(", ");
 
 /**
  * The learner's Assignments dashboard. Deferred (found with find_tool): only an assignment sync
@@ -21,7 +27,7 @@ export const assignmentTools: ConnectorTool[] = [
   },
   {
     name: SAVE_ASSIGNMENTS_TOOL,
-    description: `Save assignments you read on the page open in your browser to the learner's Assignments dashboard. The page must be one of their saved school sites or a homework platform. Each needs a link to its own page on that site. Status as the site shows it; submitted and graded count as done. Up to ${SAVE_ASSIGNMENTS_MAX_ITEMS} per call. Items you leave out are kept.`,
+    description: `Save assignments you read on the page open in your browser to the learner's Assignments dashboard. The page must be on one of their saved school sites or a homework platform: ${HOMEWORK_PLATFORM_NAMES}. Each needs a link to its own page on that site. Copy each title as the site shows it, adding nothing. Save an item without a due date only when it names a concrete piece of work to hand in or take. Status as the site shows it; submitted and graded count as done. Up to ${SAVE_ASSIGNMENTS_MAX_ITEMS} per call. Items you leave out are kept.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -55,7 +61,7 @@ export const assignmentTools: ConnectorTool[] = [
   {
     name: REPORT_ASSIGNMENT_SYNC_TOOL,
     description:
-      "End an assignment sync on the learner's dashboard: done, failed, or needs_sign_in when a site still needs them to sign in. reason says which site and why, in a short sentence for the learner.",
+      "End an assignment sync on the learner's dashboard. The dashboard decides done or partial from the sites read and names any left, so report done unless no site could be read (failed) or a site still needs the learner to sign in (needs_sign_in). For those two, reason is one short sentence to the learner naming the site and what they can do, in plain words: no tool or reader names, not in the first person.",
     inputSchema: {
       type: "object",
       properties: {

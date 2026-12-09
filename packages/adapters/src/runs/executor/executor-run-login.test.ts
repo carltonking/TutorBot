@@ -418,6 +418,73 @@ describe("request_secret for a website login", () => {
   });
 });
 
+describe("request_secret for a school site", () => {
+  const SITE = { platform: "other", url: `${ORIGIN}/courses` };
+  const paused = [{ details: { secret: "paused" } }];
+  const vaultWrites = (calls: unknown[]) =>
+    JSON.stringify(calls).match(/"vaultCredential","(create|update|upsert)"/g);
+
+  it("opens a card that shows the site, asking for no fields for one the learner signs in to themselves", async () => {
+    const { toolResults, calls, cards } = await runTool(
+      requestLogin({ school_site: SITE, fields: [] }),
+    );
+    expect(toolResults).toMatchObject(paused);
+    expect(cards).toEqual([
+      expect.objectContaining({ credential: DESTINATION, schoolSite: SITE, loginFields: [] }),
+    ]);
+    // Nothing is marked until the learner answers the card.
+    expect(vaultWrites(calls)).toBeNull();
+  });
+
+  it.each([
+    ["off the login's own site", { ...SITE, url: "https://lms.example.test" }, "own site"],
+    ["off HTTPS", { ...SITE, url: "http://login.example.test" }, "HTTPS address"],
+    ["of an unknown platform", { ...SITE, platform: "piazza" }, "needs platform"],
+  ])("refuses a school site %s, with no card", async (_case, site, error) => {
+    const { toolResults, calls, cards } = await runTool(requestLogin({ school_site: site }));
+    expect(toolResults).toEqual([{ error: expect.stringContaining(error) }]);
+    expect(cards).toEqual([]);
+    expect(vaultWrites(calls)).toBeNull();
+  });
+
+  it("refuses a school site for anything but a website login", async () => {
+    const { toolResults, cards } = await runTool(
+      requestLogin({
+        credential: { name: "lms_key", origin: ORIGIN, auth: { type: "bearer" } },
+        school_site: SITE,
+      }),
+    );
+    expect(toolResults).toEqual([{ error: expect.stringContaining("website login") }]);
+    expect(cards).toEqual([]);
+  });
+
+  it("refuses a login card with no fields unless it adds a school site", async () => {
+    const { toolResults, cards } = await runTool(requestLogin({ fields: [] }));
+    expect(toolResults).toEqual([{ error: expect.stringContaining("fields must list") }]);
+    expect(cards).toEqual([]);
+  });
+
+  it("asks again for a saved login not yet that school site, and returns one that is", async () => {
+    const asked = await runTool(requestLogin({ school_site: SITE }), { saved: { ...DESTINATION } });
+    expect(asked.toolResults).toMatchObject(paused);
+    expect(asked.cards).toEqual([expect.objectContaining({ schoolSite: SITE })]);
+    const marked = { ...DESTINATION, schoolPlatform: SITE.platform, schoolUrl: SITE.url };
+    const reused = await runTool(requestLogin({ school_site: SITE }), { saved: marked });
+    expect(reused.toolResults).toEqual([{ saved: true, ...DESTINATION }]);
+  });
+
+  it("points to a login saved for the site under another name instead of filling it", async () => {
+    const other = { name: "brand_login", origin: ORIGIN, auth: { type: "login" } };
+    const { toolResults, cards } = await runTool(requestLogin({ school_site: SITE }), {
+      vault: [other],
+    });
+    expect(toolResults).toEqual([
+      { error: expect.stringContaining("saved as brand_login. Ask again under that name") },
+    ]);
+    expect(cards).toEqual([]);
+  });
+});
+
 describe("request_secret for a login saved for another site", () => {
   const SAVED = { id: "saved-login-1", ...DESTINATION, origin: "https://www.example.test" };
   const vaultWrites = (calls: unknown[]) =>
