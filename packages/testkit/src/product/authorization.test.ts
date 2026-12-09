@@ -574,6 +574,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["sources/remove"],
       ["assignments/list"],
       ["assignments/update"],
+      ["assignments/setCourseTutor"],
       ["assignments/syncStatus"],
       ["assignments/syncNow", {}],
       ["pageReviews/list"],

@@ -316,6 +316,7 @@ export const areas = [
         exact: [],
         status: "missing",
       },
+      // Class updates and reminders are server text in English whatever the learner's language.
       {
         id: "class-updates",
         name: "Tutors post class updates and due-date reminders, with a switch to turn them off",
@@ -554,6 +555,15 @@ export const areas = [
         status: "missing",
       },
       {
+        id: "course-tutor",
+        name: "Pick the tutor that manages each course",
+        web: ["/app/assignments"],
+        mobile: [],
+        mobileGap: "Picked on the Dashboard, which the phone does not have yet.",
+        exact: [],
+        status: "missing",
+      },
+      {
         id: "tool-servers",
         name: "Tool servers, plugins and tool sources",
         web: ["overlay:mcp", "/admin/plugins"],
@@ -740,6 +750,16 @@ export const areas = [
         mobile: ["(settings)/general"],
         exact: [],
         status: "missing",
+      },
+      {
+        id: "background-notifications",
+        name: "Notifications with the window closed, a tray icon and opening at login",
+        web: ["components/settings/OpenAtLoginRow.tsx"],
+        mobile: [],
+        mobileGap: "n/a on a phone.",
+        exact: [],
+        status: "n/a",
+        gap: "Desktop app only.",
       },
       {
         id: "keyboard-shortcuts",

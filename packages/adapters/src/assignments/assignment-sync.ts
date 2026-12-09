@@ -43,6 +43,7 @@ import {
   usableVaultFields,
   vaultFields,
 } from "../secrets/vault/vault-access.js";
+import { courseTutorChoices } from "./class-updates/class-updates.js";
 
 /** A run still at work: anything else has ended, whether or not it reported. */
 const LIVE_RUN_STATUSES = new Set(["queued", "leased", "running", "waiting_input"]);
@@ -386,19 +387,26 @@ export function courseView(row: CourseRow, assignments: readonly Assignment[]): 
     code: row.code,
     term: row.term,
     platforms: platforms.map((id) => ({ id, name: assignmentPlatformName(id) })),
+    tutorBotId: row.tutorBotId,
   };
 }
 
 /** Everything the dashboard shows for one student. */
 export async function assignmentDashboard(
   prisma: Parameters<typeof assignmentSyncStatus>[0] &
-    Pick<PrismaClient, "assignment" | "assignmentCourse">,
+    Pick<PrismaClient, "assignment" | "assignmentCourse" | "bot">,
   owner: AssignmentOwner,
 ) {
-  const [{ courses, assignments }, sync] = await Promise.all([
+  const [{ courses, assignments }, sync, tutors] = await Promise.all([
     listAssignments(prisma, owner),
     assignmentSyncStatus(prisma, owner),
+    courseTutorChoices(prisma, owner),
   ]);
   const views = assignments.map(assignmentView);
-  return { courses: courses.map((course) => courseView(course, views)), assignments: views, sync };
+  return {
+    courses: courses.map((course) => courseView(course, views)),
+    assignments: views,
+    sync,
+    tutors,
+  };
 }
