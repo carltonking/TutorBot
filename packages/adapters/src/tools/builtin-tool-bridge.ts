@@ -44,6 +44,7 @@ export const CORE_BUILTIN_TOOL_NAMES: ReadonlySet<string> = new Set([
   "ask_user",
   "quiz",
   "mark_taught",
+  "record_answer",
   "code_editor",
   "message_user",
   "request_takeover",

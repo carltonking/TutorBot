@@ -430,11 +430,17 @@ export const RAKAZO_PLATFORM_INSTRUCTION =
 
 const CURRENT_TURN_DATA_LABEL = "Current turn data from TutorBot";
 
-export function currentTurnDataPrompt(durableMemory?: string, openScratchpad?: string) {
-  if (!durableMemory && !openScratchpad) return undefined;
+export function currentTurnDataPrompt(
+  durableMemory?: string,
+  openScratchpad?: string,
+  courseProgress?: string,
+) {
+  if (!durableMemory && !openScratchpad && !courseProgress) return undefined;
   return `${CURRENT_TURN_DATA_LABEL} (JSON):\n${JSON.stringify({
     durableMemory: durableMemory ?? null,
     openScratchpad: openScratchpad ?? null,
+    // A course tutor's recorded answers: what is due for review, still shaky, and secure.
+    ...(courseProgress ? { courseProgress } : {}),
   })}`;
 }
 

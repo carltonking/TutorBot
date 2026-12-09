@@ -1,9 +1,15 @@
 import { expect, it } from "vitest";
 import {
+  COURSE_TUTOR_BRIEF_HEADING,
   COURSE_TUTOR_INSTRUCTIONS,
   COURSE_TUTOR_VISUALS,
-  withCurrentTutorGuidance,
 } from "./course-tutor.prompt.js";
+import {
+  EARLIER_TUTOR_TEMPLATES,
+  textFingerprint,
+  withCurrentTutorGuidance,
+  withCurrentTutorTemplate,
+} from "./course-tutor-refresh.js";
 
 it("tells every course tutor how to draw", () => {
   for (const phrase of ["mermaid fence", "render_plot", "save_page", "matplotlib", "code_editor"]) {
@@ -11,21 +17,38 @@ it("tells every course tutor how to draw", () => {
   }
 });
 
-it("gives a tutor made before the Visuals paragraph the same instructions as a new one", () => {
-  // The instructions as they were before the paragraph was added.
-  const before = COURSE_TUTOR_INSTRUCTIONS.replace(`\n${COURSE_TUTOR_VISUALS}\n`, "");
-  expect(before).not.toContain(COURSE_TUTOR_VISUALS);
-  expect(withCurrentTutorGuidance(before)).toBe(COURSE_TUTOR_INSTRUCTIONS);
-  // A briefed tutor keeps its brief after the rules.
-  const briefed = `${before}\nCourse brief from the learner's advisor:\nPODS II`;
-  expect(withCurrentTutorGuidance(briefed)).toBe(
-    `${COURSE_TUTOR_INSTRUCTIONS}\nCourse brief from the learner's advisor:\nPODS II`,
+it("pins the current template so a change also records the one it replaces", () => {
+  // Changing COURSE_TUTOR_INSTRUCTIONS? Add this fingerprint to EARLIER_TUTOR_TEMPLATES so tutors
+  // made with it get the new one, then update it here.
+  expect(textFingerprint(COURSE_TUTOR_INSTRUCTIONS)).toBe("af445dbf434246d6");
+  expect(EARLIER_TUTOR_TEMPLATES.has(textFingerprint(COURSE_TUTOR_INSTRUCTIONS))).toBe(false);
+});
+
+const shipped = "You are a tutor for one course or independent subject.\nAn older method.\n";
+const earlier = new Set([textFingerprint(shipped)]);
+
+it("gives an unedited earlier tutor the current template, keeping its course brief", () => {
+  expect(withCurrentTutorTemplate(shipped, earlier)).toBe(COURSE_TUTOR_INSTRUCTIONS);
+  const brief = `\n${COURSE_TUTOR_BRIEF_HEADING}\nPHYS 101, midterm in March`;
+  expect(withCurrentTutorTemplate(`${shipped}${brief}`, earlier)).toBe(
+    `${COURSE_TUTOR_INSTRUCTIONS}${brief}`,
   );
 });
 
-it("leaves current tutors and other bots alone, and appends when the quiz rules were rewritten", () => {
+it("never replaces a template the learner edited", () => {
+  expect(withCurrentTutorTemplate(`${shipped}Quiz me hard.\n`, earlier)).toBeUndefined();
+});
+
+it("gives an edited tutor without the Visuals paragraph only that paragraph", () => {
+  const edited = "You are a tutor for one course or independent subject.\nQuiz me my way.";
+  expect(withCurrentTutorGuidance(edited)).toBe(`${edited}\n\n${COURSE_TUTOR_VISUALS}`);
+  const withRules = `${edited}\nAsk every diagnostic or practice question with quiz.`;
+  expect(withCurrentTutorGuidance(withRules)).toBe(
+    `${edited}\n${COURSE_TUTOR_VISUALS}\n\nAsk every diagnostic or practice question with quiz.`,
+  );
+});
+
+it("leaves current tutors and other bots alone", () => {
   expect(withCurrentTutorGuidance(COURSE_TUTOR_INSTRUCTIONS)).toBe(COURSE_TUTOR_INSTRUCTIONS);
   expect(withCurrentTutorGuidance("You help with email.")).toBe("You help with email.");
-  const rewritten = "You are a tutor for one course or independent subject.\nQuiz me my way.";
-  expect(withCurrentTutorGuidance(rewritten)).toBe(`${rewritten}\n\n${COURSE_TUTOR_VISUALS}`);
 });

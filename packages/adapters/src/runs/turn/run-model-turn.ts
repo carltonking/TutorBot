@@ -203,6 +203,7 @@ function modelTurnRequest(
     memoryContext,
     scratchpadContext,
     ticketContext,
+    courseProgressContext,
     turnBlocks,
   } = turn.turnContext;
   const { scripted } = turn.model;
@@ -258,7 +259,11 @@ function modelTurnRequest(
     : undefined;
   // Keep these snapshots on the live turn. Replayed history comes from stored chat messages.
   const turnData = currentTurnDataInPrompt
-    ? currentTurnDataPrompt(redactedMemoryContext, redactedScratchpadContext)
+    ? currentTurnDataPrompt(
+        redactedMemoryContext,
+        redactedScratchpadContext,
+        courseProgressContext && redactSecrets(courseProgressContext, runSecrets),
+      )
     : undefined;
   return {
     botId: bot.id,

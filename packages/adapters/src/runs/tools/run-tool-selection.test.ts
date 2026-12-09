@@ -1,3 +1,4 @@
+import { TEACHING_TOOL_NAMES } from "@rakazo/contracts";
 import { describe, expect, it } from "vitest";
 import { agentConnectionTools } from "../../tools/builtin.tool-definition.js";
 import { isDeferredTool } from "../../tools/builtin-tool-bridge.js";
@@ -182,12 +183,11 @@ describe("teaching tools", () => {
       teaching,
     })
       .map((tool) => tool.name)
-      .filter((name) => name === "quiz" || name === "mark_taught");
+      .filter((name) => TEACHING_TOOL_NAMES.some((teachingTool) => teachingTool === name));
 
   it("offers them only to a course tutor, listed with their schemas", () => {
     expect(offered(false)).toEqual([]);
-    expect(offered(true)).toEqual(["quiz", "mark_taught"]);
-    expect(isDeferredTool("quiz")).toBe(false);
-    expect(isDeferredTool("mark_taught")).toBe(false);
+    expect(offered(true)).toEqual(["quiz", "mark_taught", "record_answer"]);
+    for (const name of TEACHING_TOOL_NAMES) expect(isDeferredTool(name)).toBe(false);
   });
 });

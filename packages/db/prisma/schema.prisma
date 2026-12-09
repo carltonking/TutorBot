@@ -2032,6 +2032,17 @@ model BotConcept {
   /// next lesson is judged on what the tutor wrote after it.
   taughtRunId     String?
   taughtTextStart Int?
+  /// Spaced-review level: raised by unaided correct answers spread over sessions, reset by a miss.
+  level           Int       @default(0)
+  answerCount     Int       @default(0)
+  correctCount    Int       @default(0)
+  lastPracticedAt DateTime?
+  /// When it is next due for review.
+  dueAt           DateTime?
+  /// The latest misconception a wrong or helped answer showed; cleared by a spaced success.
+  misconception   String?
+  /// A question on it was asked and its result is not recorded yet.
+  questionOpenAt  DateTime?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 

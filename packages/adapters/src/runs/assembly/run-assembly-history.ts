@@ -5,6 +5,7 @@ import {
   storedMessageBlocks,
 } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
+import { loadCourseProgressContext } from "../../bots/course-progress-context.js";
 import { loadAgentMemoryContext } from "../../memory/memory-context.js";
 import { latestEndedDate } from "../../memory/memory-expiry.js";
 import { reportRecallFailure } from "../../memory/memory-failures.js";
@@ -242,29 +243,39 @@ export async function loadTurnContext(
           context,
         )
       : Promise.resolve(null);
-  const [discovered, currentTurnImages, memoryContext, scratchpadContext, ticketContext, recalled] =
-    await Promise.all([
-      discoveredPromise,
-      loadCurrentTurnImages(deps, turnBlocks, context),
-      savedContextHidden
-        ? Promise.resolve("")
-        : loadAgentMemoryContext(deps.memory, bot.id, context, {
-            today: latestEndedDate(deps.now?.() ?? new Date()),
-          }),
-      savedContextHidden
-        ? Promise.resolve("")
-        : loadAgentScratchpadContext(deps, {
-            spaceId: run.spaceId,
-            botId: bot.id,
-          }),
-      savedContextHidden || !ticketBoardEnabled
-        ? Promise.resolve(undefined)
-        : loadAgentTicketContext(deps, {
-            spaceId: run.spaceId,
-            text: task.prompt,
-          }),
-      recallPromise,
-    ]);
+  const [
+    discovered,
+    currentTurnImages,
+    memoryContext,
+    scratchpadContext,
+    ticketContext,
+    recalled,
+    courseProgressContext,
+  ] = await Promise.all([
+    discoveredPromise,
+    loadCurrentTurnImages(deps, turnBlocks, context),
+    savedContextHidden
+      ? Promise.resolve("")
+      : loadAgentMemoryContext(deps.memory, bot.id, context, {
+          today: latestEndedDate(deps.now?.() ?? new Date()),
+        }),
+    savedContextHidden
+      ? Promise.resolve("")
+      : loadAgentScratchpadContext(deps, {
+          spaceId: run.spaceId,
+          botId: bot.id,
+        }),
+    savedContextHidden || !ticketBoardEnabled
+      ? Promise.resolve(undefined)
+      : loadAgentTicketContext(deps, {
+          spaceId: run.spaceId,
+          text: task.prompt,
+        }),
+    recallPromise,
+    savedContextHidden
+      ? Promise.resolve(undefined)
+      : loadCourseProgressContext(deps.prisma, bot, deps.now?.() ?? new Date()),
+  ]);
   const semanticMemoryEnabled = Boolean(semanticMemory) && !savedContextHidden;
   let recalledMemory = "";
   let recallSucceeded = false;
@@ -302,6 +313,7 @@ export async function loadTurnContext(
     memoryContext,
     scratchpadContext,
     ticketContext,
+    courseProgressContext,
     semanticMemoryEnabled,
     recalledMemory,
   };

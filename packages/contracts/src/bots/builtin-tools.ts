@@ -21,7 +21,7 @@ export const FEEDBACK_KINDS = ["bug", "feedback"] as const;
 export const FEEDBACK_DESCRIPTION_MAX_LENGTH = 2_000;
 
 /** Offered only to a course tutor. */
-export const TEACHING_TOOL_NAMES = ["quiz", "mark_taught"] as const;
+export const TEACHING_TOOL_NAMES = ["quiz", "mark_taught", "record_answer"] as const;
 
 /** A learner's own tools: teaching, and the assignment sync that writes only their dashboard. */
 export const LEARNER_TOOL_NAMES = [...TEACHING_TOOL_NAMES, ...ASSIGNMENT_TOOL_NAMES] as const;
