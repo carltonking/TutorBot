@@ -82,7 +82,6 @@ function readAssignIndex({ document, url, now, timeZone }: PageParserInput, cour
     const { score, points } = parseScore(gradeText);
     const href = viewLink(link.getAttribute("href"), url);
     const submission = submissionStatus(text(cells[at + 2]));
-    // late/excused: map to those statuses once the contract has them.
     const status: AssignmentStatus =
       score !== undefined || (submission === "unknown" && /\d/.test(gradeText))
         ? "graded"

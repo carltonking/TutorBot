@@ -94,9 +94,8 @@ function readIndex(
     const noSubmission = row.querySelector(
       '.js-score [title="No Submission"], .js-score [data-tooltip]',
     );
-    // late/excused: map to those statuses once the contract has them.
     const status: AssignmentStatus = /\bexcused\b/i.test(scoreText)
-      ? "graded"
+      ? "excused"
       : graded.score !== undefined
         ? "graded"
         : /\bnot yet graded\b/i.test(text(row.querySelector(".js-score .non-screenreader")))
@@ -161,8 +160,7 @@ function envFacts(document: Document) {
 
 function envStatus(submission: Record<string, unknown> | undefined): AssignmentStatus | undefined {
   if (!submission) return undefined;
-  // late/excused: map to those statuses once the contract has them.
-  if (submission.excused === true) return "graded";
+  if (submission.excused === true) return "excused";
   switch (submission.workflow_state) {
     case "graded":
       return "graded";
@@ -219,9 +217,10 @@ function readGrades({ document, url, now, timeZone }: PageParserInput, course: C
     const points = parsed.points ?? Number(scoreText.match(/\/\s*(\d+(?:\.\d+)?)/)?.[1]);
 
     const pills = row.querySelector("td.status")?.innerHTML ?? "";
-    // late/excused: map to those statuses once the contract has them.
-    const fromPage: AssignmentStatus =
-      excused || score !== undefined
+    // A late pill marks work handed in late, so it stays submitted.
+    const fromPage: AssignmentStatus = excused
+      ? "excused"
+      : score !== undefined
         ? "graded"
         : pills.includes("submission-missing-pill")
           ? "missing"

@@ -41,7 +41,7 @@ export function readGoogleClassroom({
     const dueAt = due ? lmsDate(due, now, timeZone) : undefined;
     if (/\bDue\b/i.test(row) && !dueAt) unreadable++;
     const { score, points } = parseScore(row);
-    // late/excused: map to those statuses once the contract has them ("Done late" is submitted).
+    // "Done late" is handed in, so it reads as submitted.
     const parsed = parseStatus(row);
     const status: AssignmentStatus =
       score !== undefined || /\breturned\b/i.test(row)

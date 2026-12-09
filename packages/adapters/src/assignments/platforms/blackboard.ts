@@ -70,7 +70,6 @@ function readItems(
     const dueAt = due ? lmsDate(due, now, timeZone) : undefined;
     if (/\bDue\b/i.test(row) && !dueAt) unreadable++;
     const { score, points } = parseScore(row);
-    // late/excused: map to those statuses once the contract has them.
     const status: AssignmentStatus = score !== undefined ? "graded" : parseStatus(row);
     const link$ = ownPageLink(href, url, KEPT_PARAMS);
     readings.push({

@@ -82,7 +82,7 @@ describe("readCanvas assignments index", () => {
     expect(index(rows).readings.map((r) => [r.status, r.score])).toEqual([
       ["graded", 8],
       ["submitted", undefined],
-      ["graded", undefined],
+      ["excused", undefined],
       ["not_started", undefined],
     ]);
   });
@@ -207,7 +207,7 @@ describe("readCanvas grades page", () => {
       dueAt: "2026-12-02T04:59:00.000Z",
     });
     expect(readings[1]).toMatchObject({ status: "missing", dueAt: "2026-12-04T04:59:00.000Z" });
-    expect(readings[2]).toMatchObject({ status: "graded", type: "quiz" });
+    expect(readings[2]).toMatchObject({ status: "excused", type: "quiz" });
   });
 
   it("falls back to the table text when the embedded data is unreadable", () => {

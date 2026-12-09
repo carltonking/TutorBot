@@ -28,8 +28,7 @@ function submissionStatus(submission: unknown): {
 } {
   if (!isRecord(submission)) return { status: "unknown" };
   const score = num(submission.score);
-  // late/excused: map to those statuses once the contract has them.
-  if (submission.excused === true) return { status: "graded" };
+  if (submission.excused === true) return { status: "excused" };
   if (submission.missing === true) return { status: "missing" };
   switch (submission.workflow_state) {
     case "graded":
@@ -113,15 +112,16 @@ function fromPlanner(items: unknown[], page: PageParserInput) {
     if (!kind || !plannableId || !title) continue;
     const marks = isRecord(item.submissions) ? item.submissions : {};
     const override = isRecord(item.planner_override) ? item.planner_override : {};
-    // late/excused: map to those statuses once the contract has them.
     const status: AssignmentStatus =
-      marks.excused === true || marks.graded === true
-        ? "graded"
-        : marks.missing === true
-          ? "missing"
-          : marks.needs_grading === true || override.marked_complete === true
-            ? "submitted"
-            : "unknown";
+      marks.excused === true
+        ? "excused"
+        : marks.graded === true
+          ? "graded"
+          : marks.missing === true
+            ? "missing"
+            : marks.needs_grading === true || override.marked_complete === true
+              ? "submitted"
+              : "unknown";
     const dueAt = parseDate(str(plannable.due_at) ?? str(item.plannable_date));
     const points = num(plannable.points_possible);
     const href = ownPageLink(str(item.html_url), page.url);

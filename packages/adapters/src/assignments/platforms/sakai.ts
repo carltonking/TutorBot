@@ -75,7 +75,6 @@ export function readSakai({
     const gradeCell = text(row.querySelector('td[headers="grade"]'));
     const { score, points } = parseScore(gradeCell);
     const statusText = text(row.querySelector('td[headers="status"]'));
-    // late/excused: map to those statuses once the contract has them.
     const status: AssignmentStatus =
       score !== undefined || /\breturned\b/i.test(statusText) ? "graded" : parseStatus(statusText);
     const saved = ownPageLink(href, url, KEPT_PARAMS);

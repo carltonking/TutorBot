@@ -42,7 +42,6 @@ export function readSchoology({
     const dueAt = due ? lmsDate(due, now, timeZone) : undefined;
     if (/\bDue\b/i.test(row) && !dueAt) unreadable++;
     const { score, points } = parseScore(row);
-    // late/excused: map to those statuses once the contract has them.
     const status = score !== undefined ? "graded" : parseStatus(row);
     const saved = ownPageLink(href, url);
     readings.push({

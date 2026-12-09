@@ -67,7 +67,7 @@ describe("Canvas JSON", () => {
       ["assignment:11", "graded", "homework"],
       ["assignment:12", "missing", "homework"],
       ["quiz:5", "submitted", "quiz"],
-      ["discussion:8", "graded", "discussion"],
+      ["discussion:8", "excused", "discussion"],
     ]);
     expect(result?.readings[0]).toMatchObject({
       score: 9,

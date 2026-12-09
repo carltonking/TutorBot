@@ -23,7 +23,7 @@ export const assignmentTools: ConnectorTool[] = [
   {
     name: SYNC_ASSIGNMENTS_PAGE_TOOL,
     description:
-      "Save the assignment list open in your browser to the learner's Assignments dashboard, read by the built-in reader for Gradescope, WebAssign, Brightspace, MindTap, Cengage and Pearson lists. Open a course's assignment list first. If it says the page isn't one it reads, read the page and use save_assignments.",
+      "Save the assignment list open in your browser to the learner's Assignments dashboard, read by the built-in reader for Canvas, Brightspace, Moodle, Blackboard, Sakai, Schoology, Google Classroom, Gradescope, WebAssign, MindTap, Cengage and Pearson lists. Open a course's assignment list first. A warning may name a page with fuller data to open and read next. If it says the page isn't one it reads, read the page and use save_assignments.",
     inputSchema: { type: "object", properties: {} },
   },
   {
