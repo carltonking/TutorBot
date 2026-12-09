@@ -246,7 +246,7 @@ describe("Pi model catalog", () => {
         { provider: "openai-codex", id: "gpt-6.1-sol" },
         { provider: "openai", id: "gpt-6-luna" },
         { provider: "openrouter", id: "anthropic/claude-haiku-5.5" },
-        { provider: "anthropic", id: "claude-haiku-5-5" },
+        { provider: "anthropic", id: "claude-sonnet-5-5" },
       ]),
     );
     for (const provider of ["openai-codex", "openai", "openrouter", "anthropic"]) {

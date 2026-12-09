@@ -66,6 +66,7 @@ function executorFixture(
       }),
       findMany: async () => [],
     },
+    botSource: { count: async () => 0 },
     attempt: {
       create: async () => ({ id: "attempt" }),
       update: vi.fn(),
