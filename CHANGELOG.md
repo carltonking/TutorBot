@@ -6,6 +6,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.25] - 2026-12-09
+
+### Added
+
+- Course tutors now manage their class. After a sync, a tutor posts one short update in its chat when an assignment is added, a due date moves or a grade is posted, and reminds you the day before and three hours before open work is due. Overnight is quiet, and each tutor's settings has a switch to turn this off.
+- Answering a multiple-choice question shows at once whether you were right, the correct answer and why. Every question also offers "Explain this first", which makes the tutor explain before it asks anything else.
+- Tutors track what you have practiced and bring each idea back for review after one, three, seven, sixteen and thirty-five days.
+- Mark an assignment done yourself from its details.
+- The Counselor can ask to add a school site it finds your course work on. Nothing is added until you confirm the card that names the site.
+- School sites now name Gradescope, WebAssign, Cengage and Pearson, and the sync knows more homework sites, including McGraw Hill Connect, ALEKS, WileyPLUS, zyBooks, Top Hat, Achieve and Perusall.
+
+### Changed
+
+- Tutors teach differently: short turns, a quick check of what you already know, every symbol and term defined, feedback on every answer, questions you answer in your own words, and your real deadlines first when an exam or due date is close. Existing tutors pick this up unless you edited their instructions. `docs/teaching.md` describes the method and the research behind it.
+- A sync that could not read every site now says so on the Dashboard and names the sites it missed, instead of reporting success.
+- Setting the sync to run more than twelve times a day states the daily cost first.
+- Courses no longer carry their own colours.
+
+### Fixed
+
+- Two syncs no longer run at the same time, and a failed scheduled sync shows on the Dashboard.
+- An assignment keeps one row when its title or link changes between syncs, instead of appearing twice.
+- More Brightspace and WebAssign due dates and statuses are read, and Brightspace category headings are no longer saved as assignments.
+- The sync's page reader no longer fails on a page that has not finished loading.
+- The Vault's editor can no longer save a login with no fields.
+
 ## [0.17.24] - 2026-12-09
 
 ### Fixed
