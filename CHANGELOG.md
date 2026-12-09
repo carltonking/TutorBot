@@ -20,14 +20,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - Tutors teach differently: short turns, a quick check of what you already know, every symbol and term defined, feedback on every answer, questions you answer in your own words, and your real deadlines first when an exam or due date is close. Existing tutors pick this up unless you edited their instructions. `docs/teaching.md` describes the method and the research behind it.
-- A sync that could not read every site now says so on the Dashboard and names the sites it missed, instead of reporting success.
+- A sync that did not record a read of every saved site now says so on the Dashboard and lists the sites without a recorded read, instead of reporting success. A site saved under a different address from the one its pages are read at can be listed even though it was read.
 - Setting the sync to run more than twelve times a day states the daily cost first.
 - Courses no longer carry their own colours.
 
 ### Fixed
 
 - Two syncs no longer run at the same time, and a failed scheduled sync shows on the Dashboard.
-- An assignment keeps one row when its title or link changes between syncs, instead of appearing twice.
+- An assignment usually keeps one row when its title or link changes between syncs, instead of appearing twice. An assignment that was renamed and had already closed can still appear twice.
 - More Brightspace and WebAssign due dates and statuses are read, and Brightspace category headings are no longer saved as assignments.
 - The sync's page reader no longer fails on a page that has not finished loading.
 - The Vault's editor can no longer save a login with no fields.

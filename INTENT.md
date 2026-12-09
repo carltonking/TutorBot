@@ -10,17 +10,17 @@
 ## 2. Their workflow today, and with your product
 
 - **Today (before):** the student pastes a question into a general chatbot. They re-upload the slides or readings every time, because the chat doesn't remember them. The answers come from random sources on the web, so they can differ from what the professor taught. The chatbot hands over the answer instead of teaching, and it never learns how this student studies. Deadlines and course email live somewhere else entirely.
-- **With your product (after):** the student sets up once. The Counselor creates a tutor for each class, and the student uploads that class's materials to it. From then on, each tutor teaches only from those files and cites the slide or page. It explains before it quizzes, makes the student work through problems instead of handing over answers, and remembers how the student likes to learn. The Counselor stays on in the background: it plans study sessions from the calendar, and it flags deadlines and school email.
+- **With your product (after):** the student sets up once. The Counselor creates a tutor for each class, and the student uploads that class's materials to it. From then on, each tutor teaches only from those files and cites the slide or page. It teaches in short turns, makes the student work through problems instead of handing over answers, gives a verdict on every answer, brings ideas back for review on later days, and remembers how the student likes to learn. The Counselor stays on in the background: it plans study sessions from the calendar, and it flags deadlines and school email.
 
 ## 3. Your core claim
 
-Given a course's own materials, a TutorBot tutor teaches the concept the way the professor taught it, with a citation to the slide or page, before asking a single question. A plain chatbot given the same request jumps to answers or quizzes and cites nothing.
+Given a course's own materials, a TutorBot tutor teaches the concept the way the professor taught it, in short turns with a citation to the slide or page. It opens a new concept with one quick question to find where the student is, unless the student says they are new to it or asks to be taught first. The question comes first because trying a question before learning helps, even when the student gets it wrong, and because it keeps the tutor from re-teaching what the student already knows ([the evidence](docs/teaching.md)). A tutor is also told that a teaching preference the student saves, such as being taught before being asked, wins over this default, and it answers a student's own question before asking another. A plain chatbot given the same request jumps to answers or quizzes and cites nothing.
 
 ## 4. Why not just use a plain AI chat?
 
 - **It remembers the course.** Materials are uploaded once per tutor, reviewed automatically, and searched every time. Nothing gets pasted again.
 - **It teaches from your professor's material, not the web.** Every claim is cited to the page or slide it came from.
-- **It teaches instead of answering, and code enforces it.** A tutor can't quiz on a concept it hasn't taught (`mark_taught` must come first), and every answer gets a right-or-wrong verdict before the tutor moves on. A plain chat can only be asked nicely.
+- **It teaches instead of answering, and code enforces it.** A tutor can't ask for practice on a concept it hasn't taught or the student hasn't yet answered correctly, and it can't ask a new question until it has replied to the student's last answer. A multiple-choice pick is judged on its card, so that verdict doesn't depend on the model. A plain chat can only be asked nicely.
 - **It remembers you.** Teaching preferences you give any tutor are shared with every tutor, including future ones.
 - **It's always on.** The Counselor watches deadlines, the calendar and school email, and tells you when to study.
 - **One specialist per course,** managed by one advisor, instead of one general assistant.

@@ -67,7 +67,7 @@ You pay the provider directly for what you use. TutorBot does not charge you, bu
 
 1. Open the **Counselor** and tell it your school and the classes you are taking. It creates a tutor for each class.
 2. Open a tutor and add your course files under **Sources**. The tutor teaches from them.
-3. Ask the tutor to teach a topic. It explains it with examples, then checks your understanding.
+3. Ask the tutor to teach a topic. It starts with a quick question to see what you know (say so if you would rather be taught first), then teaches in short steps and tells you whether each answer was right.
 
 The [course tutor walkthrough](../examples/tutorbot/README.md) goes through this in more detail.
 

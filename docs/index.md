@@ -10,7 +10,7 @@ An AI tutor for every class a college student takes: each one teaches from that 
 
 **Today:** a student pastes questions into a general chatbot. They upload the slides again for every question, get answers drawn from the web instead of what the professor taught, and receive the answer instead of being taught. The chatbot never remembers how they study.
 
-**With TutorBot:** the student uploads each course's materials once. The course's tutor teaches from those files with citations, explains before it quizzes, and adapts to how the student learns. The Counselor plans study sessions and flags deadlines.
+**With TutorBot:** the student uploads each course's materials once. The course's tutor teaches from those files with citations, teaches in short turns and checks what the student already knows, and adapts to how the student learns. The Counselor plans study sessions and flags deadlines.
 
 ## See it work
 
@@ -21,14 +21,14 @@ An AI tutor for every class a college student takes: each one teaches from that 
 ## How it works
 
 1. **In:** the student uploads a course's slides, readings and notes (PDF, PowerPoint, Word and more) to that course's tutor. New files are read and reviewed automatically.
-2. **The AI:** the tutor finds the relevant material by meaning and by keywords, explains the concept with two worked examples, and cites the page or slide.
-3. **What code checks:** the app refuses to let a tutor quiz on a concept until it has explained it with Example 1 and Example 2 and recorded it as taught. The app also makes the tutor say Correct or Not quite, with the right answer, before its next question. A model on its own skips straight to quizzing or moves on without a verdict.
+2. **The AI:** the tutor finds the relevant material by meaning and by keywords, teaches one idea at a time with a worked example, defines each term it uses, and cites the page or slide. It opens a new concept with one quick question unless the student says they are new to it or asks to be taught first.
+3. **What code checks:** the app refuses a practice question on a concept the tutor has not taught and the student has not answered correctly, and refuses a new question until the tutor has replied to the student's last answer. A multiple-choice pick is judged on its card, which shows the right option and why. Each answer is recorded, and concepts come back for review after 1, 3, 7, 16 and 35 days. A model on its own skips straight to quizzing or moves on without a verdict. [How tutors teach](teaching.md) has the method and the research behind it.
 4. **Where a person approves:** anything that leaves the app (sending or deleting email, spending money) waits for the student's approval. Logins are kept in the encrypted Vault, and the bot fills them into a site's sign-in page without being shown their values. A site the student signs in to with Google or their school's SSO is saved by its address only, and the student signs in themselves when the bot hands over its browser.
 5. **Out:** a student who has been taught the material their professor taught, practiced it, and been told exactly where they went wrong.
 
 ## Evidence
 
-Baseline: a plain AI chat (Claude Sonnet 5.5, no tools) with the professor's slides pasted in, which is what a student does today. Both ran on the real lecture slides "PODS12: Decision trees" from NYU Principles of Data Science II. The full log is in [TEST_LOG.md](https://github.com/gen-ai-lab-f26/TutorBot/blob/main/TEST_LOG.md).
+These checks were run on December 8, before the teaching method changed in 0.17.25, when tutors taught a concept with two worked examples before a check-in. Baseline: a plain AI chat (Claude Sonnet 5.5, no tools) with the professor's slides pasted in, which is what a student does today. Both ran on the real lecture slides "PODS12: Decision trees" from NYU Principles of Data Science II. The full log is in [TEST_LOG.md](https://github.com/gen-ai-lab-f26/TutorBot/blob/main/TEST_LOG.md).
 
 | Check | Baseline | TutorBot |
 | --- | --- | --- |
@@ -74,7 +74,7 @@ Tutors now teach before quizzing and give a verdict on every answer, both enforc
 
 Shipped versions 0.17.12 to 0.17.15 for the demo:
 - **Assignments dashboard:** courses, what's due, overdue and completed, a next step, and a link to an assignment where the site gives one. The Counselor keeps it in sync from the student's school sites, and submitted or graded work is marked complete automatically.
-- **School sites:** Canvas, Google Classroom, Brightspace, Blackboard, Moodle and Schoology can be saved, signed in once for every bot. Brightspace, Gradescope, WebAssign, Cengage MindTap and Pearson have built-in readers; the Counselor itself reads any other site.
+- **School sites:** Canvas, Google Classroom, Brightspace, Blackboard, Moodle and Schoology can be saved, signed in once for every bot. Some sites have a built-in reader, and the Counselor itself reads the others.
 - **Code editor in the chat:** runs Python, JavaScript, TypeScript, Java, C, C++ and SQL on the bot's computer.
 - **Tutors that draw:** diagrams, graphs and interactive figures.
 - **Linked course folders** that stay in sync.
@@ -84,9 +84,12 @@ Shipped versions 0.17.12 to 0.17.15 for the demo:
 ### Dashboard sync · December 8 to 9
 
 Shipped versions 0.17.17 to 0.17.25:
-- **Self-updating Dashboard:** it syncs every 2 hours and when opened, signing in with the logins the Counselor saved and asking only when a site needs Duo, a CAPTCHA or a login it doesn't have.
+- **Self-updating Dashboard:** it syncs every 2 hours and when opened if a sync is due, signing in with the logins the Counselor saved and asking only when a site needs Duo, a CAPTCHA or a login it doesn't have.
 - **Google and SSO sites:** a site signed in to with Google or the school's SSO is saved by its address only, and the Counselor hands over its browser when it needs the student to sign in.
 - **Sync fixes:** web pages are read directly on a Mac again, the Dashboard fills in where the Counselor reads the screen, slow pages are tried again instead of skipped, announcements that list several assignments are saved separately, and the sync's report names each site as synced, skipped or failed.
+- **Honest sync and done work:** when a sync did not read every saved site, the Dashboard says **Not synced** and names them. You can mark work done from its row or its details.
+- **Class updates and reminders:** after a sync, a course's tutor posts in its chat when work is added, a due date moves, a grade is posted or work is marked missing, and reminds you the day before and three hours before open work is due. Nothing is sent between 10 PM and 8 AM, and a switch in the tutor's settings turns it off.
+- **A new teaching method:** short turns, a quick check of what you know first, and a verdict on every answer. A multiple-choice pick is judged on its card, every quiz question has **Explain this first**, and concepts come back for review after 1, 3, 7, 16 and 35 days. See [How tutors teach](teaching.md).
 - **Other fixes:** a tutor's chart no longer comes out blank when a value is a formula, and Continue with Google signs in to an account made with the same email address.
 
 Next: outside testers installing it without help, reading scanned slides, group study sessions with classmates, and a hosted version that doesn't need a model key.
