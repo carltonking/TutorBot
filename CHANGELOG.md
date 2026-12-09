@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.24] - 2026-12-09
+
+### Fixed
+
+- The Dashboard's sync tries a slow page again instead of skipping the site, so Cengage and Brightspace no longer drop out when they load slowly.
+- Assignments posted together in one announcement or syllabus are saved separately instead of merging into one.
+- The sync's report names each site as synced, skipped or failed.
+
 ## [0.17.23] - 2026-12-08
 
 ### Changed
