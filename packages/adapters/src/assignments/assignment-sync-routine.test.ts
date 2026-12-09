@@ -1,10 +1,17 @@
 import { COLLEGE_COUNSELOR_SPAWN_KEY } from "@rakazo/contracts";
-import { ASSIGNMENT_SYNC_ROUTINE_NAME, ASSIGNMENT_SYNC_ROUTINE_PROMPT } from "@rakazo/core";
+import {
+  ASSIGNMENT_SYNC_ROUTINE_NAME,
+  ASSIGNMENT_SYNC_ROUTINE_PROMPT,
+  assignmentSyncScheduleCostPrompt,
+} from "@rakazo/core";
 import { describe, expect, it, vi } from "vitest";
 import { createRunExecutor } from "../runs/executor/executor.js";
 
 /** The Counselor's sync routine, due now, still holding a prompt an earlier release stored. */
-function scheduledSync(sync: { state: string; runId: string | null } | null = null) {
+function scheduledSync(
+  sync: { state: string; runId: string | null; costNotedRuns?: number } | null = null,
+  crons = ["0 */2 * * *"],
+) {
   const scheduledAt = new Date(Date.now() - 1_000);
   const routine = {
     id: "routine-1",
@@ -13,7 +20,7 @@ function scheduledSync(sync: { state: string; runId: string | null } | null = nu
     userId: "student-1",
     name: ASSIGNMENT_SYNC_ROUTINE_NAME,
     prompt: "An older sync prompt",
-    crons: ["0 */2 * * *"],
+    crons,
     timezone: "UTC",
     active: true,
     nextRunAt: scheduledAt,
@@ -99,5 +106,28 @@ describe("a scheduled assignment sync", () => {
     await wake();
     expect(tx.run.create).not.toHaveBeenCalled();
     expect(tx.assignmentSync.upsert).not.toHaveBeenCalled();
+  });
+
+  it("tells the student once what a faster schedule set before costs were told costs a day", async () => {
+    const { wake, tx } = scheduledSync(null, ["*/30 * * * *"]);
+    await wake();
+    expect(tx.task.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        prompt: ASSIGNMENT_SYNC_ROUTINE_PROMPT + assignmentSyncScheduleCostPrompt(48),
+      }),
+    });
+    expect(tx.assignmentSync.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ update: { costNotedRuns: 48 } }),
+    );
+  });
+
+  it("says nothing of a schedule's cost the student already heard", async () => {
+    const { wake, tx } = scheduledSync({ state: "done", runId: null, costNotedRuns: 48 }, [
+      "*/30 * * * *",
+    ]);
+    await wake();
+    expect(tx.task.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ prompt: ASSIGNMENT_SYNC_ROUTINE_PROMPT }),
+    });
   });
 });

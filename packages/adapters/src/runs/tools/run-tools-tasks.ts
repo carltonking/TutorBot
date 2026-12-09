@@ -3,7 +3,9 @@ import type { FleetCardSummary } from "../../approvals/approval-ask.js";
 import { approvalDetailLength, MAX_APPROVAL_SUMMARY_LENGTH } from "../../approvals/approval-ask.js";
 import {
   assignmentSyncCostNote,
+  cronRunsPerDay,
   isAssignmentSyncRoutine,
+  noteAssignmentSyncCost,
 } from "../../assignments/assignment-sync.js";
 import {
   desktopGuardApplies,
@@ -349,10 +351,17 @@ export async function withSyncCost<T extends object>(ctx: RunContext, result: T)
     return result;
   const routine = await ctx.deps.prisma.routine.findFirst({
     where: { id: saved.routineId, botId: ctx.bot.id, active: true },
-    select: { crons: true, timezone: true },
+    select: { crons: true, timezone: true, spaceId: true, userId: true },
   });
   const costNote = routine && assignmentSyncCostNote(routine.crons, routine.timezone);
-  return costNote ? { ...result, costNote } : result;
+  if (!costNote) return result;
+  // Heard here, so the next scheduled run doesn't tell it again.
+  await noteAssignmentSyncCost(
+    ctx.deps.prisma,
+    { spaceId: routine.spaceId, userId: routine.userId },
+    cronRunsPerDay(routine.crons, routine.timezone, new Date()),
+  );
+  return { ...result, costNote };
 }
 
 function routinesTarget(ctx: RunContext, name: string, args: Record<string, unknown>) {

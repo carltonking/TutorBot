@@ -2204,6 +2204,8 @@ model AssignmentSync {
   lastSyncedAt DateTime?
   /// Each site the sync covers and when a run last read it (AssignmentSyncSites).
   sites        Json?
+  /// The runs a day of the schedule whose cost the student was last told, so it is told once.
+  costNotedRuns Int?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 

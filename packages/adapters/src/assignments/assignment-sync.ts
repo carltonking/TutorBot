@@ -23,6 +23,7 @@ import {
   ASSIGNMENT_SYNC_ROUTINE_PROMPT,
   assignmentPlatformName,
   assignmentSyncDailyCost,
+  assignmentSyncScheduleCostPrompt,
   isOneShotRoutineCron,
   nextCronDate,
   syncSiteFor,
@@ -135,6 +136,40 @@ export function assignmentSyncCostNote(
   const runs = cronRunsPerDay(crons, timezone, from);
   if (runs <= ASSIGNMENT_SYNC_DEFAULT_RUNS_PER_DAY) return undefined;
   return `This runs the assignment sync about ${runs} times a day, about ${assignmentSyncDailyCost(runs)} of model usage a day (every 2 hours is about ${assignmentSyncDailyCost(ASSIGNMENT_SYNC_DEFAULT_RUNS_PER_DAY)}). Tell the learner this daily cost when you confirm the change.`;
+}
+
+/**
+ * Records that the student heard what this schedule costs, so neither the schedule tool nor a
+ * scheduled run tells them again until it changes.
+ */
+export async function noteAssignmentSyncCost(
+  prisma: Pick<PrismaClient, "assignmentSync">,
+  owner: AssignmentOwner,
+  runsPerDay: number,
+): Promise<void> {
+  await prisma.assignmentSync.upsert({
+    where: { spaceId_userId: owner },
+    create: { ...owner, costNotedRuns: runsPerDay },
+    update: { costNotedRuns: runsPerDay },
+  });
+}
+
+/**
+ * What a scheduled sync run adds to its task once: the daily cost of a schedule that runs more
+ * often than the default and whose cost the student has not heard, such as one set before the
+ * schedule tool gave costs. Empty otherwise.
+ */
+export async function assignmentSyncCostReminder(
+  tx: Pick<PrismaClient, "assignmentSync">,
+  owner: AssignmentOwner,
+  routine: { crons: readonly string[]; timezone: string },
+  from = new Date(),
+): Promise<string> {
+  const runs = cronRunsPerDay(routine.crons, routine.timezone, from);
+  if (runs <= ASSIGNMENT_SYNC_DEFAULT_RUNS_PER_DAY) return "";
+  if ((await getAssignmentSync(tx, owner))?.costNotedRuns === runs) return "";
+  await noteAssignmentSyncCost(tx, owner, runs);
+  return assignmentSyncScheduleCostPrompt(runs);
 }
 
 /**

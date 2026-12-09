@@ -237,21 +237,29 @@ describe("routine tools on a bot this bot manages", () => {
 
 describe("the assignment sync's schedule", () => {
   function counselor(spawnKey: string | null, crons: string[]) {
-    const findFirst = vi.fn(async () => ({ crons, timezone: "UTC" }));
+    const findFirst = vi.fn(async () => ({
+      crons,
+      timezone: "UTC",
+      spaceId: "space-1",
+      userId: "student-1",
+    }));
+    const upsert = vi.fn(async () => ({}));
     const ctx = {
       bot: { id: "counselor-1", spawnKey },
-      deps: { prisma: { routine: { findFirst } } },
+      deps: { prisma: { routine: { findFirst }, assignmentSync: { upsert } } },
     } as unknown as RunContext;
-    return { ctx, findFirst };
+    return { ctx, findFirst, upsert };
   }
   const saved = { ok: true as const, routineId: "routine-1", name: ASSIGNMENT_SYNC_ROUTINE_NAME };
 
   it("states the daily cost when the Counselor sets the sync to run more often", async () => {
-    const { ctx, findFirst } = counselor(COLLEGE_COUNSELOR_SPAWN_KEY, ["*/30 * * * *"]);
+    const { ctx, findFirst, upsert } = counselor(COLLEGE_COUNSELOR_SPAWN_KEY, ["*/30 * * * *"]);
     expect(await withSyncCost(ctx, saved)).toEqual({
       ...saved,
       costNote: expect.stringContaining("about 48 times a day, about $5.52 of model usage a day"),
     });
+    // Heard now, so the next scheduled run does not tell it again.
+    expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ update: { costNotedRuns: 48 } }));
     expect(findFirst).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: "routine-1", botId: "counselor-1", active: true } }),
     );
