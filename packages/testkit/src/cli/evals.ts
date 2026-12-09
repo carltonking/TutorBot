@@ -106,6 +106,12 @@ import {
 } from "../evals/suites/tool-choice.js";
 import { TOOL_CHOICE_CASES } from "../evals/suites/tool-choice-cases.js";
 import {
+  TUTORING_EVAL_CASES,
+  TUTORING_FIXTURE_VERSION,
+  TUTORING_JUDGE_CALIBRATION,
+  TUTORING_JUDGE_VERSION,
+} from "../evals/suites/tutoring.js";
+import {
   WEBHOOK_SILENCE_EVAL_CASES,
   WEBHOOK_SILENCE_FIXTURE_VERSION,
   WEBHOOK_SILENCE_JUDGE_CALIBRATION,
@@ -250,6 +256,11 @@ async function main() {
       cases: TOOL_CHOICE_CASES,
       fixtureVersion: TOOL_CHOICE_FIXTURE_VERSION,
       judge: { version: TOOL_CHOICE_JUDGE_VERSION, calibration: TOOL_CHOICE_JUDGE_CALIBRATION },
+    },
+    tutoring: {
+      cases: TUTORING_EVAL_CASES,
+      fixtureVersion: TUTORING_FIXTURE_VERSION,
+      judge: { version: TUTORING_JUDGE_VERSION, calibration: TUTORING_JUDGE_CALIBRATION },
     },
     "bot-files": { cases: BOT_FILES_EVAL_CASES, fixtureVersion: BOT_FILES_FIXTURE_VERSION },
     pages: { cases: PAGES_EVAL_CASES, fixtureVersion: PAGES_FIXTURE_VERSION },
