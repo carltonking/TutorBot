@@ -126,6 +126,14 @@ export async function syncAssignmentsNow(
   const { timezone, whenDue } = input;
   // Only the caller's own rows: the actor carries more than the dashboard's owner.
   const owner = { spaceId: actor.spaceId, userId: actor.userId };
+  if (timezone) {
+    // Pages that name no time zone are read in the student's, so fill an empty one as the shell
+    // does (preferences.adoptTimezone): one conditional statement, so a saved choice always wins.
+    await deps.prisma.user.updateMany({
+      where: { id: actor.userId, timezone: null },
+      data: { timezone },
+    });
+  }
   const counselor = await findCounselor(deps.prisma, owner);
   if (!counselor) {
     if (whenDue) return assignmentSyncStatus(deps.prisma, owner);

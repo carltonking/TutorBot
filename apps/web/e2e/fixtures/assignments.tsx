@@ -133,6 +133,7 @@ const SYNC_OK = {
   reason: null,
   startedAt: stamp,
   lastSyncedAt: stamp,
+  sites: [],
   hasSchoolSites: true,
   counselorBotId: "bot-counselor",
 };

@@ -2,6 +2,7 @@ import type { AssignmentReading } from "@rakazo/core";
 import { assignmentCourseKey, assignmentSourceKey } from "@rakazo/core";
 import type { Prisma, PrismaClient } from "../database/client.js";
 import { isUniqueViolation } from "../database/prisma-errors.js";
+import { lockAssignmentSync } from "./assignment-sync-sites.js";
 
 /** Whose dashboard: a student in one Space. Every read and write is limited to it. */
 export interface AssignmentOwner {
@@ -222,8 +223,7 @@ export async function claimAssignmentSync<Tx extends Pick<PrismaClient, "assignm
 ): Promise<boolean> {
   return prisma.$transaction(async (tx) => {
     // Held until this transaction ends; only this student's syncs wait on it.
-    await (tx as unknown as Pick<PrismaClient, "$executeRaw">).$executeRaw`
-      SELECT pg_advisory_xact_lock(hashtextextended(${`assignment-sync:${owner.spaceId}:${owner.userId}`}, 0))`;
+    await lockAssignmentSync(tx as unknown as Pick<PrismaClient, "$executeRaw">, owner);
     if (await isRunning(tx)) return false;
     await startAssignmentSync(tx, owner, null, now);
     return true;

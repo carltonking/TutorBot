@@ -1,0 +1,103 @@
+import { COLLEGE_COUNSELOR_SPAWN_KEY } from "@rakazo/contracts";
+import { ASSIGNMENT_SYNC_ROUTINE_NAME, ASSIGNMENT_SYNC_ROUTINE_PROMPT } from "@rakazo/core";
+import { describe, expect, it, vi } from "vitest";
+import { createRunExecutor } from "../runs/executor/executor.js";
+
+/** The Counselor's sync routine, due now, still holding a prompt an earlier release stored. */
+function scheduledSync(sync: { state: string; runId: string | null } | null = null) {
+  const scheduledAt = new Date(Date.now() - 1_000);
+  const routine = {
+    id: "routine-1",
+    spaceId: "space-1",
+    botId: "counselor-1",
+    userId: "student-1",
+    name: ASSIGNMENT_SYNC_ROUTINE_NAME,
+    prompt: "An older sync prompt",
+    crons: ["0 */2 * * *"],
+    timezone: "UTC",
+    active: true,
+    nextRunAt: scheduledAt,
+    watch: null,
+  };
+  const tx = {
+    $queryRaw: vi.fn(async () => []),
+    $executeRaw: vi.fn(async () => 1),
+    space: { findUnique: vi.fn(async () => null) },
+    computerExecutionLease: { findMany: vi.fn(async () => []) },
+    computer: { findMany: vi.fn(async () => []) },
+    routine: {
+      updateMany: vi.fn(async () => ({ count: 1 })),
+      update: vi.fn(async () => ({})),
+      findUnique: vi.fn(async () => ({
+        prompt: routine.prompt,
+        modelProvider: null,
+        modelId: null,
+        thinkingLevel: null,
+      })),
+    },
+    run: {
+      // Sync now's run, still at work; no earlier tick of this timer is.
+      findFirst: vi.fn(async ({ where }: { where: { id?: string } }) =>
+        where.id === "sync-now-run" ? { status: "running" } : null,
+      ),
+      findMany: vi.fn(async () => []),
+      findUnique: vi.fn(async () => null),
+      create: vi.fn(async () => ({ id: "scheduled-run", taskId: "task-1" })),
+    },
+    task: { create: vi.fn(async () => ({ id: "task-1" })) },
+    assignmentSync: {
+      findUnique: vi.fn(async () => sync && { ...sync, startedAt: new Date() }),
+      upsert: vi.fn(async () => ({})),
+    },
+  };
+  const prisma = {
+    user: { findUnique: vi.fn(async () => null) },
+    routine: { findUnique: vi.fn(async () => routine) },
+    bot: {
+      findUnique: vi.fn(async () => ({
+        id: "counselor-1",
+        spawnKey: COLLEGE_COUNSELOR_SPAWN_KEY,
+        thread: { id: "thread-1" },
+      })),
+    },
+    agentSkill: { findMany: vi.fn(async () => []) },
+    $transaction: vi.fn(async (work: (client: unknown) => Promise<unknown>) => work(tx)),
+  };
+  const executor = createRunExecutor({
+    prisma,
+    jobs: { enqueue: vi.fn(async () => undefined), cancel: vi.fn(), close: vi.fn() },
+    events: { append: vi.fn(), publishSpaceChange: vi.fn(async () => undefined) },
+  } as unknown as Parameters<typeof createRunExecutor>[0]);
+  return { wake: () => executor.wakeRoutine(routine.id, scheduledAt.toISOString()), tx };
+}
+
+describe("a scheduled assignment sync", () => {
+  it("runs on this release's prompt and stores it, without waiting for the dashboard", async () => {
+    const { wake, tx } = scheduledSync();
+    await wake();
+    expect(tx.routine.update).toHaveBeenCalledWith({
+      where: { id: "routine-1" },
+      data: { prompt: ASSIGNMENT_SYNC_ROUTINE_PROMPT },
+    });
+    expect(tx.task.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ prompt: ASSIGNMENT_SYNC_ROUTINE_PROMPT }),
+    });
+  });
+
+  it("shows the sync running with its run from the moment the run is queued", async () => {
+    const { wake, tx } = scheduledSync();
+    await wake();
+    expect(tx.assignmentSync.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        update: expect.objectContaining({ state: "running", runId: "scheduled-run" }),
+      }),
+    );
+  });
+
+  it("starts no second run while Sync now's run is still at work", async () => {
+    const { wake, tx } = scheduledSync({ state: "running", runId: "sync-now-run" });
+    await wake();
+    expect(tx.run.create).not.toHaveBeenCalled();
+    expect(tx.assignmentSync.upsert).not.toHaveBeenCalled();
+  });
+});

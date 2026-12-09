@@ -187,11 +187,37 @@ function SyncControls({
   );
 }
 
-/** What the sync needs from the student, if anything: a failure or a site waiting for sign-in. */
-function SyncNotice({ sync, syncNow }: { sync: AssignmentSyncStatus; syncNow: SyncNow }) {
-  const { t } = useLingui();
+/**
+ * What the sync needs from the student, if anything: a failure, sites the last sync missed, or a
+ * site waiting for sign-in.
+ */
+function SyncNotice({
+  sync,
+  now,
+  syncNow,
+}: {
+  sync: AssignmentSyncStatus;
+  now: Date;
+  syncNow: SyncNow;
+}) {
+  const { t, i18n } = useLingui();
   if (syncNow.error)
     return <Notice tone="error">{errorText(syncNow.error, t`Could not start a sync.`)}</Notice>;
+  const missed = sync.state === "partial" ? sync.sites.filter((site) => !site.synced) : [];
+  if (missed.length) {
+    const sites = new Intl.ListFormat(i18n.locale || "en").format(
+      missed.map(({ name, lastSyncedAt }) =>
+        lastSyncedAt
+          ? t`${name} (last synced ${formatRelativeTime(lastSyncedAt, now)})`
+          : t`${name} (never synced)`,
+      ),
+    );
+    return (
+      <Notice tone="warning">
+        <Trans>Not synced: {sites}</Trans>
+      </Notice>
+    );
+  }
   if (sync.state === "failed")
     return (
       <Notice tone="error">
@@ -254,7 +280,7 @@ function Dashboard({
 
   return (
     <>
-      <SyncNotice sync={sync} syncNow={syncNow} />
+      <SyncNotice sync={sync} now={now} syncNow={syncNow} />
       <CourseCards
         summaries={courseSummaries(courses, assignments, now)}
         onViewCourse={(id) => {

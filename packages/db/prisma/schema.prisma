@@ -2118,7 +2118,7 @@ model AssignmentSync {
   spaceId      String
   space        Space     @relation(fields: [spaceId], references: [id], onDelete: Cascade)
   userId       String
-  /// never, running, done, failed or needs_sign_in.
+  /// never, running, done, partial, failed or needs_sign_in.
   state        String    @default("never")
   /// Why it failed or what needs the student, in the bot's words.
   reason       String?
@@ -2127,6 +2127,8 @@ model AssignmentSync {
   startedAt    DateTime?
   finishedAt   DateTime?
   lastSyncedAt DateTime?
+  /// Each site the sync covers and when a run last read it (AssignmentSyncSites).
+  sites        Json?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 

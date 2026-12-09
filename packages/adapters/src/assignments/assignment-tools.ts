@@ -6,16 +6,21 @@ import {
   courseCodeIn,
   platformForPage,
 } from "@rakazo/core";
-import type { AssignmentOwner, PrismaClient } from "@rakazo/db";
+import type { AssignmentOwner, AssignmentSiteRef, PrismaClient } from "@rakazo/db";
 import {
   finishAssignmentSync,
+  finishAssignmentSyncCoverage,
   getAssignmentSync,
+  JsonColumnMismatchError,
   markAssignmentsSynced,
+  recordAssignmentSiteRead,
+  reportJsonColumnOnce,
   saveAssignmentReadings,
+  siteReadSince,
   startAssignmentSync,
 } from "@rakazo/db";
 import { z } from "zod";
-import { loadSchoolSites } from "./assignment-sync.js";
+import { loadSchoolSites, schoolSiteRefs } from "./assignment-sync.js";
 import { readAssignmentPage } from "./platforms/assignment-page.js";
 
 /** What the sync tools need: the database, and a way to tell open dashboards to read again. */
@@ -27,6 +32,7 @@ export interface AssignmentToolDeps {
     | "assignmentSync"
     | "vaultCredential"
     | "spaceSettingOverride"
+    | "$transaction"
   >;
   /** Signals the student's open dashboards that their assignments changed. */
   changed: () => Promise<void>;
@@ -117,6 +123,32 @@ async function claimSync(deps: AssignmentToolDeps, run: AssignmentSyncRun) {
   await startAssignmentSync(deps.prisma, run.owner, run.runId);
 }
 
+/** The run read this site, so it counts toward what the sync covered. */
+async function siteRead(deps: AssignmentToolDeps, run: AssignmentSyncRun, site: AssignmentSiteRef) {
+  await claimSync(deps, run);
+  try {
+    await recordAssignmentSiteRead(deps.prisma, run.owner, site);
+  } catch (error) {
+    // The report then falls back to the bot's own outcome.
+    if (!(error instanceof JsonColumnMismatchError)) throw error;
+    reportJsonColumnOnce(
+      "Assignment sync sites unreadable; a site read went unrecorded",
+      error.row,
+    );
+  }
+}
+
+/** The sites a screen-only save took at least one item from. */
+function screenSites(sites: Parameters<typeof platformForPage>[1], items: readonly unknown[]) {
+  const read = new Map<string, AssignmentSiteRef>();
+  for (const raw of items) {
+    const url = (raw as { url?: unknown } | null)?.url;
+    const site = typeof url === "string" ? platformForPage(url, sites) : undefined;
+    if (site && readingsFromItems([raw], site).readings.length) read.set(site.host, site);
+  }
+  return [...read.values()];
+}
+
 async function save(
   deps: AssignmentToolDeps,
   run: AssignmentSyncRun,
@@ -142,11 +174,16 @@ export async function saveAssignmentsFromPage(
   items: readonly unknown[],
 ) {
   const sites = await loadSchoolSites(deps.prisma, run.owner);
-  if (page === "screen") return saveScreenItems(deps, run, sites, items);
+  if (page === "screen") {
+    const saved = await saveScreenItems(deps, run, sites, items);
+    for (const site of screenSites(sites, items)) await siteRead(deps, run, site);
+    return saved;
+  }
   const site = page ? platformForPage(page.url, sites) : undefined;
   if (!site) return { error: NOT_A_SCHOOL_SITE };
   const { readings, rejected } = readingsFromItems(items, site);
   const saved = await save(deps, run, readings);
+  if (readings.length) await siteRead(deps, run, site);
   return { ...saved, ...(rejected.length ? { rejected } : {}) };
 }
 
@@ -199,6 +236,7 @@ export async function syncAssignmentsFromHtml(
     return { ...reading, url };
   });
   const saved = readings.length ? await save(deps, run, readings) : { added: 0, updated: 0 };
+  await siteRead(deps, run, site);
   return {
     platform: result.platform,
     ...saved,
@@ -211,7 +249,10 @@ const ReportSchema = z.object({
   reason: z.string().trim().max(300).optional(),
 });
 
-/** report_assignment_sync: how the sync ended, shown on the dashboard. */
+/**
+ * report_assignment_sync: how the sync ended, shown on the dashboard. The sites the run read
+ * decide it (see finishAssignmentSyncCoverage); the bot's outcome only adds a sign-in wait.
+ */
 export async function reportAssignmentSync(
   deps: AssignmentToolDeps,
   run: AssignmentSyncRun,
@@ -219,10 +260,24 @@ export async function reportAssignmentSync(
 ) {
   const parsed = ReportSchema.safeParse(args);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "invalid" };
-  await finishAssignmentSync(deps.prisma, run.owner, {
-    state: parsed.data.outcome,
-    reason: parsed.data.reason || null,
-  });
+  const { outcome } = parsed.data;
+  const reason = parsed.data.reason || null;
+  const expected = schoolSiteRefs(await loadSchoolSites(deps.prisma, run.owner));
+  let result: { state: string; not_synced?: string[] };
+  try {
+    const { state, sites, since } = await finishAssignmentSyncCoverage(deps.prisma, run.owner, {
+      expected,
+      outcome,
+      reason,
+    });
+    const missed = sites.filter((site) => !siteReadSince(site, since)).map((site) => site.host);
+    result = { state, ...(state === "partial" ? { not_synced: missed } : {}) };
+  } catch (error) {
+    if (!(error instanceof JsonColumnMismatchError)) throw error;
+    reportJsonColumnOnce("Assignment sync sites unreadable; kept the bot's outcome", error.row);
+    await finishAssignmentSync(deps.prisma, run.owner, { state: outcome, reason });
+    result = { state: outcome };
+  }
   await deps.changed();
-  return { ok: true };
+  return { ok: true, ...result };
 }

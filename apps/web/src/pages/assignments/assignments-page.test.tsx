@@ -215,6 +215,7 @@ it("sends a student without a login to the Counselor", async () => {
       reason: null,
       startedAt: null,
       lastSyncedAt: null,
+      sites: [],
       hasSchoolSites: false,
       counselorBotId: "counselor-1",
     },
@@ -235,6 +236,7 @@ it("starts the first sync on opening, without a press", async () => {
     reason: null,
     startedAt: null,
     lastSyncedAt: null,
+    sites: [],
     hasSchoolSites: true,
     counselorBotId: "counselor-1",
   } as const;
@@ -264,6 +266,7 @@ it("shows a synced course, its next assignment and its row, and opens the row's 
       reason: null,
       startedAt: stamp,
       lastSyncedAt: stamp,
+      sites: [],
       hasSchoolSites: true,
       counselorBotId: "counselor-1",
     },
@@ -274,4 +277,33 @@ it("shows a synced course, its next assignment and its row, and opens the row's 
   expect(byTestId("next-up").textContent).toContain("Problem Set 14");
   await click(byTestId("assignment-row"));
   expect(byTestId("assignment-detail").textContent).toContain("Problem Set 14");
+});
+
+it("names each site a partial sync missed, with when it last synced", async () => {
+  const now = Date.now();
+  const staleRead = new Date(now - 22 * 60 * 60 * 1000).toISOString();
+  assignments.list.mockResolvedValue({
+    courses: [],
+    assignments: [homework],
+    sync: {
+      state: "partial",
+      reason: null,
+      startedAt: new Date(now - 5 * 60 * 1000).toISOString(),
+      lastSyncedAt: staleRead,
+      sites: [
+        { name: "Gradescope", lastSyncedAt: new Date(now - 60 * 1000).toISOString(), synced: true },
+        { name: "Brightspace", lastSyncedAt: staleRead, synced: false },
+        { name: "school.example", lastSyncedAt: null, synced: false },
+      ],
+      hasSchoolSites: true,
+      counselorBotId: "counselor-1",
+    },
+  } satisfies AssignmentDashboard);
+  await render(<AssignmentsPage />);
+
+  const notice = document.querySelector('[role="status"]');
+  expect(notice?.textContent).toBe(
+    "Not synced: Brightspace (last synced 22h ago) and school.example (never synced)",
+  );
+  expect(document.body.textContent).toContain("Last synced 22h ago");
 });

@@ -160,6 +160,28 @@ describe("assignments routes", () => {
     expect(prisma.$executeRaw).toHaveBeenCalled();
     expect(prisma.assignmentSync.upsert).not.toHaveBeenCalled();
   });
+
+  it("answers Sync now with the scheduled sync still queued, starting no second run", async () => {
+    const prisma = fakePrisma();
+    prisma.$transaction.mockImplementation((work: (tx: unknown) => unknown) => work(prisma));
+    prisma.vaultCredential.findMany.mockResolvedValue([{ auth: { type: "login" } }]);
+    // The schedule marked the sync running with its run when it queued it.
+    prisma.assignmentSync.findUnique.mockResolvedValue({
+      id: "sync-1",
+      state: "running",
+      reason: null,
+      runId: "run-scheduled",
+      startedAt: new Date(),
+      lastSyncedAt: null,
+      sites: null,
+    });
+    prisma.run.findFirst.mockResolvedValue({ status: "queued" });
+    const { status, json } = await rpc(prisma, "syncNow", {});
+    expect(status).toBe(200);
+    expect(json).toMatchObject({ state: "running" });
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(prisma.assignmentSync.upsert).not.toHaveBeenCalled();
+  });
 });
 
 describe("refreshSyncRoutine", () => {

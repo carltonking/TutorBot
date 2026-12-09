@@ -26,6 +26,8 @@ function fakeDeps() {
     },
     vaultCredential: { findMany: vi.fn().mockResolvedValue([]) },
     spaceSettingOverride: { findUnique: vi.fn().mockResolvedValue(null) },
+    $executeRaw: vi.fn().mockResolvedValue(1),
+    $transaction: vi.fn((work: (tx: unknown) => unknown) => work(prisma)),
   };
   const changed = vi.fn().mockResolvedValue(undefined);
   return { prisma, changed, deps: { prisma, changed } as unknown as AssignmentToolDeps };
@@ -192,7 +194,58 @@ describe("reading a page's markup with a built-in parser", () => {
   });
 });
 
+/** fakeDeps with the student's sync row kept in memory, Brightspace saved as a school site. */
+function syncingDeps() {
+  const { prisma, deps } = fakeDeps();
+  let row: Record<string, unknown> = {
+    id: "sync-1",
+    ...run.owner,
+    state: "running",
+    runId: run.runId,
+    startedAt: new Date(Date.now() - 60_000),
+    sites: null,
+  };
+  const write = async ({ data, update }: { data?: object; update?: object }) => {
+    row = { ...row, ...data, ...update };
+    return row;
+  };
+  prisma.assignmentSync.findUnique.mockImplementation(async () => row);
+  prisma.assignmentSync.upsert.mockImplementation(write);
+  Object.assign(prisma.assignmentSync, { update: vi.fn(write) });
+  prisma.vaultCredential.findMany.mockResolvedValue([
+    {
+      auth: { type: "login" },
+      schoolPlatform: "brightspace",
+      schoolUrl: "https://lms.example.edu",
+    },
+  ]);
+  return { deps, row: () => row };
+}
+
 describe("ending a sync", () => {
+  it("reports a sync that read Gradescope but not the saved Brightspace as partial", async () => {
+    const { deps, row } = syncingDeps();
+    await saveAssignmentsFromPage(deps, run, { url: "https://www.gradescope.com/courses/1" }, [
+      item,
+    ]);
+    const result = await reportAssignmentSync(deps, run, { outcome: "done" });
+    expect(result).toEqual({ ok: true, state: "partial", not_synced: ["lms.example.edu"] });
+    expect(row()).toMatchObject({
+      state: "partial",
+      sites: [
+        { host: "lms.example.edu", platform: "brightspace", lastSyncedAt: null },
+        { host: "gradescope.com", platform: "gradescope", lastSyncedAt: expect.any(String) },
+      ],
+    });
+  });
+
+  it("reports a sync that read no site as failed, whatever the bot says", async () => {
+    const { deps, row } = syncingDeps();
+    const result = await reportAssignmentSync(deps, run, { outcome: "done", reason: "All good." });
+    expect(result).toEqual({ ok: true, state: "failed" });
+    expect(row()).toMatchObject({ state: "failed", reason: null });
+  });
+
   it("records how it ended for the dashboard", async () => {
     const { deps, prisma } = fakeDeps();
     await reportAssignmentSync(deps, run, {

@@ -104,18 +104,39 @@ export const AssignmentCourseSchema = z.object({
 export type AssignmentCourse = z.infer<typeof AssignmentCourseSchema>;
 
 /**
- * Where the assignment sync is. `needs_sign_in` means a site asked for the student (a login, Duo
- * or another check) and the Counselor is waiting in its chat.
+ * Where the assignment sync is. `done` means the last sync read every site it covers, `partial`
+ * some of them and `failed` none. `needs_sign_in` means a site asked for the student (a login,
+ * Duo or another check) and the Counselor is waiting in its chat.
  */
-export const AssignmentSyncState = z.enum(["never", "running", "done", "failed", "needs_sign_in"]);
+export const AssignmentSyncState = z.enum([
+  "never",
+  "running",
+  "done",
+  "partial",
+  "failed",
+  "needs_sign_in",
+]);
 export type AssignmentSyncState = z.infer<typeof AssignmentSyncState>;
+
+/** A site the sync covers: a saved school site, or a homework platform the last sync read. */
+export const AssignmentSyncSiteSchema = z.object({
+  /** The platform's name, or the site's address for a school site of another kind. */
+  name: z.string(),
+  /** When a sync last read it, or null when none has. */
+  lastSyncedAt: IsoDate.nullable(),
+  /** The latest sync read it. */
+  synced: z.boolean(),
+});
+export type AssignmentSyncSite = z.infer<typeof AssignmentSyncSiteSchema>;
 
 export const AssignmentSyncStatusSchema = z.object({
   state: AssignmentSyncState,
   /** Why it failed or what needs the student, in the bot's words. */
   reason: z.string().nullable(),
   startedAt: IsoDate.nullable(),
+  /** When every site the sync covers was last read: the oldest of their reads. */
   lastSyncedAt: IsoDate.nullable(),
+  sites: z.array(AssignmentSyncSiteSchema),
   /** The Counselor has a login to sync with: a saved school site or a login it saved in chat. */
   hasSchoolSites: z.boolean(),
   /** The Counselor that runs the sync, and its chat, when the Space has one. */

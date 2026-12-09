@@ -17,9 +17,20 @@ import {
   AssignmentStatus as StatusSchema,
   AssignmentType as TypeSchema,
 } from "@rakazo/contracts";
-import { assignmentPlatformName } from "@rakazo/core";
-import type { AssignmentOwner, PrismaClient } from "@rakazo/db";
-import { getAssignmentSync, listAssignments } from "@rakazo/db";
+import {
+  ASSIGNMENT_SYNC_ROUTINE_NAME,
+  ASSIGNMENT_SYNC_ROUTINE_PROMPT,
+  assignmentPlatformName,
+} from "@rakazo/core";
+import type { AssignmentOwner, AssignmentSiteRef, PrismaClient, StoredSyncSite } from "@rakazo/db";
+import {
+  AssignmentSyncSites,
+  getAssignmentSync,
+  listAssignments,
+  lockAssignmentSync,
+  readJsonColumn,
+  siteReadSince,
+} from "@rakazo/db";
 import {
   savedSchoolSite,
   schoolSite,
@@ -57,6 +68,84 @@ export async function loadSchoolSites(
     const site = savedSchoolSite(row);
     return site ? [site] : [];
   });
+}
+
+/** The saved school sites as the sync counts them: by the host `platformForPage` gives each. */
+export function schoolSiteRefs(sites: readonly SchoolSite[]): AssignmentSiteRef[] {
+  return sites.map((site) => ({ host: new URL(site.url).hostname, platform: site.platform }));
+}
+
+/** What the student calls a site: its platform's name, or its address for another kind. */
+function syncSiteName(site: StoredSyncSite): string {
+  const platform = oneOf<AssignmentPlatformId>(PlatformIdSchema, site.platform, "other");
+  return platform === "other" ? site.host.replace(/^www\./, "") : assignmentPlatformName(platform);
+}
+
+/** Whether a routine is the Counselor's assignment sync, whose runs fill the dashboard. */
+export function isAssignmentSyncRoutine(
+  routine: { name: string },
+  bot: { spawnKey: string | null },
+): boolean {
+  return (
+    routine.name === ASSIGNMENT_SYNC_ROUTINE_NAME && bot.spawnKey === COLLEGE_COUNSELOR_SPAWN_KEY
+  );
+}
+
+/**
+ * The sync routine's prompt as this release writes it. A routine stores its prompt when created,
+ * so a scheduled run brings an older one up to date before it runs.
+ */
+export async function currentAssignmentSyncPrompt(
+  tx: Pick<PrismaClient, "routine">,
+  routineId: string,
+  stored: string,
+): Promise<string> {
+  if (stored === ASSIGNMENT_SYNC_ROUTINE_PROMPT) return stored;
+  await tx.routine.update({
+    where: { id: routineId },
+    data: { prompt: ASSIGNMENT_SYNC_ROUTINE_PROMPT },
+  });
+  return ASSIGNMENT_SYNC_ROUTINE_PROMPT;
+}
+
+type SyncRow = NonNullable<Awaited<ReturnType<typeof getAssignmentSync>>>;
+
+/**
+ * Where a sync marked running really is: still at work, waiting for the student's sign-in, or
+ * stopped because its run ended without reporting (or never got one).
+ */
+async function runningSyncState(
+  prisma: Pick<PrismaClient, "run">,
+  owner: AssignmentOwner,
+  row: SyncRow,
+): Promise<"running" | "needs_sign_in" | "stopped"> {
+  if (!row.runId) {
+    // Sync now marks the sync running before it starts the Counselor's run. A sync still
+    // without a run a while later never got one (the server stopped in between): it is over.
+    const claimedAt = row.startedAt?.getTime() ?? 0;
+    return Date.now() - claimedAt > SYNC_START_MS ? "stopped" : "running";
+  }
+  const run = await prisma.run.findFirst({
+    where: { id: row.runId, spaceId: owner.spaceId },
+    select: { status: true },
+  });
+  if (run?.status === "waiting_takeover") return "needs_sign_in";
+  return run && LIVE_RUN_STATUSES.has(run.status) ? "running" : "stopped";
+}
+
+/**
+ * Whether a sync is already at work for the student, decided under the student's sync lock, so a
+ * scheduled run never starts beside Sync now's on the same browser. Call it inside the
+ * transaction that creates the new run.
+ */
+export async function assignmentSyncBusy(
+  tx: Pick<PrismaClient, "assignmentSync" | "run" | "$executeRaw">,
+  owner: AssignmentOwner,
+): Promise<boolean> {
+  await lockAssignmentSync(tx, owner);
+  const row = await getAssignmentSync(tx, owner);
+  if (row?.state !== "running") return false;
+  return (await runningSyncState(tx, owner, row)) !== "stopped";
 }
 
 /**
@@ -118,32 +207,40 @@ export async function assignmentSyncStatus(
   const hasLogin = await hasSyncLogin(prisma, owner, counselor?.id);
   let state = (row?.state ?? "never") as AssignmentSyncStatus["state"];
   let reason = row?.reason ?? null;
-  if (row && state === "running" && !row.runId) {
-    // Sync now marks the sync running before it starts the Counselor's run. A sync still
-    // without a run a while later never got one (the server stopped in between): it is over.
-    const claimedAt = row.startedAt?.getTime() ?? 0;
-    if (Date.now() - claimedAt > SYNC_START_MS) {
-      state = "failed";
-      reason = SYNC_STOPPED_REASON;
-    }
-  } else if (row && state === "running" && row.runId) {
-    const run = await prisma.run.findFirst({
-      where: { id: row.runId, spaceId: owner.spaceId },
-      select: { status: true },
-    });
-    if (run?.status === "waiting_takeover") {
+  if (row && state === "running") {
+    const running = await runningSyncState(prisma, owner, row);
+    if (running === "needs_sign_in") {
       state = "needs_sign_in";
       reason = SYNC_SIGN_IN_REASON;
-    } else if (!run || !LIVE_RUN_STATUSES.has(run.status)) {
+    } else if (running === "stopped") {
       state = "failed";
       reason = SYNC_STOPPED_REASON;
     }
   }
+  // A list in a shape this release can't read shows no sites rather than failing the dashboard.
+  const stored = row
+    ? readJsonColumn(
+        AssignmentSyncSites,
+        row.sites ?? [],
+        { table: "assignment_syncs", column: "sites", id: row.id },
+        { fallback: [] },
+      )
+    : [];
+  const reads = stored.flatMap((site) => (site.lastSyncedAt ? [site.lastSyncedAt] : []));
+  // "Last synced" is when every site was last read, so a site left behind holds it back.
+  const lastSyncedAt = reads.length
+    ? reads.reduce((oldest, read) => (Date.parse(read) < Date.parse(oldest) ? read : oldest))
+    : (row?.lastSyncedAt?.toISOString() ?? null);
   return {
     state,
     reason,
     startedAt: row?.startedAt?.toISOString() ?? null,
-    lastSyncedAt: row?.lastSyncedAt?.toISOString() ?? null,
+    lastSyncedAt,
+    sites: stored.map((site) => ({
+      name: syncSiteName(site),
+      lastSyncedAt: site.lastSyncedAt,
+      synced: siteReadSince(site, row?.startedAt ?? null),
+    })),
     hasSchoolSites: hasLogin,
     counselorBotId: counselor?.id ?? null,
   };

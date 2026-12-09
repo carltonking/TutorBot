@@ -10,10 +10,18 @@ import {
 const owner = { spaceId: "space-1", userId: "student-1" };
 
 /** The tables the sync status reads, with the student's sync row as given. */
-function fakePrisma(row: { state: string; runId: string | null; startedAt: Date }) {
+function fakePrisma(row: {
+  state: string;
+  runId: string | null;
+  startedAt: Date;
+  sites?: unknown;
+  lastSyncedAt?: Date;
+}) {
   return {
     assignmentSync: {
-      findUnique: vi.fn().mockResolvedValue({ ...row, reason: null, lastSyncedAt: null }),
+      findUnique: vi
+        .fn()
+        .mockResolvedValue({ id: "sync-1", reason: null, lastSyncedAt: null, ...row }),
     },
     run: { findFirst: vi.fn().mockResolvedValue(null) },
     bot: { findFirst: vi.fn().mockResolvedValue({ id: "counselor-1" }) },
@@ -36,6 +44,48 @@ describe("assignmentSyncStatus", () => {
       reason: SYNC_STOPPED_REASON,
     });
   });
+
+  it("shows a scheduled sync whose run failed before reporting as stopped", async () => {
+    const prisma = fakePrisma({ state: "running", runId: "run-1", startedAt: new Date() });
+    vi.mocked(prisma.run.findFirst).mockResolvedValue({ status: "failed" } as never);
+    await expect(assignmentSyncStatus(prisma, owner)).resolves.toMatchObject({
+      state: "failed",
+      reason: SYNC_STOPPED_REASON,
+    });
+  });
+
+  it("dates Last synced from the site read longest ago, and says which sites the last sync read", async () => {
+    const startedAt = new Date("2026-12-09T19:25:00.000Z");
+    const prisma = fakePrisma({
+      state: "partial",
+      runId: "run-1",
+      startedAt,
+      // Saved whenever any one site saved; it no longer stands for the whole dashboard.
+      lastSyncedAt: new Date("2026-12-09T19:30:00.000Z"),
+      sites: [
+        {
+          host: "gradescope.com",
+          platform: "gradescope",
+          lastSyncedAt: "2026-12-09T19:30:00.000Z",
+        },
+        {
+          host: "lms.example.edu",
+          platform: "brightspace",
+          lastSyncedAt: "2026-12-08T22:25:00.000Z",
+        },
+        { host: "www.school.example", platform: "other", lastSyncedAt: null },
+      ],
+    });
+    await expect(assignmentSyncStatus(prisma, owner)).resolves.toMatchObject({
+      state: "partial",
+      lastSyncedAt: "2026-12-08T22:25:00.000Z",
+      sites: [
+        { name: "Gradescope", lastSyncedAt: "2026-12-09T19:30:00.000Z", synced: true },
+        { name: "Brightspace", lastSyncedAt: "2026-12-08T22:25:00.000Z", synced: false },
+        { name: "school.example", lastSyncedAt: null, synced: false },
+      ],
+    });
+  });
 });
 
 describe("autoSyncDue", () => {
@@ -46,6 +96,7 @@ describe("autoSyncDue", () => {
       reason: null,
       startedAt: startedAgoMs === null ? null : new Date(now - startedAgoMs).toISOString(),
       lastSyncedAt: null,
+      sites: [],
       hasSchoolSites: true,
       counselorBotId: "counselor-1",
     }) satisfies AssignmentSyncStatus;

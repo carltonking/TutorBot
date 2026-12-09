@@ -19,8 +19,14 @@ import {
   isUniqueViolation,
   SpaceDeletionInProgressError,
   spaceTakesWork,
+  startAssignmentSync,
 } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
+import {
+  assignmentSyncBusy,
+  currentAssignmentSyncPrompt,
+  isAssignmentSyncRoutine,
+} from "../../assignments/assignment-sync.js";
 import { routineRunModelPin } from "../../models/model-selection.js";
 import { protectedComputerLifecycleRefusal } from "../../providers/computer/desktop/desktop-command-guard.js";
 import { findPendingRoutineTick, routineTimerNonce } from "../../routines/routine-coalescing.js";
@@ -216,6 +222,10 @@ export async function wakeRoutine(deps: ExecutorDeps, routineId: string, schedul
   );
   const lastRunBeforeEnd =
     routine.endsAt !== null && nextRunAt === null && !isOneShotRoutineCrons(routine.crons);
+  // The Counselor's assignment sync: its runs fill the student's dashboard.
+  const assignmentSync = isAssignmentSyncRoutine(routine, bot)
+    ? { spaceId: routine.spaceId, userId: routine.userId }
+    : null;
   const skillRecords = await listAgentSkillRecords(deps.prisma, {
     spaceId: routine.spaceId,
     userId: routine.userId,
@@ -263,9 +273,11 @@ export async function wakeRoutine(deps: ExecutorDeps, routineId: string, schedul
       select: { prompt: true, modelProvider: true, modelId: true, thinkingLevel: true },
     });
     if (!current) return null;
+    const prompt = assignmentSync
+      ? await currentAssignmentSyncPrompt(tx, routine.id, current.prompt)
+      : current.prompt;
     const routinePrompt =
-      expandSkillReferencesInPrompt(current.prompt, skillRecords) +
-      (watchTick?.run ? watchTick.note : "");
+      expandSkillReferencesInPrompt(prompt, skillRecords) + (watchTick?.run ? watchTick.note : "");
     const timerTick = routine.watch == null && !isOneShotRoutineCrons(routine.crons);
     const timerNonce = timerTick ? routineTimerNonce(routine.id, scheduledFor) : undefined;
     if (timerNonce) {
@@ -299,6 +311,8 @@ export async function wakeRoutine(deps: ExecutorDeps, routineId: string, schedul
       });
       if (fired) return "skipped" as const;
     }
+    // A sync already at work (Sync now, or a chat) has the browser: this tick leaves it be.
+    if (assignmentSync && (await assignmentSyncBusy(tx, assignmentSync))) return "skipped" as const;
     const task = await tx.task.create({
       data: {
         spaceId: routine.spaceId,
@@ -323,6 +337,8 @@ export async function wakeRoutine(deps: ExecutorDeps, routineId: string, schedul
         ...routineRunModelPin(current),
       },
     });
+    // Shown running from now, so Sync now waits for it and a run that fails reads as stopped.
+    if (assignmentSync) await startAssignmentSync(tx, assignmentSync, run.id);
     return { ...run, coalesced: false };
   });
   if (!claimed) return;
@@ -415,7 +431,8 @@ export async function retryRoutineRun(deps: ExecutorDeps, runId: string) {
       crons: true,
       nextRunAt: true,
       userId: true,
-      bot: { select: { archivedAt: true } },
+      name: true,
+      bot: { select: { archivedAt: true, spawnKey: true } },
       space: { select: { deletingAt: true } },
     },
   });
@@ -502,7 +519,7 @@ export async function retryRoutineRun(deps: ExecutorDeps, runId: string) {
           status: "queued",
         },
       });
-      return tx.run.create({
+      const retryRun = await tx.run.create({
         data: {
           spaceId: failed.spaceId,
           botId: failed.botId,
@@ -523,6 +540,11 @@ export async function retryRoutineRun(deps: ExecutorDeps, runId: string) {
             : {}),
         },
       });
+      if (isAssignmentSyncRoutine(routine, routine.bot)) {
+        const owner = { spaceId: failed.spaceId, userId: failed.userId };
+        await startAssignmentSync(tx, owner, retryRun.id);
+      }
+      return retryRun;
     });
   } catch (error) {
     // retryOfRunId is unique: another delivery of this job already queued the retry.
