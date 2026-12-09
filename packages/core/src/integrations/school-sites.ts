@@ -60,6 +60,7 @@ export const SCHOOL_PLATFORMS: readonly SchoolPlatform[] = [
     example: "https://yourschool.schoology.com",
     signIn: [],
   },
+  { id: "sakai", name: "Sakai", example: "https://sakai.yourschool.edu", signIn: [] },
   {
     id: "gradescope",
     name: "Gradescope",

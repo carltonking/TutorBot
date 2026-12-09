@@ -12,6 +12,7 @@ export const AssignmentPlatformId = z.enum([
   "moodle",
   "blackboard",
   "schoology",
+  "sakai",
   "gradescope",
   "webassign",
   "mindtap",

@@ -55,7 +55,13 @@ function submissionStatus(raw: string): AssignmentStatus {
   return parseStatus(raw);
 }
 
-/** `mod/assign/index.php`: one table row per assignment; the cells are read by position after the link. */
+/**
+ * `mod/assign/index.php`. Source: `render_assign_course_index_summary` in
+ * `mod/assign/classes/output/renderer.php`: a plain `html_table` whose rows are
+ * [section name,] link to `/mod/assign/view.php?id=`, `userdate(timedue)` or "-", the submission
+ * info, and the grade info; a new section adds an "hr" divider row. The cells are read by position
+ * after the link, so the page language does not matter.
+ */
 function readAssignIndex({ document, url, now, timeZone }: PageParserInput, course: Course): Part {
   const readings: AssignmentReading[] = [];
   let unreadable = 0;
@@ -76,12 +82,11 @@ function readAssignIndex({ document, url, now, timeZone }: PageParserInput, cour
     const { score, points } = parseScore(gradeText);
     const href = viewLink(link.getAttribute("href"), url);
     const submission = submissionStatus(text(cells[at + 2]));
+    // late/excused: map to those statuses once the contract has them.
     const status: AssignmentStatus =
-      score !== undefined
+      score !== undefined || (submission === "unknown" && /\d/.test(gradeText))
         ? "graded"
-        : submission === "unknown" && gradeText
-          ? "graded"
-          : submission;
+        : submission;
     readings.push({
       platform: "moodle",
       externalId: `cm:${found.id}`,
@@ -98,7 +103,15 @@ function readAssignIndex({ document, url, now, timeZone }: PageParserInput, cour
   return { readings, unreadable, warnings: [] };
 }
 
-/** A course page: each assignment, quiz or forum with a "Due:" or "Closes:" line under its name. */
+/**
+ * A course page. Source: `course/format/templates/local/content/section/cmitem.mustache`
+ * (`li.activity.modtype_<module>[data-for=cmitem][data-id]`), `cm/cmname.mustache` (the
+ * `a.aalink` around `.instancename`), `core_course/activity_date.mustache` (inside
+ * `[data-region=activity-dates]`, one `<div><strong>Due:</strong> date</div>` per date) and
+ * `core_course/completion_manual.mustache` (a `data-toggletype` of `manual:undo` for done and
+ * `manual:mark-done` for not done). The "Done:" and "To do:" badges of automatic completion are
+ * read by their text, which is not checked against a template.
+ */
 function readCoursePage({ document, url, now, timeZone }: PageParserInput, course: Course): Part {
   const readings: AssignmentReading[] = [];
   let unreadable = 0;
@@ -106,7 +119,7 @@ function readCoursePage({ document, url, now, timeZone }: PageParserInput, cours
     const module =
       [...activity.classList].find((name) => name.startsWith("modtype_"))?.slice(8) ?? "";
     if (!["assign", "quiz", "forum"].includes(module)) continue;
-    const link = first(activity, [".activityname a", "a.aalink"]);
+    const link = first(activity, ["a.aalink", ".activityname a"]);
     const found = moduleLink(link?.getAttribute("href"), url);
     // The link text can end in a hidden type label ("Assignment"); it is not part of the title.
     const title = text(
@@ -156,7 +169,14 @@ function readCoursePage({ document, url, now, timeZone }: PageParserInput, cours
   return { readings, unreadable, warnings };
 }
 
-/** The timeline block: events grouped under a day heading, each with a time and its course. */
+/**
+ * The Dashboard timeline block. Source: `blocks/timeline/templates/event-list-content.mustache`
+ * (a `[data-region=event-list-content-date][data-timestamp]` day heading), `event-list-item.mustache`
+ * (`[data-region=event-list-item]` with the name link in `h5.event-name`, the time in
+ * `small.text-nowrap` and the course in `small.mb-0`) and `view.mustache`
+ * (`[data-region=timeline-view]`). The "Show more activities" button is built by the block's
+ * script, so it is found by its `data-action` or its words, neither checked against a template.
+ */
 function readTimeline({ document, url, timeZone }: PageParserInput): Part {
   const readings: AssignmentReading[] = [];
   let unreadable = 0;
@@ -188,8 +208,7 @@ function readTimeline({ document, url, timeZone }: PageParserInput): Part {
       dueAt = hour === undefined ? undefined : zonedWallTime({ ...day, hour, minute }, timeZone);
     }
     if (!dueAt) unreadable++;
-    const course =
-      text(node.querySelector("small:not(.text-nowrap)")).split("·").pop()?.trim() ?? "";
+    const course = text(node.querySelector("small.mb-0"));
     const href = viewLink(link?.getAttribute("href"), url);
     readings.push({
       platform: "moodle",
@@ -202,7 +221,9 @@ function readTimeline({ document, url, timeZone }: PageParserInput): Part {
       ...(href ? { url: href } : {}),
     });
   }
-  const more = document.querySelector('[data-action="more-events"]');
+  const more =
+    document.querySelector('[data-action="more-events"]') ??
+    [...document.querySelectorAll("button")].find((button) => /show more/i.test(text(button)));
   return {
     readings,
     unreadable,
@@ -221,7 +242,7 @@ export function readMoodle(page: PageParserInput): PageParserResult<AssignmentRe
   const { document, url } = page;
   const isIndex = MOODLE_ASSIGN_INDEX_PATH.test(url.pathname);
   const timeline = document.querySelector(
-    '[data-region="event-list-wrapper"], [data-region="timeline"]',
+    '[data-region="event-list-wrapper"], [data-region="timeline-view"], [data-region="timeline"]',
   );
   const isCourse = !isIndex && !!document.querySelector("li.activity");
   if (!isIndex && !isCourse && !timeline) {
@@ -248,5 +269,5 @@ export function readMoodle(page: PageParserInput): PageParserResult<AssignmentRe
       : readTimeline(page);
   const warnings = [...part.warnings, ...unreadableDeadlines(part.unreadable)];
   if (!part.readings.length) warnings.push("No assignments were found on this page.");
-  return { readings: part.readings, warnings: warnings.slice(0, 20) };
+  return { readings: part.readings, warnings: warnings.slice(0, 20), listFound: true };
 }

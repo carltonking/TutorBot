@@ -1,7 +1,12 @@
 import type { AssignmentStatus, AssignmentType } from "@rakazo/contracts";
 import type { AssignmentReading } from "@rakazo/core";
 import { assignmentTypeFromTitle } from "@rakazo/core";
-import { lmsDate, ownPageLink } from "./lms-common.js";
+import {
+  BLACKBOARD_CALENDAR_PATH,
+  blackboardCalendarUrl,
+  readBlackboardCalendar,
+} from "./blackboard-json.js";
+import { dueInRow, lmsDate, ownPageLink, rowAround, rowWords } from "./lms-common.js";
 import type { PageParserInput, PageParserResult } from "./page-dom.js";
 import {
   courseFields,
@@ -18,154 +23,119 @@ export const BLACKBOARD_CONTENT_PATH = /\/webapps\/blackboard\/content\/listCont
 
 const KEPT_PARAMS = ["course_id", "content_id"] as const;
 
-/** Blackboard ids look like "_12345_1"; the number is the item's id. */
-function contentId(value: string | null | undefined): string | undefined {
+/** Learn's own ids look like "_12345_1"; the number is the item's id. */
+function numericId(value: string | null | undefined): string | undefined {
   return value?.match(/^_(\d+)_1$/)?.[1];
 }
 
-function bbType(label: string, title: string): AssignmentType {
-  if (/\b(?:test|quiz|survey)\b/i.test(label)) return "quiz";
-  if (/\bdiscussion\b/i.test(label)) return "discussion";
+/**
+ * Blackboard Learn is closed source, so no public template says which classes its pages use;
+ * only the page names (the course's "My Grades" and content folders) and the `course_id` and
+ * `content_id` link parameters are documented. These readers therefore find each item by the
+ * shape of its link, take its row as the nearest ancestor that holds that one link plus other
+ * text, and read the due date, score and status from the words in that row.
+ */
+const ITEM_LINK = 'a[href*="content_id="]';
+/** Links that open a gradable tool, which tells a content folder's assignments from its files. */
+const TOOL_LINK =
+  /\/(?:uploadAssignment|takeAssignment|assignment\/|assessment\/take|discussionboard|launchAssessment)/i;
+
+function bbType(href: string, title: string): AssignmentType {
+  if (/assessment|takeAssignment|test|quiz|survey/i.test(href)) return "quiz";
+  if (/discussion/i.test(href)) return "discussion";
   return assignmentTypeFromTitle(title);
 }
 
-function bbCourseName(document: Document): string {
-  return text(
-    first(document, [
-      "#courseMenu_link",
-      "#crumb_1 a",
-      "#courseMenuPalette_paletteTitleHeading",
-      ".courseName",
-    ]),
-  );
-}
-
-/** "Due: Dec 8, 2026 11:59 PM EST" anywhere in a text, as its date part. */
-function dueIn(raw: string): string | undefined {
-  return raw.match(/\bDue(?: Date)?\s*:\s*(.+?)(?=\s{2,}|$|\bPoints?\b|\bGrade\b)/i)?.[1];
-}
-
-/** The My Grades list: one row per graded item with its category, due text, grade and points. */
-function readMyGrades({ document, url, now, timeZone }: PageParserInput, name: string) {
+function readItems(
+  { url, now, timeZone }: PageParserInput,
+  root: Element,
+  name: string,
+  accept: (link: Element) => boolean,
+) {
   const course = courseFields(name);
   const readings: AssignmentReading[] = [];
   let unreadable = 0;
   const seen = new Set<string>();
-  for (const row of document.querySelectorAll(
-    "#grades_wrapper .graded_item_row, #grades_wrapper .sortable_item_row",
-  )) {
-    // Category rows ("Weighted Total") carry no gradable cell.
-    const cell = row.querySelector(".cell.gradable");
-    const link = cell?.querySelector("a[href]");
-    const category = text(cell?.querySelector(".itemCat"));
-    const titleNode = (link ?? cell)?.cloneNode(true) as Element | undefined;
-    for (const extra of titleNode?.querySelectorAll(".itemCat, .dueDate, .due") ?? [])
-      extra.remove();
-    const title = text(titleNode);
-    if (!cell || !title) continue;
-    const id = contentId(row.getAttribute("data-contentid") ?? row.getAttribute("data-content-id"));
-    const linked = link
-      ? new URL(link.getAttribute("href") ?? "", url).searchParams.get("content_id")
-      : null;
-    const itemId = id ?? contentId(linked);
-    const key = itemId ?? `title:${title.toLowerCase()}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
+  for (const link of root.querySelectorAll(ITEM_LINK)) {
+    if (!accept(link)) continue;
+    const href = link.getAttribute("href") ?? "";
+    const target = URL.canParse(href, url.href) ? new URL(href, url.href) : undefined;
+    const itemId = numericId(target?.searchParams.get("content_id"));
+    const title = text(link);
+    if (!target || !itemId || !title || seen.has(itemId)) continue;
+    seen.add(itemId);
 
-    const dueText = text(row.querySelector(".dueDate, .due")) || dueIn(text(cell)) || "";
-    const dueAt = lmsDate(dueText, now, timeZone);
-    if (!dueAt && /\d/.test(dueText)) unreadable++;
-
-    const gradeText = text(row.querySelector(".cell.grade .grade"));
-    const possible = text(row.querySelector(".cell.grade .pointsPossible"))
-      .replace(/^\//, "")
-      .trim();
-    const parsed = parseScore(`${gradeText} / ${possible}`);
-    const score =
-      parsed.score ?? (/^\d+(?:\.\d+)?$/.test(gradeText) ? Number(gradeText) : undefined);
-    const points =
-      parsed.points ?? (/^\d+(?:\.\d+)?$/.test(possible) ? Number(possible) : undefined);
-    const activity = text(row.querySelector(".cell.activity"));
-    const status: AssignmentStatus =
-      score !== undefined
-        ? "graded"
-        : /\bexcused\b/i.test(gradeText)
-          ? "graded"
-          : parseStatus(activity);
-    const href = ownPageLink(link?.getAttribute("href"), url, KEPT_PARAMS);
+    const row = rowWords(rowAround(link, root, ITEM_LINK)).replace(title, " ");
+    const due = dueInRow(row);
+    const dueAt = due ? lmsDate(due, now, timeZone) : undefined;
+    if (/\bDue\b/i.test(row) && !dueAt) unreadable++;
+    const { score, points } = parseScore(row);
+    // late/excused: map to those statuses once the contract has them.
+    const status: AssignmentStatus = score !== undefined ? "graded" : parseStatus(row);
+    const link$ = ownPageLink(href, url, KEPT_PARAMS);
     readings.push({
       platform: "blackboard",
-      ...(itemId ? { externalId: `content:${itemId}` } : {}),
+      externalId: `content:${itemId}`,
       ...course,
       title,
-      type: bbType(category, title),
+      type: bbType(href, title),
       ...(dueAt ? { dueAt } : {}),
       status,
       ...(score !== undefined ? { score } : {}),
       ...(points !== undefined ? { points } : {}),
-      ...(href ? { url: href } : {}),
-    });
-  }
-  return { readings, unreadable };
-}
-
-/** A content folder: list items whose icon says assignment or test, with a "Due:" line in the details. */
-function readContentList({ document, url, now, timeZone }: PageParserInput, name: string) {
-  const course = courseFields(name);
-  const readings: AssignmentReading[] = [];
-  let unreadable = 0;
-  for (const item of document.querySelectorAll("#content_listContainer > li")) {
-    const icon = item.querySelector("img.item_icon, img[alt]")?.getAttribute("alt") ?? "";
-    if (!/\b(?:assignment|test|survey|discussion)\b/i.test(icon)) continue;
-    const link = item.querySelector("h3 a[href]");
-    const title = text(link ?? item.querySelector("h3"));
-    const itemId = contentId(item.getAttribute("id")?.slice(16));
-    if (!title) continue;
-    const dueText = dueIn(text(item.querySelector(".details"))) ?? "";
-    const dueAt = lmsDate(dueText, now, timeZone);
-    if (dueText && !dueAt) unreadable++;
-    const href = ownPageLink(link?.getAttribute("href"), url, KEPT_PARAMS);
-    readings.push({
-      platform: "blackboard",
-      ...(itemId ? { externalId: `content:${itemId}` } : {}),
-      ...course,
-      title,
-      type: bbType(icon, title),
-      ...(dueAt ? { dueAt } : {}),
-      status: "unknown",
-      ...(href ? { url: href } : {}),
+      ...(link$ ? { url: link$ } : {}),
     });
   }
   return { readings, unreadable };
 }
 
 /**
- * Reads Blackboard Learn (classic) pages: the course's "My Grades" list and a content folder
- * listing assignments and tests. Learn Ultra pages are not readable this way and say so.
+ * Reads Blackboard Learn pages: a classic course's "My Grades" list and content folders (items
+ * found by link shape, see above), and the Calendar API's JSON. Learn Ultra's pages are not
+ * readable as markup; the result says so and names the same-origin Calendar API address that
+ * lists the course's due dates.
  */
 export function readBlackboard(page: PageParserInput): PageParserResult<AssignmentReading> {
-  const { document, url } = page;
+  const { document, url, now } = page;
+  if (BLACKBOARD_CALENDAR_PATH.test(url.pathname)) return readBlackboardCalendar(page);
+
+  const courseId =
+    url.searchParams.get("course_id") ?? url.pathname.match(/\/ultra\/courses\/(_\d+_1)/)?.[1];
+  const hint = courseId
+    ? [
+        `Due dates for this course: open ${blackboardCalendarUrl(url.origin, courseId, now)} and sync that page.`,
+      ]
+    : [];
+
   const grades = BLACKBOARD_GRADES_PATH.test(url.pathname);
   if (!grades && !BLACKBOARD_CONTENT_PATH.test(url.pathname)) {
     return {
       readings: [],
       warnings: [
-        "Open the course's My Grades list or a content folder. Ultra pages and other pages are not read.",
+        "Learn Ultra pages and other pages cannot be read as a list. Open the course's My Grades list or a content folder.",
+        ...hint,
       ],
     };
   }
+  const root =
+    first(document, ["#grades_wrapper", "#content_listContainer", "main", "body"]) ?? document.body;
   const name =
-    bbCourseName(document) ||
-    text(document.querySelector("h1")) ||
+    text(first(document, ["#courseMenu_link", "#crumb_1 a", "h1"])) ||
     text(document.querySelector("title"));
   if (!name) {
     return {
       readings: [],
-      warnings: ["The Blackboard course name could not be read. Reload the page."],
+      warnings: ["The Blackboard course name could not be read. Reload the page.", ...hint],
     };
   }
-  const { readings, unreadable } = grades ? readMyGrades(page, name) : readContentList(page, name);
+  const { readings, unreadable } = readItems(page, root, name, (link) =>
+    grades ? true : TOOL_LINK.test(link.getAttribute("href") ?? ""),
+  );
   const warnings = unreadableDeadlines(unreadable);
-  if (!readings.length) warnings.push("No assignments were found on this page.");
-  return { readings, warnings };
+  if (!readings.length) warnings.push("No assignments were found on this page.", ...hint);
+  // The list's own container is there even when the course has nothing in it.
+  const listFound = grades
+    ? !!document.querySelector("#grades_wrapper")
+    : !!document.querySelector("#content_listContainer");
+  return { readings, warnings, listFound };
 }

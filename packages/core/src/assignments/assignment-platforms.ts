@@ -24,6 +24,7 @@ export const ASSIGNMENT_PLATFORMS: readonly AssignmentPlatform[] = [
   { id: "moodle", name: "Moodle", hosts: [] },
   { id: "blackboard", name: "Blackboard", hosts: ["blackboard.com"] },
   { id: "schoology", name: "Schoology", hosts: ["schoology.com"] },
+  { id: "sakai", name: "Sakai", hosts: [] },
   {
     id: "gradescope",
     name: "Gradescope",

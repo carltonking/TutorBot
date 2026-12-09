@@ -217,7 +217,7 @@ describe("reading a page's markup with a built-in parser", () => {
     const unknown = await syncAssignmentsFromHtml(
       deps,
       run,
-      { url: "https://app.schoology.com/assignment/1", html: "<html></html>" },
+      { url: "https://connect.mheducation.com/student/todo", html: "<html></html>" },
       "UTC",
     );
     expect(unknown).toEqual({ error: NO_READER });

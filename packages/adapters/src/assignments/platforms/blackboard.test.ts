@@ -3,6 +3,10 @@ import { describe, expect, it } from "vitest";
 import { readAssignmentPage } from "./assignment-page.js";
 import { readBlackboard } from "./blackboard.js";
 
+// Blackboard Learn is closed source and publishes no page templates, so these fixtures are
+// deliberately plain: links of the documented shape (`course_id` and `content_id` parameters,
+// ids like "_21_1") with the row's words beside them, on the pages Blackboard's help names
+// ("My Grades" and a course content folder). The reader finds rows by link shape and text.
 const now = new Date("2026-12-01T12:00:00Z");
 const timeZone = "America/New_York";
 
@@ -12,33 +16,18 @@ function read(html: string, path: string, host = "https://learn.school.example")
   return readBlackboard({ document, url, now, timeZone });
 }
 
-const gradeRow = (
-  id: string,
-  title: string,
-  category: string,
-  due: string,
-  grade: string,
-  possible: string,
-  activity = "",
-) =>
-  `<div class="sortable_item_row graded_item_row row" data-contentid="_${id}_1"><div class="cell gradable"><a href="/webapps/blackboard/execute/uploadAssignment?content_id=_${id}_1&amp;course_id=_9_1&amp;sid=secret">${title}</a><div class="itemCat">${category}</div><div class="dueDate">${due}</div></div><div class="cell activity timestamp">${activity}</div><div class="cell grade"><span class="grade">${grade}</span><span class="pointsPossible">/${possible}</span></div></div>`;
+const gradeRow = (id: string, title: string, words: string) =>
+  `<div class="anything"><div><a href="/webapps/blackboard/execute/uploadAssignment?content_id=_${id}_1&amp;course_id=_9_1&amp;sid=secret">${title}</a></div><div>${words}</div></div>`;
 const gradesPage = (rows: string) =>
-  `<span id="courseMenu_link">Sample Course 101</span><div id="grades_wrapper">${rows}</div>`;
+  `<h1>Sample Course 101</h1><div id="grades_wrapper">${rows}</div>`;
 const gradesPath = "/webapps/bb-mygrades-bb_bb60/myGrades?course_id=_9_1&stream_name=mygrades";
 
 describe("readBlackboard My Grades", () => {
-  it("reads due date with zone, score, points, type and a link with only course and content ids", () => {
+  it("reads due date with zone, score, points and a link with only course and content ids", () => {
     const { readings } = read(
       gradesPage(
-        gradeRow(
-          "11",
-          "Essay 1",
-          "Assignment",
-          "Due: Dec 8, 2026 11:59 PM EST",
-          "-",
-          "100",
-          "Submitted",
-        ) + gradeRow("12", "Unit Test", "Test", "Due: Dec 2, 2026 11:59 PM", "9", "10"),
+        gradeRow("11", "Essay 1", "Due: Dec 8, 2026 11:59 PM EST Submitted") +
+          gradeRow("12", "Unit quiz", "Due: Dec 2, 2026 11:59 PM 9 / 10"),
       ),
       gradesPath,
     );
@@ -51,25 +40,32 @@ describe("readBlackboard My Grades", () => {
     expect(readings[1]).toMatchObject({ type: "quiz", status: "graded", score: 9, points: 10 });
   });
 
-  it("warns about a date it cannot read and about an empty list", () => {
-    const odd = read(
-      gradesPage(gradeRow("13", "Odd", "Assignment", "Due: 8. Dezember 2026", "-", "10")),
-      gradesPath,
-    );
+  it("warns about a date it cannot read and about an empty list, naming the calendar JSON", () => {
+    const odd = read(gradesPage(gradeRow("13", "Odd", "Due: Dec 8")), gradesPath);
     expect(odd.readings).toHaveLength(1);
     expect(odd.warnings.join(" ")).toMatch(/could not be read/);
-    expect(read(gradesPage(""), gradesPath).warnings.join(" ")).toMatch(/No assignments/);
+    const empty = read(gradesPage(""), gradesPath);
+    expect(empty.warnings.join(" ")).toMatch(/No assignments/);
+    expect(empty.warnings.join(" ")).toContain(
+      "https://learn.school.example/learn/api/public/v1/calendars/items?courseId=_9_1&type=GradebookColumn&since=",
+    );
   });
 
-  it("refuses Ultra and other pages, and survives broken markup", () => {
-    expect(read("<div>", "/ultra/stream").warnings[0]).toMatch(/Ultra/);
-    expect(read("<div class='graded_item_row'><a href", gradesPath).readings).toEqual([]);
+  it("says Ultra pages cannot be read and names the calendar address for the course", () => {
+    const { readings, warnings } = read("<div id='app'></div>", "/ultra/courses/_9_1/outline");
+    expect(readings).toEqual([]);
+    expect(warnings.join(" ")).toMatch(/Ultra/);
+    expect(warnings.join(" ")).toContain("courseId=_9_1");
+  });
+
+  it("survives broken markup", () => {
+    expect(read("<div><a href='/x?content_id=_1_1", gradesPath).readings).toEqual([]);
   });
 });
 
 describe("readBlackboard content folder", () => {
-  const folder = `<h1>Sample Course 101</h1><ul id="content_listContainer"><li id="contentListItem:_21_1"><img class="item_icon" alt="Assignment"><h3><a href="/webapps/assignment/uploadAssignment?content_id=_21_1&amp;course_id=_9_1">Lab 3</a></h3><div class="details"><div>Due: Dec 8, 2026 11:59 PM EST  Points: 10</div></div></li><li id="contentListItem:_22_1"><img alt="File"><h3><a href="/x">Slides</a></h3></li></ul>`;
-  it("reads assignments and tests and ignores files", () => {
+  const folder = `<h1>Sample Course 101</h1><ul id="content_listContainer"><li><h3><a href="/webapps/assignment/uploadAssignment?content_id=_21_1&amp;course_id=_9_1">Lab 3</a></h3><div>Due: Dec 8, 2026 11:59 PM EST Points: 10</div></li><li><h3><a href="/bbcswebdav/pid-5-dt-content-rid-9/slides.pdf?content_id=_22_1">Slides</a></h3></li></ul>`;
+  it("reads assignment tool links and ignores files", () => {
     const { readings } = read(
       folder,
       "/webapps/blackboard/content/listContent.jsp?course_id=_9_1&content_id=_5_1",
@@ -85,9 +81,7 @@ describe("readBlackboard content folder", () => {
 
 describe("Blackboard page selection", () => {
   it("reads a school host by its saved platform or by the classic grades path", async () => {
-    const html = gradesPage(
-      gradeRow("11", "Essay 1", "Assignment", "Due: Dec 8, 2026 11:59 PM EST", "-", "100"),
-    );
+    const html = gradesPage(gradeRow("11", "Essay 1", "Due: Dec 8, 2026 11:59 PM EST"));
     const url = `https://bb.school.example${gradesPath}`;
     expect(
       (await readAssignmentPage({ html, url, now, timeZone, savedAs: "blackboard" }))?.platform,

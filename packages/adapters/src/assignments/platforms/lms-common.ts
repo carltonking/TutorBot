@@ -1,3 +1,5 @@
+import type { AssignmentType } from "@rakazo/contracts";
+import { assignmentTypeFromTitle } from "@rakazo/core";
 import { hour24, parseDate, zonedWallTime } from "./page-dom.js";
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
@@ -20,7 +22,7 @@ export function dayIn(instant: Date, timeZone: string) {
 
 const CLOCK = String.raw`(\d{1,2})(?::(\d{2}))?\s*([AaPp])\.?\s?[Mm]\.?`;
 const YEARLESS = new RegExp(
-  String.raw`^(?:[A-Za-z]{3,9}\.?,?\s+)?([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:,?\s+(\d{4}))?,?\s+(?:at|by|@)\s+${CLOCK}\s*(?:\(?([A-Z]{2,4})\)?)?\s*$`,
+  String.raw`^(?:[A-Za-z]{3,9}\.?,?\s+)?([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:,?\s+(\d{4}))?,?\s+(?:(?:at|by|@)\s+)?${CLOCK}\s*(?:\(?([A-Z]{2,4})\)?)?\s*$`,
 );
 const RELATIVE = new RegExp(
   String.raw`^(today|tomorrow|yesterday)\s*(?:,|at|by|@)?\s+${CLOCK}\s*$`,
@@ -137,4 +139,80 @@ export function embeddedEnv(document: Document): Record<string, unknown> | undef
     }
   }
   return undefined;
+}
+
+const SIGN_IN_WARNING =
+  "The platform refused the request. Sign in to the school site, then open the address again.";
+
+/**
+ * The JSON a page shows as its text, as a browser displays a same-origin API address (a GET only;
+ * nothing here builds or follows a request). Canvas puts "while(1);" in front of its JSON; that
+ * is dropped. The error says what is wrong when there is no usable JSON, naming sign-in for the
+ * refusals Canvas and Blackboard send.
+ */
+export function jsonBody(document: Document): { value?: unknown; error?: string } {
+  const raw = (document.body?.textContent ?? "").trim().replace(/^while\s*\(1\)\s*;\s*/, "");
+  if (!raw) return { error: "The page is empty." };
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return { error: "The page is not JSON. It may be a sign-in page." };
+  }
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    const body = value as Record<string, unknown>;
+    const status = typeof body.status === "string" ? body.status : "";
+    if (
+      Array.isArray(body.errors) ||
+      /unauthor|forbidden|unauthenticated/i.test(status) ||
+      typeof body.error === "string" ||
+      typeof body.status === "number"
+    ) {
+      return { error: SIGN_IN_WARNING };
+    }
+  }
+  return { value };
+}
+
+/** The kind of work a Canvas item is: its link or API kind first, then its icon, then its title. */
+export function canvasType(title: string, kind: string | undefined, icon = ""): AssignmentType {
+  const byTitle = assignmentTypeFromTitle(title);
+  if (kind === "discussion" || icon.includes("icon-discussion")) return "discussion";
+  if (kind === "quiz" || icon.includes("icon-quiz")) return byTitle === "exam" ? "exam" : "quiz";
+  return byTitle;
+}
+
+/**
+ * The row an item's link sits in, for pages whose markup is not public: the nearest ancestor,
+ * within a few levels, that holds this link and no other item link, stopping at a list item or
+ * table row. `others` selects the item links of the page.
+ */
+export function rowAround(link: Element, root: Element, others: string): Element {
+  let node: Element = link;
+  for (let depth = 0; depth < 6 && node.parentElement && node !== root; depth++) {
+    const parent: Element = node.parentElement;
+    if (parent.querySelectorAll(others).length > 1) break;
+    node = parent;
+    if (/^(?:li|tr|article)$/i.test(node.tagName)) break;
+  }
+  return node;
+}
+
+const DUE_IN_ROW =
+  /\b[Dd]ue\b(?: on| by| date)?\s*:?\s*((?:[Tt]oday|[Tt]omorrow|[Yy]esterday|(?:[A-Za-z]{3,9}\.?,?\s+)?[A-Za-z]{3,9}\.?\s+\d{1,2}(?:,?\s+\d{4})?|\d{1,2}\s+[A-Za-z]{3,9}\.?(?:,?\s+\d{4})?)(?:,?\s+(?:(?:at|by|@)\s+)?\d{1,2}(?::\d{2})?\s*[AaPp]\.?[Mm]\.?(?:\s+[A-Z]{2,4})?)?)/;
+
+/** The date words after "Due" in a row's text, or undefined when the row has no due text. */
+export function dueInRow(row: string): string | undefined {
+  return row.match(DUE_IN_ROW)?.[1];
+}
+
+/** An element's text with a space between every piece, so adjacent blocks do not run together. */
+export function rowWords(element: Element): string {
+  const words: string[] = [];
+  const walker = element.ownerDocument.createTreeWalker(element, 4 /* NodeFilter.SHOW_TEXT */);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const piece = node.textContent?.replace(/\s+/g, " ").trim();
+    if (piece) words.push(piece);
+  }
+  return words.join(" ");
 }

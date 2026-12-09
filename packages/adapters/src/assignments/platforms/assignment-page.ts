@@ -2,13 +2,17 @@ import type { AssignmentPlatformId } from "@rakazo/contracts";
 import type { AssignmentReading } from "@rakazo/core";
 import { assignmentPlatform, hostWithin } from "@rakazo/core";
 import { BLACKBOARD_CONTENT_PATH, BLACKBOARD_GRADES_PATH, readBlackboard } from "./blackboard.js";
+import { BLACKBOARD_CALENDAR_PATH } from "./blackboard-json.js";
 import { BRIGHTSPACE_ASSIGNMENT_LIST_PATH, readBrightspace } from "./brightspace.js";
 import { readCanvas } from "./canvas.js";
 import { readCengage } from "./cengage.js";
+import { readGoogleClassroom } from "./google-classroom.js";
 import { readGradescope } from "./gradescope.js";
 import { readMoodle } from "./moodle.js";
 import type { PageParserInput, PageParserResult } from "./page-dom.js";
 import { readPearson } from "./pearson.js";
+import { readSakai, SAKAI_LIST_SELECTOR } from "./sakai.js";
+import { readSchoology } from "./schoology.js";
 import { readWebAssign } from "./webassign.js";
 
 export type AssignmentPageResult = {
@@ -88,19 +92,43 @@ function detectPlatform(
   // Canvas, Moodle and Blackboard run on school addresses too: the platform the student saved the
   // site under names the reader, and a page's own structure names it for a site saved as "other".
   // The caller has already checked that the site may be read.
-  if (savedAs === "canvas" || savedAs === "moodle" || savedAs === "blackboard") return savedAs;
+  if (savedAs && SAVED_SITE_READERS.has(savedAs)) return savedAs;
   if (onPlatformHost(url, "canvas")) return "canvas";
   if (onPlatformHost(url, "blackboard")) return "blackboard";
-  if (BLACKBOARD_GRADES_PATH.test(url.pathname) || BLACKBOARD_CONTENT_PATH.test(url.pathname)) {
+  if (onPlatformHost(url, "schoology")) return "schoology";
+  if (onPlatformHost(url, "google_classroom")) return "google_classroom";
+  if (
+    /^\/api\/v1\/(?:courses\/\d+\/assignments|planner\/items|users\/self\/todo)\/?$/.test(
+      url.pathname,
+    )
+  ) {
+    return "canvas";
+  }
+  if (
+    BLACKBOARD_GRADES_PATH.test(url.pathname) ||
+    BLACKBOARD_CONTENT_PATH.test(url.pathname) ||
+    BLACKBOARD_CALENDAR_PATH.test(url.pathname)
+  ) {
     return "blackboard";
   }
   return structure?.();
 }
 
-/** Whether a page is Canvas or Moodle, from markup each puts on every page. */
+/** Platforms with no shared host whose reader a saved school site selects on any address. */
+const SAVED_SITE_READERS: ReadonlySet<AssignmentPlatformId> = new Set([
+  "canvas",
+  "moodle",
+  "blackboard",
+  "schoology",
+  "sakai",
+  "google_classroom",
+]);
+
+/** Whether a page is Canvas, Moodle or Sakai, from markup each puts on every page. */
 function platformFromStructure(document: Document): AssignmentPlatformId | undefined {
   if (document.querySelector("#application.ic-app, body.ic-app")) return "canvas";
   if (document.querySelector('body[id^="page-"][class*="path-"]')) return "moodle";
+  if (document.querySelector(SAKAI_LIST_SELECTOR)) return "sakai";
   return undefined;
 }
 
@@ -168,6 +196,15 @@ export async function readAssignmentPage(input: {
       break;
     case "blackboard":
       result = readBlackboard(page);
+      break;
+    case "schoology":
+      result = readSchoology(page);
+      break;
+    case "google_classroom":
+      result = readGoogleClassroom(page);
+      break;
+    case "sakai":
+      result = readSakai(page);
       break;
     case "mindtap":
     case "cengage":

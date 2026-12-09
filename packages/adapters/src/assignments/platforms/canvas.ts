@@ -1,7 +1,7 @@
-import type { AssignmentStatus, AssignmentType } from "@rakazo/contracts";
+import type { AssignmentStatus } from "@rakazo/contracts";
 import type { AssignmentReading } from "@rakazo/core";
-import { assignmentTypeFromTitle } from "@rakazo/core";
-import { embeddedEnv, lmsDate, ownPageLink } from "./lms-common.js";
+import { readCanvasJson } from "./canvas-json.js";
+import { canvasType, embeddedEnv, lmsDate, ownPageLink } from "./lms-common.js";
 import type { PageParserInput, PageParserResult } from "./page-dom.js";
 import {
   courseFields,
@@ -22,11 +22,14 @@ const KIND_BY_PATH: Record<string, string> = {
   discussion_topics: "discussion",
 };
 
-/** A Canvas item link such as /courses/1/quizzes/5, as its kind and id. */
+/**
+ * A Canvas item link as its kind and id. Both templates link to /courses/1/assignments/2; the
+ * grade summary links a student's own page, /courses/1/assignments/2/submissions/3, instead.
+ */
 function itemFromLink(href: string | null | undefined, page: URL) {
   if (!href || !URL.canParse(href, page.href)) return undefined;
   const match = new URL(href, page.href).pathname.match(
-    /^\/courses\/\d+\/(assignments|quizzes|discussion_topics)\/(\d+)$/,
+    /^\/courses\/\d+\/(assignments|quizzes|discussion_topics)\/(\d+)(?:\/|$)/,
   );
   return match
     ? { kind: KIND_BY_PATH[match[1] ?? ""] ?? "assignment", id: match[2] ?? "" }
@@ -43,36 +46,23 @@ function canvasCourseName(document: Document): string {
   return title.includes(": ") ? title.slice(title.lastIndexOf(": ") + 2).trim() : "";
 }
 
-function typeFor(title: string, kind: string | undefined, icon: string): AssignmentType {
-  const byTitle = assignmentTypeFromTitle(title);
-  if (kind === "discussion" || icon.includes("icon-discussion")) return "discussion";
-  if (kind === "quiz" || icon.includes("icon-quiz")) return byTitle === "exam" ? "exam" : "quiz";
-  return byTitle;
-}
+type Course = ReturnType<typeof courseFields>;
+type Part = { readings: AssignmentReading[]; unreadable: number; warnings: string[] };
 
-/** The first of these readings that is a date: the tooltip carries the year, the other text may not. */
-function dueFrom(
-  cell: Element,
-  now: Date,
-  timeZone: string,
-): { dueAt?: string; unreadable: boolean } {
-  const candidates = [
-    cell.querySelector("[data-html-tooltip-title]")?.getAttribute("data-html-tooltip-title"),
-    text(cell.querySelector(".screenreader-only")),
-    text(cell),
-  ].filter((value): value is string => Boolean(value));
-  for (const candidate of candidates) {
-    const dueAt = lmsDate(candidate.replace(/<[^>]*>/g, " "), now, timeZone);
-    if (dueAt) return { dueAt, unreadable: false };
-  }
-  // "No Due Date" and "Multiple Due Dates" have no digits; a date this reader can't read has.
-  return { unreadable: candidates.some((value) => /\d/.test(value)) };
-}
-
+/**
+ * The assignments index. Source: `ui/features/assignment_index/jst/AssignmentListItem.handlebars`
+ * (a `div#assignment_<id>.ig-row` holding `a.ig-title`, `.ig-type-icon i.icon-*`,
+ * `.assignment-date-due[data-view=date-due]` and `.js-score`), the group wrapper
+ * `AssignmentGroupListItem.handlebars`, and the score text of `_assignmentListItemScore.handlebars`
+ * ("Not Yet Graded", "excused", "N points possible"). The due text is drawn by the React
+ * `DateDue` component ("Due" then a "Dec 8 at 11:59pm" date, or "Multiple Dates"), whose markup is
+ * not in the templates, so the whole cell text is read.
+ */
 function readIndex(
   { document, url, now, timeZone }: PageParserInput,
-  course: ReturnType<typeof courseFields>,
-) {
+  course: Course,
+  courseId: string,
+): Part {
   const readings: AssignmentReading[] = [];
   let unreadable = 0;
   const seen = new Set<string>();
@@ -88,52 +78,81 @@ function readIndex(
     if (seen.has(key)) continue;
     seen.add(key);
 
-    const dueCell = row.querySelector(".assignment-date-due");
-    const due = dueCell ? dueFrom(dueCell, now, timeZone) : { unreadable: false };
-    if (due.unreadable) unreadable++;
+    const dueCell = row.querySelector('[data-view="date-due"], .assignment-date-due');
+    const dueText = text(dueCell);
+    const stamp = dueCell?.querySelector("time[datetime]")?.getAttribute("datetime");
+    const dueAt = (stamp ? parseDate(stamp) : undefined) ?? lmsDate(dueText, now, timeZone);
+    // "Multiple Dates" and an empty cell have no digits; a date this reader can't read has.
+    if (!dueAt && /\d/.test(dueText)) unreadable++;
 
     const scoreText = text(row.querySelector(".js-score"));
     const graded = parseScore(scoreText.replace(/\s*pts?\b/i, ""));
-    const pointsOnly = scoreText.match(/(\d+(?:\.\d+)?)\s*(?:pts?|points possible)\b/i);
-    const points = graded.points ?? (pointsOnly ? Number(pointsOnly[1]) : undefined);
+    const points =
+      graded.points ??
+      Number(scoreText.match(/(\d+(?:\.\d+)?)\s*(?:pts?|points possible)\b/i)?.[1]);
+    // The "No Submission" label sits in a tooltip attribute, not in the text.
+    const noSubmission = row.querySelector(
+      '.js-score [title="No Submission"], .js-score [data-tooltip]',
+    );
+    // late/excused: map to those statuses once the contract has them.
+    const status: AssignmentStatus = /\bexcused\b/i.test(scoreText)
+      ? "graded"
+      : graded.score !== undefined
+        ? "graded"
+        : /\bnot yet graded\b/i.test(text(row.querySelector(".js-score .non-screenreader")))
+          ? "submitted"
+          : noSubmission
+            ? "not_started"
+            : "unknown";
     const href = ownPageLink(link?.getAttribute("href"), url);
     readings.push({
       platform: "canvas",
       ...(externalId ? { externalId } : {}),
       ...course,
       title,
-      type: typeFor(title, item?.kind, row.querySelector(".ig-type-icon i")?.className ?? ""),
-      ...(due.dueAt ? { dueAt: due.dueAt } : {}),
-      status: graded.score === undefined ? "unknown" : "graded",
+      type: canvasType(title, item?.kind, row.querySelector(".ig-type-icon i")?.className ?? ""),
+      ...(dueAt ? { dueAt } : {}),
+      status,
       ...(graded.score !== undefined ? { score: graded.score } : {}),
-      ...(points !== undefined ? { points } : {}),
+      ...(Number.isFinite(points) ? { points } : {}),
       ...(href ? { url: href } : {}),
     });
   }
-  const loading = !readings.length && document.querySelector(".ig-list, .assignment_group");
-  return {
-    readings,
-    unreadable,
-    warnings: loading ? ["The list may still be loading. Reload the Assignments page."] : [],
-  };
+  const warnings: string[] = [];
+  if (!readings.length && document.querySelector(".ig-list, .assignment_group")) {
+    warnings.push("The list may still be loading. Reload the Assignments page.");
+  }
+  if (readings.some((reading) => reading.status === "unknown")) {
+    // The list shows no submission state for most rows; the course's JSON has every one.
+    warnings.push(
+      `Full data with submission status: open ${url.origin}/api/v1/courses/${courseId}/assignments?include[]=submission&per_page=100 and sync that page.`,
+    );
+  }
+  return { readings, unreadable, warnings };
 }
 
-/** What the page's embedded ENV says about each submission and assignment, by assignment id. */
+/**
+ * What the grade summary embeds in ENV. Source: `app/controllers/gradebooks_controller.rb`
+ * (`load_grade_summary_data`): `submissions` is one hash per submission with `assignment_id`,
+ * `excused`, `score`, `workflow_state`, `submission_type` and `assignment_url` (no late or missing
+ * flag); `assignment_groups[].assignments[]` has `id`, `submission_types`, `points_possible`,
+ * `due_at`, `omit_from_final_grade` and `muted`.
+ */
 function envFacts(document: Document) {
   const env = embeddedEnv(document);
   const submissions = new Map<string, Record<string, unknown>>();
   const assignments = new Map<string, Record<string, unknown>>();
-  const asRecords = (value: unknown): Record<string, unknown>[] =>
+  const records = (value: unknown): Record<string, unknown>[] =>
     Array.isArray(value)
       ? value.filter(
           (entry): entry is Record<string, unknown> => !!entry && typeof entry === "object",
         )
       : [];
-  for (const submission of asRecords(env?.submissions)) {
+  for (const submission of records(env?.submissions)) {
     submissions.set(String(submission.assignment_id), submission);
   }
-  for (const group of asRecords(env?.assignment_groups)) {
-    for (const assignment of asRecords(group.assignments)) {
+  for (const group of records(env?.assignment_groups)) {
+    for (const assignment of records(group.assignments)) {
       assignments.set(String(assignment.id), assignment);
     }
   }
@@ -142,8 +161,8 @@ function envFacts(document: Document) {
 
 function envStatus(submission: Record<string, unknown> | undefined): AssignmentStatus | undefined {
   if (!submission) return undefined;
+  // late/excused: map to those statuses once the contract has them.
   if (submission.excused === true) return "graded";
-  if (submission.missing === true) return "missing";
   switch (submission.workflow_state) {
     case "graded":
       return "graded";
@@ -157,24 +176,34 @@ function envStatus(submission: Record<string, unknown> | undefined): AssignmentS
   }
 }
 
-function readGrades(
-  { document, url, now, timeZone }: PageParserInput,
-  course: ReturnType<typeof courseFields>,
-) {
+/** The title cell's own text, without the group name Canvas prints under it. */
+function stripContext(cell: Element): string {
+  const copy = cell.cloneNode(true) as Element;
+  for (const extra of copy.querySelectorAll(".context, .screenreader-only")) extra.remove();
+  return copy.textContent?.replace(/\s+/g, " ").trim() ?? "";
+}
+
+/**
+ * The student's grade summary. Source: `app/views/gradebooks/grade_summary.html.erb`:
+ * `table#grades_summary`, one `tr#submission_<assignment id>` per assignment with `th.title`
+ * (the link and a `.context` group name), `td.due` ("Dec 8 by 11:59pm"), `td.submitted`,
+ * `td.status` (an empty `.submission-missing-pill`, `-late-pill` or `-extended-pill`) and
+ * `td.assignment_score` (the score, then "/ points"; the helper prints "-" for none and "EX" for
+ * excused). Total rows have no `submission_` id and are skipped by that.
+ */
+function readGrades({ document, url, now, timeZone }: PageParserInput, course: Course): Part {
   const readings: AssignmentReading[] = [];
   let unreadable = 0;
   const facts = envFacts(document);
-  for (const row of document.querySelectorAll("tr.student_assignment")) {
-    // Totals and group rows share the table but are not coursework.
-    if (row.matches(".group_total, .final_grade, .grade_summary_total, .hidden")) continue;
+  for (const row of document.querySelectorAll('tr[id^="submission_"]')) {
     const id = row.getAttribute("id")?.match(/^submission_(\d+)$/)?.[1];
+    if (!id) continue;
     const titleCell = row.querySelector("th.title");
     const link = titleCell?.querySelector("a");
-    const title =
-      text(link) || (titleCell ? stripContext(titleCell).replace(/\s+/g, " ").trim() : "");
+    const title = text(link) || (titleCell ? stripContext(titleCell) : "");
     if (!title) continue;
-    const assignment = id ? facts.assignments.get(id) : undefined;
-    const submission = id ? facts.submissions.get(id) : undefined;
+    const assignment = facts.assignments.get(id);
+    const submission = facts.submissions.get(id);
 
     const dueText = text(row.querySelector("td.due"));
     const envDue =
@@ -182,34 +211,31 @@ function readGrades(
     const dueAt = envDue ?? lmsDate(dueText, now, timeZone);
     if (!dueAt && /\d/.test(dueText)) unreadable++;
 
-    const scoreCell = row.querySelector("td.assignment_score");
-    const gradeText = text(scoreCell?.querySelector(".grade"));
-    const excused = /excused/i.test(gradeText) || row.classList.contains("excused");
-    const score = excused ? undefined : parseGradeNumber(gradeText);
-    const possible = text(row.querySelector("td.possible, .points_possible")) || text(scoreCell);
-    const points = Number(possible.match(/(?:\/\s*)?(\d+(?:\.\d+)?)\s*$/)?.[1]) || undefined;
-    const pill = row.querySelector("td.status")?.innerHTML ?? "";
-    const statusText = text(row.querySelector("td.status"));
+    const scoreText = text(row.querySelector("td.assignment_score"));
+    const excused = /^EX\b/.test(scoreText) || submission?.excused === true;
+    const parsed = parseScore(scoreText);
+    const whole = scoreText.match(/^\s*(\d+(?:\.\d+)?)/);
+    const score = excused ? undefined : (parsed.score ?? (whole ? Number(whole[1]) : undefined));
+    const points = parsed.points ?? Number(scoreText.match(/\/\s*(\d+(?:\.\d+)?)/)?.[1]);
 
-    let status: AssignmentStatus =
-      envStatus(submission) ??
-      (excused || score !== undefined
+    const pills = row.querySelector("td.status")?.innerHTML ?? "";
+    // late/excused: map to those statuses once the contract has them.
+    const fromPage: AssignmentStatus =
+      excused || score !== undefined
         ? "graded"
-        : /submission-missing-pill/.test(pill) || /\bmissing\b/i.test(statusText)
+        : pills.includes("submission-missing-pill")
           ? "missing"
-          : /submission-late-pill|submission-extended-pill/.test(pill) ||
-              /\blate\b/i.test(statusText)
+          : pills.includes("submission-late-pill") || pills.includes("submission-extended-pill")
             ? "submitted"
-            : parseStatus(statusText));
-    if (score !== undefined && status !== "graded") status = "graded";
+            : row.querySelector("td.submitted")?.textContent?.trim()
+              ? "submitted"
+              : parseStatus(text(row.querySelector("td.status")));
+    const status = pills.includes("submission-missing-pill")
+      ? "missing"
+      : (envStatus(submission) ?? fromPage);
 
-    const itemLink = itemFromLink(link?.getAttribute("href"), url);
+    const item = itemFromLink(link?.getAttribute("href"), url);
     const href = ownPageLink(link?.getAttribute("href"), url);
-    const externalId = itemLink
-      ? `${itemLink.kind}:${itemLink.id}`
-      : id
-        ? `assignment:${id}`
-        : undefined;
     const types = Array.isArray(assignment?.submission_types)
       ? assignment.submission_types.map(String)
       : [];
@@ -217,45 +243,34 @@ function readGrades(
       ? "quiz"
       : types.includes("discussion_topic")
         ? "discussion"
-        : itemLink?.kind;
+        : item?.kind;
     readings.push({
       platform: "canvas",
-      ...(externalId ? { externalId } : {}),
+      externalId: `${item?.kind ?? "assignment"}:${item?.id ?? id}`,
       ...course,
       title,
-      type: typeFor(title, kind, ""),
+      type: canvasType(title, kind),
       ...(dueAt ? { dueAt } : {}),
       status,
       ...(score !== undefined ? { score } : {}),
-      ...(points !== undefined && score !== undefined ? { points } : {}),
+      ...(score !== undefined && Number.isFinite(points) ? { points } : {}),
       ...(href ? { url: href } : {}),
     });
   }
-  return { readings, unreadable, warnings: [] as string[] };
-}
-
-/** The title cell's own text, without the group name Canvas prints under it. */
-function stripContext(cell: Element): string {
-  const copy = cell.cloneNode(true) as Element;
-  for (const extra of copy.querySelectorAll(".context, .screenreader-only")) extra.remove();
-  return copy.textContent ?? "";
-}
-
-function parseGradeNumber(raw: string): number | undefined {
-  const match = raw.match(/^-?\d+(?:\.\d+)?/);
-  return match ? Number(match[0]) : undefined;
+  return { readings, unreadable, warnings: [] };
 }
 
 /**
- * Reads a Canvas course page: the assignments index (its groups and rows, with the title link,
- * due text, points and any score) or the grades page (a server-rendered table with late and
- * missing marks, scores and the page's embedded data). Canvas shows dates with no year, so they
- * are read in the student's zone and placed within six months of today.
+ * Reads a Canvas page: the assignments index, the grades page, or one of the account's JSON
+ * API addresses (see canvas-json.ts). Canvas shows dates with no year, so they are read in the
+ * student's zone and placed within six months of today. The modules page is not read: it lists
+ * the same assignments, quizzes and discussions the index does.
  */
 export function readCanvas(page: PageParserInput): PageParserResult<AssignmentReading> {
   const { document, url } = page;
-  const kind = url.pathname.match(CANVAS_PAGE_PATH)?.[2];
-  if (!kind) {
+  if (url.pathname.startsWith("/api/v1/")) return readCanvasJson(page);
+  const match = url.pathname.match(CANVAS_PAGE_PATH);
+  if (!match) {
     return {
       readings: [],
       warnings: [
@@ -267,14 +282,23 @@ export function readCanvas(page: PageParserInput): PageParserResult<AssignmentRe
   if (!name) {
     return {
       readings: [],
-      warnings: ["The Canvas course name could not be read. Reload the page."],
+      warnings: [
+        `The Canvas course name could not be read. Reload the page, or open ${url.origin}/api/v1/courses/${match[1]}/assignments?include[]=submission&per_page=100 and sync that page.`,
+      ],
     };
   }
   const course = courseFields(name);
   const { readings, unreadable, warnings } =
-    kind === "grades" ? readGrades(page, course) : readIndex(page, course);
+    match[2] === "grades" ? readGrades(page, course) : readIndex(page, course, match[1] ?? "");
   warnings.push(...unreadableDeadlines(unreadable));
   if (!readings.length && !warnings.length)
     warnings.push("No assignments were found on this page.");
-  return { readings, warnings: warnings.slice(0, 20) };
+  // An empty course counts as read once the list is there: the grade table, or the index's own
+  // "No assignments in this group" text. An index with no rows and no such text may be unloaded.
+  const listFound =
+    match[2] === "grades"
+      ? !!document.querySelector("table#grades_summary")
+      : readings.length > 0 ||
+        /No assignments in this group/i.test(document.body?.textContent ?? "");
+  return { readings, warnings: warnings.slice(0, 20), listFound };
 }

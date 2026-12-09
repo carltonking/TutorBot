@@ -3,6 +3,12 @@ import { describe, expect, it } from "vitest";
 import { readAssignmentPage } from "./assignment-page.js";
 import { readMoodle } from "./moodle.js";
 
+// Fixtures follow the Moodle sources (MOODLE_405_STABLE), fake courses only:
+//  - index: mod/assign/classes/output/renderer.php, render_assign_course_index_summary (html_table
+//    rows [section,] link, userdate or "-", submission info, grade info);
+//  - course page: course/format/templates/local/content/section/cmitem.mustache, cm/cmname.mustache,
+//    core_course/activity_date.mustache and completion_manual.mustache;
+//  - timeline: blocks/timeline/templates/event-list-content.mustache and event-list-item.mustache.
 const now = new Date("2026-12-01T12:00:00Z");
 const timeZone = "America/New_York";
 const crumb =
@@ -83,7 +89,7 @@ describe("readMoodle assignment index", () => {
 
 // Course page: li.activity with the "Due:" line under the name and the completion control.
 const activity = (module: string, id: string, title: string, dateLine: string, completion = "") =>
-  `<li class="activity ${module} modtype_${module}" data-id="${id}"><div class="activityname"><a href="/mod/${module}/view.php?id=${id}"><span class="instancename">${title}<span class="accesshide"> Assignment</span></span></a></div><div data-region="activity-dates"><div>Opened: Monday, 1 December 2026, 12:00 AM</div><div>${dateLine}</div></div>${completion}</li>`;
+  `<li class="activity activity-wrapper ${module} modtype_${module}" id="module-${id}" data-for="cmitem" data-id="${id}"><div class="activitytitle modtype_${module}"><div class="activityname"><a href="/mod/${module}/view.php?id=${id}" class="aalink stretched-link"><span class="instancename">${title}<span class="accesshide"> Assignment</span></span></a></div></div><div data-region="activity-dates"><div><strong>Opened:</strong> Monday, 1 December 2026, 12:00 AM</div><div><strong>${dateLine.split(" ")[0]}</strong> ${dateLine.split(" ").slice(1).join(" ")}</div></div>${completion}</li>`;
 
 describe("readMoodle course page", () => {
   const page = (items: string) =>
@@ -130,8 +136,8 @@ describe("readMoodle course page", () => {
 describe("readMoodle timeline block", () => {
   const timeline = `<body id="page-my-index" class="path-my"><div data-region="timeline"><div data-region="event-list-wrapper">
 <div data-region="event-list-content-date" data-timestamp="1796706000"><h4>Tuesday, 8 December</h4></div>
-<div class="list-group-item timeline-event-list-item" data-region="event-list-item"><h6 class="event-name"><a href="/mod/assign/view.php?id=51" title="Essay 4 is due">Essay 4 is due</a></h6><small>Sample Course 101</small><small class="text-nowrap">11:59 PM</small><a href="/mod/assign/view.php?id=51&amp;action=editsubmission">Add submission</a></div>
-<div class="list-group-item" data-region="event-list-item"><a href="/mod/assign/view.php?id=52">Essay 5 opens</a><small class="text-nowrap">9:00 AM</small></div>
+<div class="list-group-item timeline-event-list-item" data-region="event-list-item"><h5 class="h6 event-name mb-0 pb-1 text-truncate"><a href="/mod/assign/view.php?id=51" title="Essay 4 is due">Essay 4</a></h5><small class="mb-0">Sample Course 101</small><small class="text-end text-nowrap align-self-center ms-1">11:59 PM</small><a href="/mod/assign/view.php?id=51&amp;action=editsubmission">Add submission</a></div>
+<div class="list-group-item" data-region="event-list-item"><a href="/mod/assign/view.php?id=52">Essay 5 opens</a><small class="text-end text-nowrap">9:00 AM</small></div>
 </div><button data-action="more-events">Show more activities</button></div></body>`;
 
   it("reads due events, skips opens events and warns about Show more", () => {
