@@ -51,6 +51,13 @@ export function useInboxHeader({
         },
         {
           type: "button" as const,
+          label: t`Dashboard`,
+          accessibilityLabel: t`Dashboard`,
+          icon: { type: "sfSymbol" as const, name: "graduationcap" },
+          onPress: () => router.push("/assignments"),
+        },
+        {
+          type: "button" as const,
           label: t`Search`,
           accessibilityLabel: t`Search`,
           identifier: "home-search-button",

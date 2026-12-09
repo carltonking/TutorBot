@@ -4,17 +4,17 @@
 import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { Assignment, AssignmentCourse } from "@rakazo/contracts";
+import type { AssignmentTab, CourseSummary, DashboardStats, NextUpReason } from "@rakazo/core";
+import { dueDate, isOverdue, timeLeft } from "@rakazo/core";
+import {
+  courseSubtitle,
+  nextUpReasonLabel,
+  shortDate,
+  timeLeftLabel,
+} from "@rakazo/i18n/assignments";
 import { Badge, Button, Card, SectionHeading } from "@rakazo/ui-web";
 import { ArrowRight, CalendarDays, Check, CircleAlert, Clock3 } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
-import type {
-  AssignmentTab,
-  CourseSummary,
-  DashboardStats,
-  NextUpReason,
-} from "./assignment-dashboard";
-import { dueDate, isOverdue, timeLeft } from "./assignment-dashboard";
-import { courseSubtitle, nextUpReasonLabel, shortDate, timeLeftLabel } from "./assignment-labels";
 
 // ---------------------------------------------------------------------------------------------
 // My courses

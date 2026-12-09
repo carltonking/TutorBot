@@ -125,11 +125,17 @@ it.each([false, true])(
         const right = home.options.unstable_headerRightItems?.() ?? [];
         expect(right.map((item) => item.accessibilityLabel)).toEqual([
           "Activity",
+          "Dashboard",
           "Search",
           "Create",
         ]);
-        // Activity and search share a capsule; create has its own glass.
-        expect(right.map((item) => item.sharesBackground)).toEqual([undefined, undefined, false]);
+        // Activity, dashboard and search share a capsule; create has its own glass.
+        expect(right.map((item) => item.sharesBackground)).toEqual([
+          undefined,
+          undefined,
+          undefined,
+          false,
+        ]);
       }
     }
   },
@@ -143,11 +149,12 @@ it("leaves the navigation bar alone from the embedded inbox", () => {
 
 it("wires the compact header items to their actions", () => {
   act(() => root.render(<Inbox />));
-  const [activity, search, create] = home.options.unstable_headerRightItems?.() ?? [];
+  const [activity, dashboard, search, create] = home.options.unstable_headerRightItems?.() ?? [];
+  dashboard?.onPress();
   search?.onPress();
   activity?.onPress();
   for (const item of create?.menu?.items ?? []) item.onPress();
-  expect(home.push.mock.calls).toEqual([["/search"]]);
+  expect(home.push.mock.calls).toEqual([["/assignments"], ["/search"]]);
   expect(toggleActivityMode).toHaveBeenCalledOnce();
   expect(runCreateAction.mock.calls).toEqual([["bot"], ["group"], ["space"]]);
 });

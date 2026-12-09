@@ -1,14 +1,16 @@
-import type { Assignment } from "@rakazo/contracts";
+import type { Assignment, AssignmentSyncStatus } from "@rakazo/contracts";
 import { describe, expect, it } from "vitest";
 import {
+  assignmentSections,
   assignmentsForTab,
   courseSummaries,
   dashboardStats,
   groupUpcoming,
   nextUp,
+  sitesNotSynced,
   timeLeft,
   weekStrip,
-} from "./assignment-dashboard";
+} from "./assignment-dashboard.js";
 
 // Tuesday, Dec 8 2026 at 10:00 local time; every date below is local too.
 const NOW = new Date(2026, 11, 8, 10, 0);
@@ -178,4 +180,41 @@ it("counts days left in calendar days, so the same day reads the same at any hou
   // Early and late on the same day two days out read the same.
   expect(timeLeft(assignment({ dueAt: at(10, 2) }), morning)).toEqual({ kind: "days", value: 2 });
   expect(timeLeft(assignment({ dueAt: at(10, 14) }), morning)).toEqual({ kind: "days", value: 2 });
+});
+
+describe("assignmentSections", () => {
+  it("orders overdue, upcoming, no due date and completed, and leaves out empty ones", () => {
+    const overdue = assignment({ dueAt: at(7) });
+    const soon = assignment({ dueAt: at(9) });
+    const undated = assignment({});
+    const done = assignment({ dueAt: at(5), completed: true, status: "submitted" });
+    const sections = assignmentSections([done, undated, soon, overdue], NOW);
+    expect(sections.map((s) => [s.key, s.assignments])).toEqual([
+      ["overdue", [overdue]],
+      ["upcoming", [soon]],
+      ["no_date", [undated]],
+      ["completed", [done]],
+    ]);
+    expect(assignmentSections([], NOW)).toEqual([]);
+  });
+});
+
+describe("sitesNotSynced", () => {
+  const status: AssignmentSyncStatus = {
+    state: "partial",
+    reason: null,
+    startedAt: null,
+    lastSyncedAt: null,
+    sites: [
+      { name: "Gradescope", lastSyncedAt: null, synced: false },
+      { name: "Example LMS", lastSyncedAt: stamp, synced: true },
+    ],
+    hasSchoolSites: true,
+    counselorBotId: null,
+  };
+
+  it("names the missed sites of a partial sync only", () => {
+    expect(sitesNotSynced(status).map((site) => site.name)).toEqual(["Gradescope"]);
+    expect(sitesNotSynced({ ...status, state: "done" })).toEqual([]);
+  });
 });

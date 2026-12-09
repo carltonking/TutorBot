@@ -3,7 +3,12 @@
  * function takes `now` as a parameter instead of reading the clock, so a test can pin the day.
  * All day boundaries are in the browser's local time, the same days the student sees.
  */
-import type { Assignment, AssignmentCourse } from "@rakazo/contracts";
+import type {
+  Assignment,
+  AssignmentCourse,
+  AssignmentSyncSite,
+  AssignmentSyncStatus,
+} from "@rakazo/contracts";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -313,4 +318,33 @@ export function courseSummaries(
       nextDue: comingUp(work, now, 1)[0] ?? null,
     };
   });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Sync status and the phone's sections
+// ---------------------------------------------------------------------------------------------
+
+/** The sites the last sync missed; only a partial sync names any. */
+export function sitesNotSynced(sync: AssignmentSyncStatus): AssignmentSyncSite[] {
+  return sync.state === "partial" ? sync.sites.filter((site) => !site.synced) : [];
+}
+
+export type AssignmentSectionKey = "overdue" | "upcoming" | "no_date" | "completed";
+
+/**
+ * The list as the phone shows it: Overdue, Upcoming (with a due date), No due date and
+ * Completed, each in the order its web tab uses, leaving out empty sections.
+ */
+export function assignmentSections(
+  assignments: readonly Assignment[],
+  now: Date,
+): { key: AssignmentSectionKey; assignments: Assignment[] }[] {
+  const upcoming = assignmentsForTab(assignments, "upcoming", now);
+  const sections: { key: AssignmentSectionKey; assignments: Assignment[] }[] = [
+    { key: "overdue", assignments: assignmentsForTab(assignments, "overdue", now) },
+    { key: "upcoming", assignments: upcoming.filter((a) => dueDate(a) !== null) },
+    { key: "no_date", assignments: upcoming.filter((a) => dueDate(a) === null) },
+    { key: "completed", assignments: assignmentsForTab(assignments, "completed", now) },
+  ];
+  return sections.filter((section) => section.assignments.length > 0);
 }

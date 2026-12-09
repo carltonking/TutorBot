@@ -9,9 +9,11 @@ import type {
   AssignmentCourse,
   AssignmentPriority,
   AssignmentStatus,
+  AssignmentSyncStatus,
   AssignmentType,
 } from "@rakazo/contracts";
-import type { NextUpReason, TimeLeft, UpcomingGroupKey } from "./assignment-dashboard";
+import type { NextUpReason, TimeLeft, UpcomingGroupKey } from "@rakazo/core";
+import { sitesNotSynced } from "@rakazo/core";
 
 export function statusLabel(status: AssignmentStatus): string {
   switch (status) {
@@ -26,6 +28,9 @@ export function statusLabel(status: AssignmentStatus): string {
     case "missing":
       return t`Missing`;
     case "unknown":
+      return t`Status unknown`;
+    default:
+      // A status a newer server sends that this build does not know yet.
       return t`Status unknown`;
   }
 }
@@ -142,4 +147,24 @@ export function fullDateTime(date: Date): string {
 /** "December 2026" */
 export function monthYear(date: Date): string {
   return date.toLocaleDateString(locale(), { month: "long", year: "numeric" });
+}
+
+/**
+ * "Name (last synced 5 minutes ago), Other (never synced)" for the sites the last sync missed, or
+ * null when it missed none. `formatRelative` is the app's own "5 minutes ago".
+ */
+export function sitesNotSyncedLabel(
+  sync: AssignmentSyncStatus,
+  now: Date,
+  formatRelative: (iso: string, now: Date) => string,
+): string | null {
+  const missed = sitesNotSynced(sync);
+  if (!missed.length) return null;
+  return new Intl.ListFormat(locale()).format(
+    missed.map(({ name, lastSyncedAt }) =>
+      lastSyncedAt
+        ? t`${name} (last synced ${formatRelative(lastSyncedAt, now)})`
+        : t`${name} (never synced)`,
+    ),
+  );
 }

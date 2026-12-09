@@ -4,6 +4,17 @@
  */
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { Assignment, AssignmentCourse } from "@rakazo/contracts";
+import type { AssignmentTab } from "@rakazo/core";
+import { dueDate, groupUpcoming, isOverdue, sameDay, timeLeft } from "@rakazo/core";
+import {
+  groupLabel,
+  shortDate,
+  statusLabel,
+  timeLeftLabel,
+  timeOfDay,
+  typeLabel,
+  weekdayDate,
+} from "@rakazo/i18n/assignments";
 import {
   Badge,
   Button,
@@ -16,17 +27,6 @@ import {
 } from "@rakazo/ui-web";
 import { Check, Undo2, X } from "lucide-react";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
-import type { AssignmentTab } from "./assignment-dashboard";
-import { dueDate, groupUpcoming, isOverdue, sameDay, timeLeft } from "./assignment-dashboard";
-import {
-  groupLabel,
-  shortDate,
-  statusLabel,
-  timeLeftLabel,
-  timeOfDay,
-  typeLabel,
-  weekdayDate,
-} from "./assignment-labels";
 
 export function AssignmentList({
   rows,

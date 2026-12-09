@@ -9,6 +9,15 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useNow } from "@rakazo/chat-ui/hooks";
 import type { Assignment, AssignmentDashboard, AssignmentSyncStatus } from "@rakazo/contracts";
+import type { AssignmentTab } from "@rakazo/core";
+import {
+  assignmentsForTab,
+  courseSummaries,
+  dashboardStats,
+  nextUp,
+  searchAssignments,
+} from "@rakazo/core";
+import { sitesNotSyncedLabel } from "@rakazo/i18n/assignments";
 import {
   Button,
   buttonVariants,
@@ -32,14 +41,6 @@ import { desktopBridge } from "../../lib/platform/desktop";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
 import { errorText } from "../../lib/query/user-error";
 import { searchString, withShellOverlay } from "../shell/shell-overlay-url";
-import type { AssignmentTab } from "./assignment-dashboard";
-import {
-  assignmentsForTab,
-  courseSummaries,
-  dashboardStats,
-  nextUp,
-  searchAssignments,
-} from "./assignment-dashboard";
 import { AssignmentDetailDialog } from "./assignment-detail-dialog";
 import { AssignmentList } from "./assignment-list";
 import { CourseCards, NextUpCard, StatTiles } from "./assignment-overview";
@@ -200,24 +201,16 @@ function SyncNotice({
   now: Date;
   syncNow: SyncNow;
 }) {
-  const { t, i18n } = useLingui();
+  const { t } = useLingui();
   if (syncNow.error)
     return <Notice tone="error">{errorText(syncNow.error, t`Could not start a sync.`)}</Notice>;
-  const missed = sync.state === "partial" ? sync.sites.filter((site) => !site.synced) : [];
-  if (missed.length) {
-    const sites = new Intl.ListFormat(i18n.locale || "en").format(
-      missed.map(({ name, lastSyncedAt }) =>
-        lastSyncedAt
-          ? t`${name} (last synced ${formatRelativeTime(lastSyncedAt, now)})`
-          : t`${name} (never synced)`,
-      ),
-    );
+  const sites = sitesNotSyncedLabel(sync, now, formatRelativeTime);
+  if (sites)
     return (
       <Notice tone="warning">
         <Trans>Not synced: {sites}</Trans>
       </Notice>
     );
-  }
   if (sync.state === "failed")
     return (
       <Notice tone="error">

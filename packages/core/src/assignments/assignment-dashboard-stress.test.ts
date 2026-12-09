@@ -6,7 +6,7 @@ import {
   groupUpcoming,
   searchAssignments,
   upcomingGroupOf,
-} from "./assignment-dashboard";
+} from "./assignment-dashboard.js";
 
 // These tests pin the clock with exact UTC instants and switch the process time zone, so they
 // behave the same on a laptop in any country. The dashboard reads the browser's zone, which is

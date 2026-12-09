@@ -1,6 +1,8 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { Assignment, AssignmentCourse, AssignmentPriority } from "@rakazo/contracts";
 import { ASSIGNMENT_MINUTES_MAX, ASSIGNMENT_NOTES_MAX_LENGTH } from "@rakazo/contracts";
+import { dueDate, safeAssignmentUrl } from "@rakazo/core";
+import { fullDateTime, priorityOptions, statusLabel } from "@rakazo/i18n/assignments";
 import {
   Badge,
   Button,
@@ -23,22 +25,6 @@ import { Notice } from "../../components/Notice";
 import { formatRelativeTime } from "../../lib/locale/relative-time";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
 import { errorText } from "../../lib/query/user-error";
-import { dueDate } from "./assignment-dashboard";
-import { fullDateTime, priorityOptions, statusLabel } from "./assignment-labels";
-
-/**
- * Only http(s) links become a button: a link the platform gave could in theory be a
- * `javascript:` address, which must never run in the app.
- */
-export function safeAssignmentUrl(url: string | null): string | null {
-  if (!url) return null;
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.href : null;
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Turns the minutes box's text into what the server accepts: a whole number of minutes in range,
