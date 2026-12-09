@@ -108,6 +108,7 @@ export const ROW_SECURITY_MODELS: ReadonlySet<string> = new Set([
   "AssignmentSync",
   "BillingAuditEvent",
   "BotConcept",
+  "BotQuizQuestion",
   "BotSource",
   "BotSourceChunk",
   "ComputerAllowanceGrant",

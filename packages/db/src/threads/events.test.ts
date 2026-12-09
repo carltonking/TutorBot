@@ -2,6 +2,7 @@ import type { RealtimeFanout } from "@rakazo/adapter-kit";
 import {
   BOT_SECRET_VALUE_MAX_LENGTH,
   encodeLoginSecret,
+  QUIZ_EXPLAIN_FIRST_ACTION_ID,
   STEP_SCREENSHOT_MIME_TYPES,
 } from "@rakazo/contracts";
 import {
@@ -1651,6 +1652,99 @@ describe("answerRunInput", () => {
       }),
     );
     expect(publish).toHaveBeenCalledWith("thread:thread-1", JSON.stringify({ cursor: 9 }));
+  });
+
+  it("shows a tutor quiz card's verdict with the answer and resumes knowing it", async () => {
+    const actions = [
+      { id: "choice-1", label: "Three" },
+      { id: "choice-2", label: "Four" },
+      { id: QUIZ_EXPLAIN_FIRST_ACTION_ID, label: "Explain this first" },
+    ];
+    const tx = {
+      $queryRaw: vi.fn().mockResolvedValue([{ id: "thread-1" }]),
+      message: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: "message-1",
+          blocks: [{ kind: "ask", text: "Two plus two?", status: "pending", actions }],
+        }),
+        update: vi.fn().mockResolvedValue({ id: "message-1" }),
+      },
+      run: {
+        findFirst: vi
+          .fn()
+          .mockResolvedValue({ botId: "bot-2", userId: "user-1", taskId: "task-1" }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        findUnique: vi.fn().mockResolvedValue({
+          status: "queued",
+          createdAt: new Date("2026-08-16T12:00:00.000Z"),
+          threadId: "thread-1",
+        }),
+      },
+      botQuizQuestion: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: "question-1",
+          question: "Two plus two?",
+          conceptKey: "sums",
+          conceptLabel: "Sums",
+          correctOption: "Four",
+          explanation: "Two and two make four.",
+        }),
+        update: vi.fn().mockResolvedValue({}),
+      },
+      botConcept: {
+        upsert: vi.fn().mockResolvedValue({
+          level: 0,
+          dueAt: null,
+          misconception: null,
+          answerCount: 0,
+          correctCount: 0,
+          lastPracticedAt: null,
+        }),
+        update: vi.fn().mockResolvedValue({}),
+      },
+      task: { update: vi.fn().mockResolvedValue({ id: "task-1" }) },
+      thread: { update: vi.fn().mockResolvedValue({ nextEventSeq: 10 }) },
+      event: {
+        create: vi.fn(async ({ data }: { data: { seq: number; type: string } }) => ({
+          ...event(data.seq),
+          type: data.type,
+        })),
+        findFirst: vi.fn().mockResolvedValue(null),
+      },
+    };
+    const prisma = {
+      $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
+    } as unknown as PrismaClient;
+
+    await answerRunInput(prisma, {
+      spaceId: "workspace-1",
+      threadId: "thread-1",
+      runId: "run-1",
+      messageId: "message-1",
+      answeredByUserId: "user-1",
+      answer: "choice-1",
+    });
+
+    expect(tx.message.update).toHaveBeenCalledWith({
+      where: { id: "message-1" },
+      data: {
+        blocks: [
+          expect.objectContaining({
+            status: "answered",
+            answer: "choice-1",
+            quizVerdict: { correct: false, answer: "Four", explanation: "Two and two make four." },
+          }),
+        ],
+      },
+    });
+    expect(tx.botConcept.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ level: 0, answerCount: 1 }) }),
+    );
+    expect(tx.task.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { prompt: expect.stringMatching(/^Selected choice choice-1: Three\n.*Four/s) },
+      }),
+    );
   });
 
   it("answers a card whose message also holds a block this release's schema rejects", async () => {

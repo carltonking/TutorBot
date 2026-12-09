@@ -42,6 +42,7 @@ import {
 import { readStateFor, snoozedUntilFor, unreadFor } from "../threads/thread-reads.js";
 import { chooseBotAvatar } from "./bot-avatar-choice.js";
 import { botThreadPreviews } from "./bot-previews.js";
+import { saveCurrentTutorGuidance } from "./course-tutor-refresh.js";
 
 function isBotCreateConflict(error: unknown, clientId?: string): boolean {
   if (!isUniqueViolation(error)) return false;
@@ -429,11 +430,16 @@ export function createRepos(
     },
 
     async listBots(actor: Actor, options: { archived?: boolean } = {}): Promise<ListedBot[]> {
-      return readBotViews(actor, options);
+      const bots = await readBotViews(actor, options);
+      // Rare: once per tutor when the method changes, then the stored text is current.
+      return (await saveCurrentTutorGuidance(prisma, bots)) ? readBotViews(actor, options) : bots;
     },
 
     async getBotView(actor: Actor, botId: string): Promise<Bot> {
-      const [bot] = await readBotViews(actor, { botId });
+      let [bot] = await readBotViews(actor, { botId });
+      if (bot && (await saveCurrentTutorGuidance(prisma, [bot]))) {
+        [bot] = await readBotViews(actor, { botId });
+      }
       if (!bot) throw new IsolationError();
       return bot;
     },

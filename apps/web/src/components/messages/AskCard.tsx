@@ -2,7 +2,11 @@ import { t } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { ChatMarkdown } from "@rakazo/chat-ui/web";
 import type { AskReceipt, LoginFieldInput, ThreadMessage } from "@rakazo/contracts";
-import { AGENT_IMPORT_ASK_ACTION_ID, BOT_INSTRUCTIONS_MAX_LENGTH } from "@rakazo/contracts";
+import {
+  AGENT_IMPORT_ASK_ACTION_ID,
+  BOT_INSTRUCTIONS_MAX_LENGTH,
+  QUIZ_EXPLAIN_FIRST_ACTION_ID,
+} from "@rakazo/contracts";
 import {
   askOptionLetter,
   isApprovalAskBlock,
@@ -23,7 +27,7 @@ import {
   Input,
   Textarea,
 } from "@rakazo/ui-web";
-import { Check, MoreHorizontal } from "lucide-react";
+import { Check, MoreHorizontal, X } from "lucide-react";
 import { useState } from "react";
 import type { RpcClient } from "../../lib/query/rpc";
 import { rpc as selectedSpaceRpc } from "../../lib/query/rpc";
@@ -184,9 +188,13 @@ function PromptAskCard({
   // The import option opens the importer instead of answering, so it has no place once answered.
   const askActions = block.actions?.filter(
     (action) =>
-      action.id !== AGENT_IMPORT_ASK_ACTION_ID ||
-      (onOpenAgentImport && block.status !== "answered"),
+      action.id !== QUIZ_EXPLAIN_FIRST_ACTION_ID &&
+      (action.id !== AGENT_IMPORT_ASK_ACTION_ID ||
+        (onOpenAgentImport && block.status !== "answered")),
   );
+  // A tutor's quiz offers asking for its ideas to be explained before answering.
+  const explainFirst = block.actions?.some((action) => action.id === QUIZ_EXPLAIN_FIRST_ACTION_ID);
+  const askedToExplain = answered && displayedAnswer === QUIZ_EXPLAIN_FIRST_ACTION_ID;
   const displayActions = block.instructionUpdate
     ? askActions?.flatMap((action) =>
         action.id === "allow" ? [action, { id: "edit", label: t`Edit` }] : [action],
@@ -358,7 +366,11 @@ function PromptAskCard({
               accent={accentColor}
               onClick={() => {}}
             >
-              <MathText>{chosenOption ? chosenOption.label : displayedAnswer!}</MathText>
+              {askedToExplain ? (
+                <Trans>Explain this first</Trans>
+              ) : (
+                <MathText>{chosenOption ? chosenOption.label : displayedAnswer!}</MathText>
+              )}
             </OptionRow>
           ) : (
             askActions?.map((action, index) => (
@@ -401,7 +413,11 @@ function PromptAskCard({
             data-testid="ask-answer"
             className="mt-3 whitespace-pre-wrap break-words border-s-2 border-border ps-3 text-body-lg leading-[1.5] text-muted-foreground"
           >
-            <MathText>{typedAnswer}</MathText>
+            {askedToExplain ? (
+              <Trans>Explain this first</Trans>
+            ) : (
+              <MathText>{typedAnswer}</MathText>
+            )}
           </blockquote>
         )
       ) : answered ? (
@@ -517,7 +533,59 @@ function PromptAskCard({
         </div>
       ) : null}
 
+      {block.quizVerdict ? <QuizVerdict verdict={block.quizVerdict} /> : null}
+      {explainFirst && !answered && canAnswer ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="mt-2"
+          disabled={submitting}
+          onClick={() => void submitAnswer(QUIZ_EXPLAIN_FIRST_ACTION_ID)}
+        >
+          {pendingAction === QUIZ_EXPLAIN_FIRST_ACTION_ID ? (
+            <Trans>Sending…</Trans>
+          ) : (
+            <Trans>Explain this first</Trans>
+          )}
+        </Button>
+      ) : null}
+
       {error ? <p className="mt-3 text-body-sm text-destructive">{error}</p> : null}
     </BuiCard>
+  );
+}
+
+/** What the card itself says about a picked quiz option, the moment the server judged it. */
+function QuizVerdict({ verdict }: { verdict: NonNullable<AskBlock["quizVerdict"]> }) {
+  const { answer } = verdict;
+  return (
+    <div data-testid="quiz-verdict" className="mt-3 space-y-1 text-body-lg leading-[1.5]">
+      <p
+        className={cn(
+          "flex items-center gap-1.5 font-medium",
+          verdict.correct ? "text-success" : "text-destructive",
+        )}
+      >
+        {verdict.correct ? (
+          <Check aria-hidden className="size-4" />
+        ) : (
+          <X aria-hidden className="size-4" />
+        )}
+        {verdict.correct ? (
+          <Trans>Correct.</Trans>
+        ) : (
+          <span>
+            <Trans>
+              Not quite. The answer is <MathText>{answer}</MathText>.
+            </Trans>
+          </span>
+        )}
+      </p>
+      {verdict.explanation ? (
+        <p className="text-foreground">
+          <MathText>{verdict.explanation}</MathText>
+        </p>
+      ) : null}
+    </div>
   );
 }

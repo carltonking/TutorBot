@@ -351,5 +351,22 @@ it("leaves out the agent import option, which only web and desktop can open", ()
         { id: AGENT_IMPORT_ASK_ACTION_ID, label: "Move from another assistant" },
       ],
     }),
-  ).toEqual([{ id: "choice-1", label: "Paris" }]);
+  ).toEqual({ actions: [{ id: "choice-1", label: "Paris" }] });
+});
+
+it("passes a tutor quiz card's verdict on the pick to its options", () => {
+  const verdict = { correct: false, answer: "Four", explanation: "Two plus two." };
+  expect(
+    askOptions({
+      kind: "ask",
+      text: "What is two plus two?",
+      status: "answered",
+      answer: "choice-1",
+      actions: [
+        { id: "choice-1", label: "Three" },
+        { id: "choice-2", label: "Four" },
+      ],
+      quizVerdict: verdict,
+    }).verdict,
+  ).toEqual(verdict);
 });

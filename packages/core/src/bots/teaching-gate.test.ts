@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { conceptKey, MAX_DIAGNOSTIC_PROBES, quizRefusal } from "./teaching-gate.js";
+import {
+  conceptKey,
+  MAX_DIAGNOSTIC_PROBES,
+  quizAnswerKeyError,
+  quizRefusal,
+} from "./teaching-gate.js";
 
 describe("conceptKey", () => {
   it("makes spelling, case and punctuation variants one concept", () => {
@@ -36,14 +41,71 @@ describe("quizRefusal", () => {
     );
   });
 
-  it("refuses any question while an earlier answer is unjudged, naming its concept", () => {
-    const refused = quizRefusal({
-      ...base,
-      purpose: "practice",
-      taught: true,
-      unrecorded: "Derivatives",
+  describe("after the last question", () => {
+    const practice = { ...base, purpose: "practice" as const, taught: true };
+    const latest = { concept: "Derivatives", recorded: false, repliedSince: false };
+
+    it("waits for a result on a question with no answer on its card", () => {
+      const refused = quizRefusal({ ...practice, latest: { ...latest, state: "asked" } });
+      expect(refused).toContain("Derivatives");
+      expect(
+        quizRefusal({ ...practice, latest: { ...latest, state: "asked", recorded: true } }),
+      ).toBeUndefined();
     });
-    expect(refused).toContain("Derivatives");
-    expect(refused).toContain("record_answer");
+
+    it("needs no reply once the card judged a picked option", () => {
+      expect(quizRefusal({ ...practice, latest: { ...latest, state: "judged" } })).toBeUndefined();
+    });
+
+    it("waits on a written answer until the tutor both records it and replies where it shows", () => {
+      const answered = { ...latest, state: "answered" as const };
+      expect(quizRefusal({ ...practice, latest: { ...answered, recorded: true } })).toBeDefined();
+      expect(
+        quizRefusal({ ...practice, latest: { ...answered, repliedSince: true } }),
+      ).toBeDefined();
+      expect(
+        quizRefusal({ ...practice, latest: { ...answered, recorded: true, repliedSince: true } }),
+      ).toBeUndefined();
+    });
+
+    it("owes an explanation, not a result, when asked to explain first", () => {
+      const explain = { ...latest, state: "explain" as const };
+      expect(quizRefusal({ ...practice, latest: explain })).toContain("explain");
+      expect(
+        quizRefusal({ ...practice, latest: { ...explain, repliedSince: true } }),
+      ).toBeUndefined();
+    });
+  });
+});
+
+describe("quizAnswerKeyError", () => {
+  const options = ["Two", "Four"];
+  const explanation = "Two plus two is four.";
+
+  it("accepts a written question with no key, and a choice with one option named and explained", () => {
+    expect(quizAnswerKeyError({})).toBeUndefined();
+    expect(quizAnswerKeyError({ options, correctOption: "Four", explanation })).toBeUndefined();
+  });
+
+  it("refuses a correct option that is missing or not one of the options", () => {
+    expect(quizAnswerKeyError({ options, explanation })).toBeDefined();
+    expect(quizAnswerKeyError({ options, correctOption: "Five", explanation })).toBeDefined();
+  });
+
+  it("refuses a correct option matching two options", () => {
+    expect(
+      quizAnswerKeyError({ options: ["Four", " Four"], correctOption: "Four", explanation }),
+    ).toBeDefined();
+  });
+
+  it("refuses a choice without an explanation, or with one too long for the card", () => {
+    expect(quizAnswerKeyError({ options, correctOption: "Four" })).toBeDefined();
+    expect(
+      quizAnswerKeyError({ options, correctOption: "Four", explanation: "x".repeat(401) }),
+    ).toBeDefined();
+  });
+
+  it("refuses a correct option on a written question", () => {
+    expect(quizAnswerKeyError({ correctOption: "Four" })).toBeDefined();
   });
 });

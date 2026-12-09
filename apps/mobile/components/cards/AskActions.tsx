@@ -50,6 +50,7 @@ export function AskActions({
   routineUpdate,
   disabled,
   selectedAnswer,
+  verdict,
   onAnswer,
   accessibilityActions,
   onAccessibilityAction,
@@ -61,6 +62,8 @@ export function AskActions({
   routineUpdate?: boolean;
   disabled?: boolean;
   selectedAnswer?: string;
+  /** A tutor's quiz card's verdict on the pick, from the server. */
+  verdict?: { correct: boolean; answer: string; explanation: string };
   onAnswer: (answer: string) => Promise<void>;
   accessibilityActions?: ViewProps["accessibilityActions"];
   onAccessibilityAction?: ViewProps["onAccessibilityAction"];
@@ -221,6 +224,23 @@ export function AskActions({
           />
         ) : null}
       </View>
+      {verdict ? (
+        <View accessible style={{ marginTop: 4, gap: 4 }}>
+          <Text
+            style={{
+              ...typeScale.body,
+              color: verdict.correct ? tokens.success : tokens.destructive,
+            }}
+          >
+            {verdict.correct ? t`Correct.` : t`Not quite. The answer is ${verdict.answer}.`}
+          </Text>
+          {verdict.explanation ? (
+            <Text style={{ ...typeScale.body, color: tokens.foreground }}>
+              {verdict.explanation}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 }

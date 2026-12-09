@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { QUIZ_EXPLAIN_FIRST_ACTION_ID } from "@rakazo/contracts";
 
 export type AskAction = { id: string; label: string; outcome?: "created" | "cancelled" };
 
@@ -16,7 +17,9 @@ export function askActionLabel(
   action: AskAction,
   { approval, site }: { approval: boolean; site?: string },
 ): string {
-  if (!approval) return action.label;
+  if (!approval) {
+    return action.id === QUIZ_EXPLAIN_FIRST_ACTION_ID ? t`Explain this first` : action.label;
+  }
   if (action.outcome === "created") return t`Create space`;
   if (action.outcome === "cancelled") return t`Cancel`;
   if (action.id === "allow" && ALLOW_IN_SPACE.has(action.label)) return t`Allow in this space`;

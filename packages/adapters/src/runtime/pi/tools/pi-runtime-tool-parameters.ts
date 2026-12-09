@@ -3,6 +3,7 @@ import {
   BOT_INSTRUCTIONS_MAX_LENGTH,
   ComputerModeSchema,
   MemoryScopeSchema,
+  QUIZ_EXPLANATION_MAX_LENGTH,
   ReplyModeSchema,
   ThinkingLevelSchema,
 } from "@rakazo/contracts";
@@ -80,6 +81,8 @@ function builtinParameters(tool: ConnectorTool) {
         ? {
             concept: Type.String({ minLength: 1, maxLength: 80 }),
             purpose: stringEnum(["diagnostic", "practice"], {}),
+            correct_option: Type.Optional(Type.String({ maxLength: 80 })),
+            explanation: Type.Optional(Type.String({ maxLength: QUIZ_EXPLANATION_MAX_LENGTH })),
           }
         : {}),
       question: Type.String({ maxLength: 800 }),

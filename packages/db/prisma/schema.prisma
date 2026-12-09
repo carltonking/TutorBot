@@ -958,6 +958,7 @@ model Space {
   botSources                  BotSource[]
   botSourceChunks             BotSourceChunk[]
   botConcepts                 BotConcept[]
+  botQuizQuestions            BotQuizQuestion[]
   assignmentCourses           AssignmentCourse[]
   assignments                 Assignment[]
   assignmentSyncs             AssignmentSync[]
@@ -1344,6 +1345,7 @@ model Bot {
   sourceChunks      BotSourceChunk[]
   concepts          BotConcept[]
   managedCourses    AssignmentCourse[]
+  quizQuestions     BotQuizQuestion[]
 
   @@unique([spaceId, spawnKey])
   @@index([spaceId, userId, archivedAt, pinned, updatedAt])
@@ -2041,14 +2043,41 @@ model BotConcept {
   dueAt           DateTime?
   /// The latest misconception a wrong or helped answer showed; cleared by a spaced success.
   misconception   String?
-  /// A question on it was asked and its result is not recorded yet.
-  questionOpenAt  DateTime?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
   @@unique([botId, key])
   @@index([spaceId])
   @@map("bot_concepts")
+}
+
+/// A graded question a course tutor asked, with its answer key kept off the card until the
+/// learner answers, and where it stands since.
+model BotQuizQuestion {
+  id            String    @id @default(cuid())
+  spaceId       String
+  space         Space     @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  botId         String
+  bot           Bot       @relation(fields: [botId], references: [id], onDelete: Cascade)
+  /// The run that asked it, which waits on its card.
+  runId         String
+  conceptKey    String
+  conceptLabel  String
+  question      String
+  /// For multiple choice: the correct option and why, shown only once the learner has picked.
+  correctOption String?
+  explanation   String?
+  /// asked, judged, answered or explain (QUIZ_QUESTION_STATES).
+  state         String    @default("asked")
+  answeredAt    DateTime?
+  /// When the tutor recorded a result for it with record_answer.
+  recordedAt    DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([botId, createdAt])
+  @@index([runId])
+  @@index([spaceId])
+  @@map("bot_quiz_questions")
 }
 
 /// One email a bot sent, for the daily send limits. Kept apart from the bot and its Space, so

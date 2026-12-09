@@ -68,8 +68,17 @@ Some of the method is built into the app rather than left to the tutor's judgmen
 - **Every session starts from the record.** Each time you write to a tutor it sees what is due
   for review, what you are still learning with your last mistake on each, and what is secure, so
   it can start with a few quick review questions.
-- **No question goes unjudged.** A tutor cannot ask its next question until it has recorded how
-  you did on the last one, so every answer gets a verdict.
+- **A multiple-choice answer is marked on the spot.** The tutor writes the right option and a
+  short reason when it asks. Neither leaves the server until you pick, and then the card itself
+  says whether you were right, shows the right option and the reason, and records the result.
+  The tutor cannot overrule it. Feedback that says why an answer is right helps far more than
+  "correct" alone [6].
+- **No answer goes unanswered.** After a written answer the tutor cannot ask another question
+  until it has recorded how you did and written back to you in the chat, so every answer gets a
+  verdict you can see.
+- **"Explain this first" on every question.** If a question uses a word, symbol or idea you do
+  not know, tap it instead of guessing. The tutor has to explain before it can ask anything new,
+  and the concept counts as not yet taught.
 - **Practice follows teaching.** A practice question on a concept waits until the tutor has
   taught it or you have answered a check question on it correctly. A tutor can ask at most three
   check questions on a concept before it has to teach it.
@@ -85,7 +94,8 @@ formula in the question, and the same script ran whether the exam was weeks away
 Nothing about what a student knew was carried between sessions except the tutor's own notes.
 
 Tutors made before this change get the new method automatically if their instructions were
-never edited. If you edited a tutor's instructions, your text is kept as it is.
+never edited, and their settings show the new text, so editing it keeps the new method. If you
+edited a tutor's instructions, your text is kept as it is.
 
 ## How strong is the evidence?
 

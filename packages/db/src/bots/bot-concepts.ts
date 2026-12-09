@@ -1,6 +1,6 @@
 import type { AnswerResult, ConceptProgress } from "@rakazo/core";
 import { reviewAfterAnswer } from "@rakazo/core";
-import type { PrismaClient } from "../database/client.js";
+import type { Prisma, PrismaClient } from "../database/client.js";
 
 export interface BotConceptScope {
   spaceId: string;
@@ -15,7 +15,7 @@ export function getBotConcept(prisma: PrismaClient, scope: BotConceptScope, key:
 }
 
 function ensureBotConcept(
-  prisma: PrismaClient,
+  prisma: Prisma.TransactionClient,
   scope: BotConceptScope,
   concept: { key: string; label: string },
 ) {
@@ -59,61 +59,25 @@ export function markBotConceptTaught(
   });
 }
 
-/** Marks a question on the concept as asked, so the next one waits until its result is recorded. */
-export async function openBotConceptQuestion(
-  prisma: PrismaClient,
-  scope: BotConceptScope,
-  concept: { key: string; label: string },
-) {
-  await ensureBotConcept(prisma, scope, concept);
-  await prisma.botConcept.update({
-    where: { botId_key: { botId: scope.botId, key: concept.key } },
-    data: { questionOpenAt: new Date() },
-  });
-}
-
-/** The concept of a question asked since `since` whose result is not recorded yet. */
-export function unrecordedBotConceptQuestion(
-  prisma: PrismaClient,
-  scope: BotConceptScope,
-  since: Date,
-) {
-  return prisma.botConcept.findFirst({
-    where: { botId: scope.botId, questionOpenAt: { gte: since } },
-    orderBy: { questionOpenAt: "desc" },
-    select: { label: true },
-  });
-}
-
-/**
- * Records how the learner did on one answer and schedules the concept's next review. Recording
- * any answer closes every open question for this bot: the tutor has judged what was answered.
- */
+/** Records how the learner did on one answer and schedules the concept's next review. */
 export async function recordBotConceptAnswer(
-  prisma: PrismaClient,
+  db: Prisma.TransactionClient,
   scope: BotConceptScope,
   concept: { key: string; label: string },
   answer: { result: AnswerResult; misconception?: string },
   now = new Date(),
 ) {
   const { level, dueAt, misconception, answerCount, correctCount, lastPracticedAt } =
-    await ensureBotConcept(prisma, scope, concept);
+    await ensureBotConcept(db, scope, concept);
   const review = reviewAfterAnswer(
     { level, dueAt, misconception, answerCount, correctCount, lastPracticedAt },
     answer,
     now,
   );
-  const [, updated] = await prisma.$transaction([
-    prisma.botConcept.updateMany({
-      where: { botId: scope.botId, questionOpenAt: { not: null } },
-      data: { questionOpenAt: null },
-    }),
-    prisma.botConcept.update({
-      where: { botId_key: { botId: scope.botId, key: concept.key } },
-      data: review,
-    }),
-  ]);
-  return updated;
+  return db.botConcept.update({
+    where: { botId_key: { botId: scope.botId, key: concept.key } },
+    data: review,
+  });
 }
 
 /** This bot's concepts, most recently changed first, for its course-progress summary. */

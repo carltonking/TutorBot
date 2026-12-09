@@ -5,6 +5,7 @@ import type { LoginFieldInput } from "@rakazo/contracts";
 import {
   AGENT_IMPORT_ASK_ACTION_ID,
   BLOCKED_ITEM_ANSWER,
+  QUIZ_EXPLAIN_FIRST_ACTION_ID,
   UNCHOSEN_ITEM_ANSWER,
 } from "@rakazo/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -442,6 +443,65 @@ it("opens the agent import from a first bot's opening question instead of answer
   await renderCard(block);
   expect(button("BMove from another assistant")).toBeUndefined();
   expect(button("AParis")).toBeDefined();
+});
+
+const quizCard: AskBlock = {
+  kind: "ask",
+  text: "What is two plus two?",
+  status: "pending",
+  actions: [
+    { id: "choice-1", label: "Three" },
+    { id: "choice-2", label: "Four" },
+    { id: QUIZ_EXPLAIN_FIRST_ACTION_ID, label: "Explain this first" },
+  ],
+};
+
+it("offers a quiz's explain-first request as its own button, not an answer option", async () => {
+  const onAnswer = vi.fn(async () => undefined);
+  await render(quizCard, undefined, onAnswer);
+  expect(button("AThree")).toBeDefined();
+  expect(button("CExplain this first")).toBeUndefined();
+  expect(container.querySelector('[data-testid="quiz-verdict"]')).toBeNull();
+
+  await act(async () => button("Explain this first")!.click());
+  expect(onAnswer).toHaveBeenCalledWith(QUIZ_EXPLAIN_FIRST_ACTION_ID);
+
+  await render({ ...quizCard, status: "answered", answer: QUIZ_EXPLAIN_FIRST_ACTION_ID });
+  expect(button("CExplain this first")!.getAttribute("aria-pressed")).toBe("true");
+  expect(container.textContent).not.toContain(QUIZ_EXPLAIN_FIRST_ACTION_ID);
+});
+
+it("keeps a written quiz's answer box beside its explain-first button", async () => {
+  await render({
+    ...quizCard,
+    actions: [{ id: QUIZ_EXPLAIN_FIRST_ACTION_ID, label: "Explain this first" }],
+  });
+  expect(container.querySelector('input[aria-label="Your answer"]')).not.toBeNull();
+  expect(button("Explain this first")).toBeDefined();
+});
+
+it("shows the verdict, the right option and why as soon as a quiz pick is judged", async () => {
+  const explanation = "Adding two and two gives four.";
+  await render({
+    ...quizCard,
+    status: "answered",
+    answer: "choice-1",
+    quizVerdict: { correct: false, answer: "Four", explanation },
+  });
+  const verdict = container.querySelector('[data-testid="quiz-verdict"]')!;
+  expect(verdict.textContent).toContain("Not quite. The answer is Four.");
+  expect(verdict.textContent).toContain(explanation);
+  expect(button("AThree")!.getAttribute("aria-pressed")).toBe("true");
+
+  await render({
+    ...quizCard,
+    status: "answered",
+    answer: "choice-2",
+    quizVerdict: { correct: true, answer: "Four", explanation },
+  });
+  expect(container.querySelector('[data-testid="quiz-verdict"]')!.textContent).toContain(
+    "Correct.",
+  );
 });
 
 it("announces an answered question's state and keeps only the chosen option", async () => {

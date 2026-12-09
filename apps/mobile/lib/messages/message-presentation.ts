@@ -83,9 +83,18 @@ export function hasVisibleMessagePresentation(blocks: readonly MessageBlock[]): 
 
 type AskBlock = Extract<MessageBlock, { kind: "ask" }>;
 
-/** The options a question offers here: the agent import is in the web and desktop apps only. */
-export function askOptions(block: AskBlock): NonNullable<AskBlock["actions"]> {
-  return (block.actions ?? []).filter((action) => action.id !== AGENT_IMPORT_ASK_ACTION_ID);
+/**
+ * The options a question offers here (the agent import is in the web and desktop apps only), and
+ * the verdict a tutor's quiz card shows once a pick is judged.
+ */
+export function askOptions(block: AskBlock): {
+  actions: NonNullable<AskBlock["actions"]>;
+  verdict?: AskBlock["quizVerdict"];
+} {
+  const actions = (block.actions ?? []).filter(
+    (action) => action.id !== AGENT_IMPORT_ASK_ACTION_ID,
+  );
+  return block.quizVerdict ? { actions, verdict: block.quizVerdict } : { actions };
 }
 
 type ChoiceBlock = Extract<MessageBlock, { kind: "choice" }>;

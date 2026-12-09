@@ -20,7 +20,7 @@ it("tells every course tutor how to draw", () => {
 it("pins the current template so a change also records the one it replaces", () => {
   // Changing COURSE_TUTOR_INSTRUCTIONS? Add this fingerprint to EARLIER_TUTOR_TEMPLATES so tutors
   // made with it get the new one, then update it here.
-  expect(textFingerprint(COURSE_TUTOR_INSTRUCTIONS)).toBe("af445dbf434246d6");
+  expect(textFingerprint(COURSE_TUTOR_INSTRUCTIONS)).toBe("b4b739c02c107bf8");
   expect(EARLIER_TUTOR_TEMPLATES.has(textFingerprint(COURSE_TUTOR_INSTRUCTIONS))).toBe(false);
 });
 

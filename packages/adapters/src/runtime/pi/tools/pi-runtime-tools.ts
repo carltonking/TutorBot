@@ -37,6 +37,7 @@ import {
 } from "../../../tools/builtin-teaching.tool-definition.js";
 import { findTools, partitionTools } from "../../../tools/builtin-tool-bridge.js";
 import { CATALOG_EXECUTE } from "../../../tools/lazy-tool-catalog.js";
+import { askCardActions } from "../../../tools/quiz-card.js";
 import { SCHEDULE_TOOL_NAMES } from "../../../tools/schedule-tools.js";
 import { positiveIntegerArg } from "../../../tools/workspace-file-tools.js";
 import { shortenToolResultText } from "../../context/context-selection.js";
@@ -404,7 +405,15 @@ function toAgentTool(
         // object would echo its raw value in the validation error the model sees.
         return {
           ...(tool.name === QUIZ_TOOL
-            ? { concept: String(raw.concept ?? ""), purpose: raw.purpose }
+            ? {
+                concept: String(raw.concept ?? ""),
+                purpose: raw.purpose,
+                // The answer key stays on the call: the card shown below carries only the options.
+                ...(typeof raw.correct_option === "string"
+                  ? { correct_option: raw.correct_option }
+                  : {}),
+                ...(typeof raw.explanation === "string" ? { explanation: raw.explanation } : {}),
+              }
             : {}),
           question: String(raw.question ?? "What should I use?"),
           ...(typeof raw.detail === "string" && raw.detail
@@ -607,14 +616,7 @@ function toAgentTool(
                   ...(typeof args.detail === "string" && args.detail
                     ? { detail: args.detail }
                     : {}),
-                  ...(options.length > 0
-                    ? {
-                        actions: options.map((label, index) => ({
-                          id: `choice-${index + 1}`,
-                          label,
-                        })),
-                      }
-                    : {}),
+                  ...askCardActions(tool.name, options),
                 });
                 return {
                   content: [{ type: "text", text: "Waiting for the user's answer." }],

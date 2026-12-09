@@ -68,6 +68,12 @@ export type RoutineEventChange = z.infer<typeof RoutineEventChange>;
  */
 export const AGENT_IMPORT_ASK_ACTION_ID = "agent-import";
 
+/** An option every tutor quiz card carries: the learner wants the question's ideas explained first. */
+export const QUIZ_EXPLAIN_FIRST_ACTION_ID = "explain-first";
+
+/** Limits on a quiz card's answer key, which the card shows once the learner has chosen. */
+export const QUIZ_EXPLANATION_MAX_LENGTH = 400;
+
 export const SecretAskPurpose = z.enum(["otp", "password", "api_key"]);
 export type SecretAskPurpose = z.infer<typeof SecretAskPurpose>;
 
@@ -176,6 +182,17 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     site: z.string().optional(),
     status: z.enum(["pending", "answered"]).optional(),
     answer: z.string().optional(),
+    /**
+     * On a tutor's multiple-choice quiz, added by the server when the learner picks an option:
+     * whether it was right, the right option and why. Never present before the answer.
+     */
+    quizVerdict: z
+      .object({
+        correct: z.boolean(),
+        answer: z.string().max(80),
+        explanation: z.string().max(QUIZ_EXPLANATION_MAX_LENGTH),
+      })
+      .optional(),
     /** Composer message that durably records this answer; absent on older or card-only replies. */
     answerMessageId: z.string().optional(),
     /** A secret request the user dismissed instead of answering. */

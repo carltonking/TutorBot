@@ -29,6 +29,8 @@ import { urlSite } from "@rakazo/core/egress";
 import { approvalEffectKey } from "@rakazo/core/node/approval-effect-key";
 import { recordSecurityEvent } from "../account/security-events.js";
 import { saveApprovalRule, storedBatchActions } from "../bots/approval-settings.js";
+import type { QuizAnswerOutcome } from "../bots/bot-quiz-questions.js";
+import { isQuizAsk, settleQuizAnswerInTransaction } from "../bots/bot-quiz-questions.js";
 import { expireComputerExecutionLeases } from "../computers/computers.js";
 import type { Prisma, PrismaClient } from "../database/client.js";
 import { JsonObject, readJsonColumn } from "../database/json-column.js";
@@ -313,6 +315,7 @@ async function commitAnswerRunInput(
   } | null = null;
   let editedInstructions: string | undefined;
   let editedDraft: ReturnType<typeof editOutgoingDraft>;
+  let quiz: QuizAnswerOutcome | undefined;
   let approvalAnswer = input.answer;
   if (approvalAsk && pendingAsk.instructionUpdate && input.answer.startsWith("{")) {
     try {
@@ -517,13 +520,26 @@ async function commitAnswerRunInput(
     const resumeLabel = selectedChoice
       ? resumeChoiceLabel(selectedChoice, run.checkpoint)
       : undefined;
+    // A tutor's quiz judges a picked option here, so the card shows the verdict with no model call.
+    quiz =
+      approvalAsk || !run.botId || !isQuizAsk(pendingAsk)
+        ? undefined
+        : await settleQuizAnswerInTransaction(tx, {
+            scope: { spaceId: input.spaceId, botId: run.botId },
+            runId: input.runId,
+            askText: pendingAsk.text,
+            ...(selectedChoice ? { choice: selectedChoice } : {}),
+          });
+    const answered = selectedChoice
+      ? `Selected choice ${selectedChoice.id}: ${resumeLabel}`
+      : input.answer;
     await tx.task.update({
       where: { id: run.taskId },
       data: {
         prompt: resumePrompt(
           { ...run, trigger: resumedTrigger },
           pendingAsk.text,
-          selectedChoice ? `Selected choice ${selectedChoice.id}: ${resumeLabel}` : input.answer,
+          quiz?.note ? `${answered}\n${quiz.note}` : answered,
         ),
       },
       select: { id: true },
@@ -541,6 +557,7 @@ async function commitAnswerRunInput(
           ...(!secretAsk && input.answerMessageId
             ? { answerMessageId: input.answerMessageId }
             : {}),
+          ...(quiz?.verdict ? { quizVerdict: quiz.verdict } : {}),
           ...(dismissed ? { dismissed: true as const } : {}),
           ...(expired ? { expired: true as const } : {}),
           ...(input.remember === false ? { remembered: false as const } : {}),
@@ -653,6 +670,7 @@ export async function retireWaitingQuestionInTransaction(
     stored: Prisma.InputJsonArray;
     blocks: MessageBlock[];
   }> = [];
+  const retiredAskTexts: string[] = [];
   for (const message of messages) {
     const { blocks } = readMessageBlocks(message);
     const pending = blocks.filter((block) => block.kind === "ask" && block.status !== "answered");
@@ -664,6 +682,9 @@ export async function retireWaitingQuestionInTransaction(
     )
       return false;
     if (!pending.length) continue;
+    for (const block of pending) {
+      if (block.kind === "ask" && isQuizAsk(block)) retiredAskTexts.push(block.text);
+    }
     // Answer only these blocks and keep every sibling exactly as the row stores it.
     const edited = changeMessageBlocks(message, (block) =>
       block.kind === "ask" && block.status !== "answered"
@@ -691,6 +712,14 @@ export async function retireWaitingQuestionInTransaction(
     },
   });
   if (retired.count !== 1) return false;
+  // A tutor's question answered this way waits for the tutor to judge the typed answer.
+  for (const askText of retiredAskTexts) {
+    await settleQuizAnswerInTransaction(tx, {
+      scope: { spaceId: input.spaceId, botId: input.botId },
+      runId: input.runId,
+      askText,
+    });
+  }
   await tx.externalEffect.deleteMany({
     where: { runId: input.runId, kind: RUN_TURN_CHECKPOINT_KIND, status: RUN_TURN_CHECKPOINT_KIND },
   });

@@ -5,6 +5,8 @@ const fakeAgentState = vi.hoisted(() => ({
   question: "Which city should I use?" as string,
   options: ["Berlin", "Seoul", "Toronto"],
   detail: undefined as string | undefined,
+  toolName: "ask_user",
+  extra: {} as Record<string, unknown>,
   tools: [] as Array<{
     name: string;
     prepareArguments?: (args: unknown) => Record<string, unknown>;
@@ -25,13 +27,14 @@ vi.mock("@earendil-works/pi-agent-core", () => ({
     subscribe(_listener: unknown) {}
 
     async prompt() {
-      const askUser = this.tools.find((tool) => tool.name === "ask_user");
-      if (!askUser) throw new Error("ask_user tool missing");
+      const askUser = this.tools.find((tool) => tool.name === fakeAgentState.toolName);
+      if (!askUser) throw new Error(`${fakeAgentState.toolName} tool missing`);
       // The real agent prepares the model's arguments before executing them.
       const raw = {
         question: fakeAgentState.question,
         options: fakeAgentState.options,
         ...(fakeAgentState.detail === undefined ? {} : { detail: fakeAgentState.detail }),
+        ...fakeAgentState.extra,
       };
       const args = askUser.prepareArguments?.(raw) ?? raw;
       await askUser.execute("call-choice-1", args);
@@ -63,6 +66,8 @@ vi.mock("./models/pi-openai-compatible-provider.js", () => ({
   registerOpenAiCompatibleRuntime: (models: unknown) => models,
 }));
 
+import { QUIZ_EXPLAIN_FIRST_ACTION_ID } from "@rakazo/contracts";
+import { teachingTools } from "../../tools/builtin-teaching.tool-definition.js";
 import { PiAgentRuntime } from "./pi-runtime.js";
 
 const choiceTool: ConnectorTool = {
@@ -103,6 +108,8 @@ describe("Pi choice asks", () => {
     fakeAgentState.options = ["Berlin", "Seoul", "Toronto"];
     fakeAgentState.detail = undefined;
     fakeAgentState.question = "Which city should I use?";
+    fakeAgentState.toolName = "ask_user";
+    fakeAgentState.extra = {};
   });
 
   it("emits a tappable ask and stops without a finished-work fallback", async () => {
@@ -165,5 +172,46 @@ describe("Pi choice asks", () => {
       for await (const event of runtime.run(runRequest, runContext)) events.push(event);
     }).rejects.toThrow("ask_user requires two to four unique, non-empty options");
     expect(events.some((event) => event.type === "ask")).toBe(false);
+  });
+
+  it("shows a quiz card with its options and never its answer key", async () => {
+    fakeAgentState.toolName = "quiz";
+    fakeAgentState.question = "What is two plus two?";
+    fakeAgentState.options = ["Three", "Four"];
+    fakeAgentState.extra = {
+      concept: "Sums",
+      purpose: "practice",
+      correct_option: "Four",
+      explanation: "Adding two and two gives four.",
+    };
+    const gated: Array<Record<string, unknown>> = [];
+    const runtime = new PiAgentRuntime();
+    const events: AgentRuntimeEvent[] = [];
+    const request = {
+      ...runRequest,
+      tools: teachingTools,
+      executeTool: async (_name: string, args: Record<string, unknown>) => {
+        gated.push(args);
+        return { ok: true };
+      },
+    };
+
+    for await (const event of runtime.run(request, runContext)) events.push(event);
+
+    expect(gated[0]).toMatchObject({ correct_option: "Four" });
+    expect(events.filter((event) => event.type === "ask")).toEqual([
+      {
+        type: "ask",
+        text: "What is two plus two?",
+        actions: [
+          { id: "choice-1", label: "Three" },
+          { id: "choice-2", label: "Four" },
+          { id: QUIZ_EXPLAIN_FIRST_ACTION_ID, label: "Explain this first" },
+        ],
+      },
+    ]);
+    // The call itself, with its key, stays in the run's server-side tool history.
+    const shown = events.filter((event) => event.type !== "tool");
+    expect(JSON.stringify(shown)).not.toContain("Adding two and two");
   });
 });
