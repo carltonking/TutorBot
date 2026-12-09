@@ -97,7 +97,11 @@ describe("catalog gaps", () => {
   });
 
   it("writes every real translation back exactly as Lingui formats it", () => {
-    for (const locale of readdirSync(LOCALES)) {
+    // Only the locale folders: a build also leaves its extracted template beside them.
+    const locales = readdirSync(LOCALES, { withFileTypes: true }).filter((entry) =>
+      entry.isDirectory(),
+    );
+    for (const { name: locale } of locales) {
       const catalog = readFileSync(join(LOCALES, locale, "messages.po"), "utf8");
       const blanked = catalog
         .split("\n\n")
