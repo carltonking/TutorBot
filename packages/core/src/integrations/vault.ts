@@ -125,7 +125,9 @@ export function vaultLoginSave(input: {
   const keyChanged = !asking && otp !== input.savedOtp;
   const login = LoginSecretValue.safeParse({ fields, ...(keyChanged ? { otp } : {}) });
   const save =
-    !Array.isArray(sites) || (fields ? !login.success : keyChanged)
+    // A login the editor sends has at least one field; only a school site the person signs in to
+    // themselves is saved with none, from its own dialog.
+    !Array.isArray(sites) || (fields ? !login.success || !fields.length : keyChanged)
       ? undefined
       : {
           ...(fields && login.success ? { value: encodeLoginSecret(login.data) } : {}),
