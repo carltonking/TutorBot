@@ -6,6 +6,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.26] - 2026-12-09
+
+### Added
+
+- The sync reads Canvas, Moodle, Blackboard, Sakai, Schoology and Google Classroom lists with built-in readers, on a school's own address too. Canvas and Blackboard pages that show the site's own data are read as well, which covers Blackboard Ultra's calendar.
+- An "Explain this" button on a tutor's message. The tutor cannot ask a new question until it has explained and you have replied.
+- "I think I was right" on a verdict you disagree with. The tutor can correct a wrong answer key, and your review schedule is corrected with it.
+- Tell a tutor to teach first and it stops asking check questions on ideas it has not taught yet.
+- Class updates now cover a due date that was removed, work that was renamed or is no longer listed, work that became late or was submitted, and exam and quiz dates. The sync can also save course announcements, new materials and syllabus changes for a tutor to pass on.
+- Notifications arrive with the window closed. Windows and Linux keep a tray icon, and an "Open at login" setting is available. After the app was quit, missed reminders arrive as one message.
+- Each course card on the Dashboard names its tutor and lets you pick another.
+- Late and Excused statuses. Excused work counts as done.
+- The phone app has a Dashboard: your assignments by due date, one assignment's details, Mark done and Sync now.
+- A Mark done button on each assignment row.
+
+### Changed
+
+- A written answer always gets feedback: the tutor's verdict and feedback are attached to your answer before it can ask anything new.
+- "Secure" now means an idea recalled on four separate days across at least ten days, counted in your own time zone.
+- A sync that leaves a site or course unread is sent back once with what is left and which saved login to use, instead of reporting done.
+- The sync tells you once what a schedule faster than every two hours costs a day.
+
+### Fixed
+
+- The Dashboard no longer says a site was never synced when it was read. A site counts as read only when one of its assignment lists was read, not its sign-in page.
+- Saved assignment links no longer keep sign-in tokens, and links already saved are cleaned.
+- Titles copied from school sites can no longer be read as instructions by a tutor.
+- Two closed assignments with the same title no longer merge into one row.
+- Adding a school site that signs in on another address takes one card.
+
 ## [0.17.25] - 2026-12-09
 
 ### Added
