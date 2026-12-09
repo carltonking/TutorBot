@@ -1,3 +1,4 @@
+import { assignmentSourceKey } from "@rakazo/core";
 import { describe, expect, it, vi } from "vitest";
 import type { AssignmentToolDeps } from "./assignment-tools.js";
 import {
@@ -59,6 +60,22 @@ describe("items a bot read", () => {
     );
     expect(readings).toHaveLength(1);
     expect(rejected).toEqual(['"Elsewhere": its url must be its own page on gradescope.com.']);
+  });
+
+  it("keeps apart assignments that share one page, such as an announcement, by their titles", () => {
+    const announcement = { ...item, url: "https://www.gradescope.com/courses/1/announcements" };
+    const { readings } = readingsFromItems(
+      [
+        { ...announcement, title: "Reading response 1" },
+        { ...announcement, title: "Reading response 2" },
+        item,
+      ],
+      page,
+    );
+    const keys = readings.map(assignmentSourceKey);
+    expect(new Set(keys).size).toBe(3);
+    // An assignment with a page of its own keeps the key it was saved under before.
+    expect(keys[2]).toBe(`url:${item.url}`);
   });
 
   it("turns away an item without a link", () => {

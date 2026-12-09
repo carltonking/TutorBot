@@ -70,6 +70,13 @@ describe("the platform a page belongs to", () => {
     });
   });
 
+  it("is a site saved by its address only, such as one signed in to with Google", () => {
+    const saved = [{ platform: "other" as const, url: "https://www.icerynk.com" }];
+    expect(
+      platformForPage("https://www.icerynk.com/assignments?course=fa26-tech-ub-41-7w2-001", saved),
+    ).toEqual({ platform: "other", host: "www.icerynk.com" });
+  });
+
   it("is nothing for a site the student never added", () => {
     expect(
       platformForPage("https://other-school.instructure.org/courses/1", sites),

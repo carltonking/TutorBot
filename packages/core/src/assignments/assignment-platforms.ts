@@ -132,6 +132,11 @@ export type AssignmentReading = {
   points?: number;
   /** The assignment's own page on the platform. */
   url?: string;
+  /**
+   * Set when several assignments read together link to this same page (an announcement or a
+   * syllabus that lists them), so the link alone doesn't tell them apart.
+   */
+  linkShared?: boolean;
 };
 
 /** A course code as catalogs write it, such as "MATH-UA 122" or "CS 101". */
@@ -154,12 +159,12 @@ export function assignmentCourseKey(reading: Pick<AssignmentReading, "courseName
 }
 
 /**
- * The key that makes a sync idempotent: the platform's id for the assignment, else its page, else
- * its course and title (a platform that shows neither, such as a list without links).
+ * The key that makes a sync idempotent: the platform's id for the assignment, else its own page,
+ * else its course and title (a platform that shows neither, or a page several assignments share).
  */
 export function assignmentSourceKey(reading: AssignmentReading): string {
   if (reading.externalId) return `id:${reading.externalId}`;
-  if (reading.url) return `url:${reading.url}`;
+  if (reading.url && !reading.linkShared) return `url:${reading.url}`;
   return `title:${assignmentCourseKey(reading)}:${reading.title.trim().toLowerCase()}`;
 }
 

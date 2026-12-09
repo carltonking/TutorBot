@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
 import type { AssignmentSyncStatus } from "@rakazo/contracts";
+import { describe, expect, it, vi } from "vitest";
 import {
   AUTO_SYNC_AFTER_MS,
   assignmentSyncStatus,

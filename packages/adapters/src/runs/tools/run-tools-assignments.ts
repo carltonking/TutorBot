@@ -1,3 +1,4 @@
+import type { BrowserPageHtmlResult } from "@rakazo/adapter-kit";
 import { redactSecrets } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging";
 import type { AssignmentSyncRun, AssignmentToolDeps } from "../../assignments/assignment-tools.js";
@@ -12,6 +13,7 @@ import {
   SAVE_ASSIGNMENTS_TOOL,
   SYNC_ASSIGNMENTS_PAGE_TOOL,
 } from "../../assignments/assignments.tool-definition.js";
+import { PAGE_BROWSER_TIMED_OUT } from "../../computers/screens/computer-screens.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { refusal } from "../turn/tool-refusal.js";
 import type { ToolHandlers } from "./run-tool-gate.js";
@@ -45,6 +47,17 @@ function toolDeps(ctx: RunContext, spaceId: string): AssignmentToolDeps {
   };
 }
 
+/**
+ * The page in front, read once more when the first read times out: a slow page (a sign-in
+ * redirect, a heavy dashboard) keeps loading after one read gives up.
+ */
+export async function readSlowPage(
+  read: () => Promise<BrowserPageHtmlResult>,
+): Promise<BrowserPageHtmlResult> {
+  const page = await read();
+  return "error" in page && page.error.startsWith(PAGE_BROWSER_TIMED_OUT) ? read() : page;
+}
+
 /** The Assignments dashboard's sync tools (see assignments.tool-definition.ts). */
 export const assignmentTools: ToolHandlers = {
   async [SYNC_ASSIGNMENTS_PAGE_TOOL](ctx, call) {
@@ -56,7 +69,8 @@ export const assignmentTools: ToolHandlers = {
       return call.finish({ error: "Your browser isn't available in this chat." });
     const blocked = await screenBlocked(ctx, true);
     if (blocked) return call.finish({ error: blocked });
-    const page = await browser.pageHtml(await ctx.computer.get("tool", call.name), {}, ctx.context);
+    const computer = await ctx.computer.get("tool", call.name);
+    const page = await readSlowPage(() => browser.pageHtml!(computer, {}, ctx.context));
     if ("error" in page) return call.finish({ error: page.error });
     ctx.state.pageUrl = page.url;
     ctx.state.pageUrlUncertain = false;

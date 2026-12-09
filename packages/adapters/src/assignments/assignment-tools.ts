@@ -39,7 +39,7 @@ export interface AssignmentSyncRun {
 }
 
 export const NOT_A_SCHOOL_SITE =
-  "This page isn't on one of the learner's saved school sites or a homework platform. Open the assignment list there first.";
+  "This page isn't on one of the learner's saved school sites or a homework platform. Open the assignment list there first, or ask the learner to add this site under School sites.";
 const NOT_ON_A_SCHOOL_SITE =
   "its url must be its own page on one of the learner's saved school sites or a homework platform.";
 export const NO_PAGE_READER =
@@ -98,7 +98,16 @@ export function readingsFromItems(
       url,
     });
   });
-  return { readings, rejected };
+  return { readings: markSharedLinks(readings), rejected };
+}
+
+/** Readings that link to the same page as another in the same save, such as one announcement. */
+function markSharedLinks(readings: AssignmentReading[]): AssignmentReading[] {
+  const links = new Map<string, number>();
+  for (const { url } of readings) if (url) links.set(url, (links.get(url) ?? 0) + 1);
+  return readings.map((reading) =>
+    reading.url && (links.get(reading.url) ?? 0) > 1 ? { ...reading, linkShared: true } : reading,
+  );
 }
 
 /** Marks the sync as this run's, once: the dashboard shows it running from the first save. */
@@ -162,7 +171,7 @@ async function saveScreenItems(
       ...one.rejected.map((reason) => reason.replace(/^Item 1:/, `Item ${index + 1}:`)),
     );
   });
-  const saved = await save(deps, run, readings);
+  const saved = await save(deps, run, markSharedLinks(readings));
   return { ...saved, ...(rejected.length ? { rejected } : {}) };
 }
 
