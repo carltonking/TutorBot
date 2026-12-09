@@ -8,6 +8,7 @@ export const JA_MESSAGES: Record<string, string> = {
   "Hide Others": "ほかを非表示",
   "Show All": "すべてを表示",
   "Quit {name}": "{name}を終了",
+  "Open {name}": "{name}を開く",
   "Quit and Stop Bots": "終了してボットを停止",
   File: "ファイル",
   Exit: "終了",

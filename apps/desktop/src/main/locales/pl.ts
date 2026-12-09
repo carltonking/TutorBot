@@ -9,6 +9,7 @@ export const PL_MESSAGES: Record<string, string> = {
   "Hide Others": "Ukryj pozostałe",
   "Show All": "Pokaż wszystkie",
   "Quit {name}": "Zakończ {name}",
+  "Open {name}": "Otwórz {name}",
   "Quit and Stop Bots": "Zakończ i zatrzymaj boty",
   File: "Plik",
   Exit: "Zakończ",

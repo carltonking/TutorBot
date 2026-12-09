@@ -245,6 +245,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
       meId: userId,
       groupsRef,
       roster: rosterSignals,
+      spaceId: shellSpaceId,
     },
   );
   const { speakingMessageId, speakMessage, callHoldsSpeaker } = useReadAloud({

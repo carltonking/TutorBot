@@ -55,8 +55,8 @@ export function registerDeepLinkHandlers(
   function receive(link: ParsedDeepLink | null) {
     if (desktop.quitting) return;
     const revealed = revealWindow();
-    if (link === null) return;
-    pending = link;
+    if (link !== null) pending = link;
+    // Launching the app again while it runs in the background with no window opens it.
     if (!revealed && startupReady && !isOpening()) reopen();
     applyPending();
   }
@@ -70,6 +70,8 @@ export function registerDeepLinkHandlers(
   });
   return {
     applyPending,
+    /** Opens the app at a chat, as a link to it would. */
+    open: receive,
     registerActivate() {
       app.on("activate", () => {
         if (!desktop.quitting && !revealWindow() && !isOpening()) reopen();

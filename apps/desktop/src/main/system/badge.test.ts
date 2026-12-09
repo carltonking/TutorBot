@@ -1,12 +1,13 @@
 import { EventEmitter } from "node:events";
 import type { WebContents } from "electron";
 import { describe, expect, it, vi } from "vitest";
-import { createBadgeHandler } from "./badge.js";
+import { createBadge } from "./badge.js";
 
-function setup(result = true) {
+function setup(result = true, keepWithoutWindow = () => false) {
   const event = { sender: new EventEmitter() as unknown as WebContents };
   const setBadgeCount = vi.fn(() => result);
-  return { event, setBadgeCount, handle: createBadgeHandler(setBadgeCount) };
+  const badge = createBadge(setBadgeCount, keepWithoutWindow);
+  return { event, setBadgeCount, badge, handle: badge.set };
 }
 
 describe("desktop badge handler", () => {
@@ -31,9 +32,9 @@ describe("desktop badge handler", () => {
     expect(handle(event, 2)).toBe(false);
     expect(setBadgeCount).toHaveBeenCalledWith(2);
     expect(
-      createBadgeHandler(() => {
+      createBadge(() => {
         throw new Error("Unsupported");
-      })(event, 2),
+      }).set(event, 2),
     ).toBe(false);
   });
 
@@ -48,5 +49,16 @@ describe("desktop badge handler", () => {
     expect(handle({ sender: next }, 4)).toBe(true);
     (event.sender as unknown as EventEmitter).emit("destroyed");
     expect(setBadgeCount.mock.calls).toEqual([[5], [0], [2], [4]]);
+  });
+
+  it("keeps the count when the window goes while alerts are still followed, and adds each one shown", () => {
+    const { event, handle, badge, setBadgeCount } = setup(true, () => true);
+    expect(handle(event, 3)).toBe(true);
+    (event.sender as unknown as EventEmitter).emit("destroyed");
+    badge.bump();
+    expect(setBadgeCount.mock.calls).toEqual([[3], [4]]);
+    expect(handle(event, 1)).toBe(true);
+    badge.bump();
+    expect(setBadgeCount.mock.calls).toEqual([[3], [4], [1]]);
   });
 });

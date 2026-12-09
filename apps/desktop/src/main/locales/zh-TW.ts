@@ -8,6 +8,7 @@ export const ZH_TW_MESSAGES: Record<string, string> = {
   "Hide Others": "隱藏其他",
   "Show All": "顯示全部",
   "Quit {name}": "結束 {name}",
+  "Open {name}": "開啟 {name}",
   "Quit and Stop Bots": "結束並停止機器人",
   File: "檔案",
   Exit: "結束",

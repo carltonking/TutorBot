@@ -17,7 +17,7 @@ export function applicationsDir(env: NodeJS.ProcessEnv, home = os.homedir()): st
 }
 
 /** A value of the Desktop Entry spec's string type. */
-function text(value: string): string {
+export function desktopEntryText(value: string): string {
   return value
     .replace(/\\/g, "\\\\")
     .replace(/\n/g, "\\n")
@@ -27,7 +27,7 @@ function text(value: string): string {
 }
 
 /** One Exec argument, quoted, with what the spec reserves inside quotes and field codes escaped. */
-function execArgument(value: string): string {
+export function desktopExecArgument(value: string): string {
   return `"${value.replace(/["`$\\]/g, "\\$&").replace(/%/g, "%%")}"`;
 }
 
@@ -37,14 +37,14 @@ export function desktopEntry(input: {
   executable: string;
   icon: string;
 }): string {
-  const exec = [input.executable, pageAppArgument(input.appId)].map(execArgument).join(" ");
+  const exec = [input.executable, pageAppArgument(input.appId)].map(desktopExecArgument).join(" ");
   return [
     "[Desktop Entry]",
     "Type=Application",
     "Version=1.5",
-    `Name=${text(input.name)}`,
-    `Exec=${text(exec)}`,
-    `Icon=${text(input.icon)}`,
+    `Name=${desktopEntryText(input.name)}`,
+    `Exec=${desktopEntryText(exec)}`,
+    `Icon=${desktopEntryText(input.icon)}`,
     `StartupWMClass=${desktopFileName(input.appId).replace(/\.desktop$/, "")}`,
     "Categories=Utility;",
     "Terminal=false",

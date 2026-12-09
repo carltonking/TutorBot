@@ -84,6 +84,7 @@ type Desktop = { [Key in keyof RakazoDesktop]-?: NonNullable<RakazoDesktop[Key]>
  * copies the preloads unbundled. `ipc-channels.test.ts` fails when the three disagree.
  */
 export const ipcChannels = {
+  "desktop.alerts.follow": appPage<Desktop["alerts"]["follow"]>(undefined),
   "desktop.badge.set": appPage<Desktop["badge"]["set"]>(false),
   "desktop.clipboard.write": appPage<Desktop["clipboard"]["writeText"]>(false),
   "desktop.computer.requestAccess": appPage<Desktop["computer"]["requestAccess"]>(REJECTS),
@@ -93,6 +94,8 @@ export const ipcChannels = {
   "desktop.locale.set": appPage<Desktop["locale"]["set"]>(undefined),
   "desktop.mcpBrowser.clear": appPage<Desktop["mcpBrowser"]["clear"]>(REJECTS),
   "desktop.monitoring.enabled": appPage<Desktop["monitoring"]["enabled"]>(false),
+  "desktop.openAtLogin.get": appPage<Desktop["openAtLogin"]["get"]>(false),
+  "desktop.openAtLogin.set": appPage<Desktop["openAtLogin"]["set"]>(REJECTS),
   "desktop.oauth.cancel": appPage<NonNullable<Desktop["oauth"]["cancel"]>>(undefined),
   "desktop.oauth.open": appPage<NonNullable<Desktop["oauth"]["open"]>>(REJECTS),
   "desktop.pageApps.install": appPage<Desktop["pageApps"]["install"]>(false),

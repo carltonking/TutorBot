@@ -1,6 +1,7 @@
 import type { Bot, ChatAlert, ProductEvent } from "@rakazo/contracts";
 import { chatAlertNeedsAttention } from "@rakazo/contracts";
 import { chatSnoozed } from "@rakazo/core";
+import { bestEffort } from "@rakazo/logging/best-effort";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useRef } from "react";
 import { computerUpdates } from "../../lib/computers/computer-updates";
@@ -37,6 +38,8 @@ type ChatAlertOptions = {
   groupsRef?: RefObject<readonly SnoozableChat[]>;
   /** The server's roster signals: one when the stream opens, then one per change. */
   roster?: RosterSignals;
+  /** The Space this shell shows, whose alerts the desktop app follows once its window is gone. */
+  spaceId?: string | null;
 };
 
 export type RosterSignals = { changed: () => void };
@@ -96,8 +99,17 @@ export function useBrowserNotifications(
     groupsRef,
     roster,
     notificationSounds,
+    spaceId = null,
   }: ChatAlertOptions,
 ) {
+  useEffect(() => {
+    const alerts = desktopBridge()?.alerts;
+    if (alerts)
+      void bestEffort(
+        "hand alerts to the desktop app",
+        alerts.follow({ spaceId, sounds: notificationSounds === true }),
+      );
+  }, [spaceId, notificationSounds]);
   const meIdRef = useRef(meId);
   meIdRef.current = meId;
   const soundEnabled = useRef(false);

@@ -8,6 +8,7 @@ export const NL_MESSAGES: Record<string, string> = {
   "Hide Others": "Verberg andere",
   "Show All": "Toon alles",
   "Quit {name}": "Stop {name}",
+  "Open {name}": "{name} openen",
   "Quit and Stop Bots": "Afsluiten en bots stoppen",
   File: "Archief",
   Exit: "Afsluiten",

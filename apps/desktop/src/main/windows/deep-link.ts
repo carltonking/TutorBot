@@ -10,6 +10,8 @@ const CONTROL_OR_WHITESPACE = /[\u0000-\u0020\u007f\s]/u;
 
 export type ParsedDeepLink = {
   botId: string;
+  /** A group chat, opened by the main process from one of its alerts; links name bots only. */
+  groupId?: string;
   search: string;
   hash: string;
 };
@@ -49,7 +51,8 @@ export function resolveDeepLinkTarget(
   if (base === null || (base.protocol !== "http:" && base.protocol !== "https:")) return null;
 
   const target = new URL(base.origin);
-  target.pathname = `/app/${deepLink.botId}`;
+  target.pathname =
+    deepLink.groupId === undefined ? `/app/${deepLink.botId}` : `/app/g/${deepLink.groupId}`;
   target.search = deepLink.search;
   target.hash = deepLink.hash;
   return target.href;
@@ -80,4 +83,16 @@ export function navigateWindowToDeepLink(
     }),
   );
   return true;
+}
+
+/** The chat an alert is about, or null when its ids could not name a chat route. */
+export function alertChatLink(alert: { botId: string; groupId?: string }): ParsedDeepLink | null {
+  if (!isBotChatRouteId(alert.botId)) return null;
+  if (alert.groupId !== undefined && !isBotChatRouteId(alert.groupId)) return null;
+  return {
+    botId: alert.botId,
+    ...(alert.groupId === undefined ? {} : { groupId: alert.groupId }),
+    search: "",
+    hash: "",
+  };
 }

@@ -8,6 +8,7 @@ export const HE_MESSAGES: Record<string, string> = {
   "Hide Others": "הסתרת אחרים",
   "Show All": "הצגת הכל",
   "Quit {name}": "יציאה מ-{name}",
+  "Open {name}": "פתיחת {name}",
   "Quit and Stop Bots": "יציאה ועצירת הבוטים",
   File: "קובץ",
   Exit: "יציאה",

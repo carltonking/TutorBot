@@ -8,6 +8,7 @@ export const HI_MESSAGES: Record<string, string> = {
   "Hide Others": "अन्य छिपाएँ",
   "Show All": "सभी दिखाएँ",
   "Quit {name}": "{name} बंद करें",
+  "Open {name}": "{name} खोलें",
   "Quit and Stop Bots": "बंद करें और बॉट रोकें",
   File: "फ़ाइल",
   Exit: "बाहर निकलें",

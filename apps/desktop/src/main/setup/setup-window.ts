@@ -106,7 +106,8 @@ export function showSetupWindow(error: string | null = null, options: { quiet?: 
   return win;
 }
 function restoreAppWindowAfterSetup() {
-  if (desktop.quitting) return;
+  // A launch at login whose quiet setup opened the app keeps it out of sight.
+  if (desktop.quitting || desktop.launchHidden) return;
   if (desktop.setupWindow !== null && !desktop.setupWindow.isDestroyed()) return;
   if (
     desktop.mainWindow === null ||

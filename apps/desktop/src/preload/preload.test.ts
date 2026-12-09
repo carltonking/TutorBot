@@ -54,6 +54,7 @@ describe("desktop preload bridge", () => {
     expect(globalName).toBe("rakazoDesktop");
     expect(bridge.platform).toBe("linux");
     expect(Object.keys(bridge).sort()).toEqual([
+      "alerts",
       "badge",
       "clipboard",
       "computer",
@@ -228,6 +229,19 @@ describe("desktop preload bridge", () => {
     const [, bridge] = exposeInMainWorld.mock.calls[0] as [string, RakazoDesktop];
     await bridge.pageApps!.open("app-1");
     expect(invoke).toHaveBeenCalledWith("desktop.pageApps.open", "app-1");
+  });
+
+  it("offers opening at login only to a window main started for it", async () => {
+    const plain = runPreload("preload.cjs", {}, "win32");
+    expect(
+      (plain.exposeInMainWorld.mock.calls[0] as [string, RakazoDesktop])[1].openAtLogin,
+    ).toBeUndefined();
+    const { invoke, exposeInMainWorld } = runPreload("preload.cjs", {}, "win32", [
+      "--rakazo-open-at-login",
+    ]);
+    const [, bridge] = exposeInMainWorld.mock.calls[0] as [string, RakazoDesktop];
+    await bridge.openAtLogin!.set(true);
+    expect(invoke).toHaveBeenCalledWith("desktop.openAtLogin.set", true);
   });
 
   it("bridges macOS system speech without leaking the IPC event", async () => {

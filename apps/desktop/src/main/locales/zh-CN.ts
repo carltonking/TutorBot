@@ -8,6 +8,7 @@ export const ZH_CN_MESSAGES: Record<string, string> = {
   "Hide Others": "隐藏其他",
   "Show All": "全部显示",
   "Quit {name}": "退出 {name}",
+  "Open {name}": "打开 {name}",
   "Quit and Stop Bots": "退出并停止 Bot",
   File: "文件",
   Exit: "退出",

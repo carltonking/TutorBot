@@ -8,6 +8,7 @@ export const TR_MESSAGES: Record<string, string> = {
   "Hide Others": "Diğerlerini Gizle",
   "Show All": "Tümünü Göster",
   "Quit {name}": "{name} Uygulamasından Çık",
+  "Open {name}": "{name} Uygulamasını Aç",
   "Quit and Stop Bots": "Çık ve Botları Durdur",
   File: "Dosya",
   Exit: "Çıkış",

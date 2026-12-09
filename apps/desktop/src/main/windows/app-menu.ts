@@ -1,5 +1,6 @@
 import type { DesktopMenuCommand, DesktopUpdateState } from "@rakazo/contracts";
 import { app, dialog, Menu } from "electron";
+import { refreshTrayMenu } from "../background/tray.js";
 import { desktop } from "../desktop-state.js";
 import { desktopLocale, t } from "../i18n.js";
 import { showSetupWindow } from "../setup/setup-window.js";
@@ -343,5 +344,6 @@ export function applicationMenuInstaller({
             helpMenu,
           ];
     Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+    refreshTrayMenu();
   };
 }

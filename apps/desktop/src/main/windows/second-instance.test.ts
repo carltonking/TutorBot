@@ -163,6 +163,25 @@ describe("desktop deep-link events", () => {
     );
   });
 
+  it("opens the app again when it is launched while running in the background with no window", () => {
+    const events = listen();
+    events.finishStartup();
+    events.launch("--regular-launch");
+    expect(events.reopen).toHaveBeenCalledOnce();
+  });
+
+  it("opens a group chat from an alert at the app's own origin", () => {
+    const events = listen();
+    events.finishStartup();
+    const win = fakeWindow();
+    desktop.mainWindow = win;
+    desktop.currentTargetUrl = "https://rakazo.example/somewhere";
+    events.open({ botId: "bot-1", groupId: "group-1", search: "", hash: "" });
+    expect(win.webContents.loadURL).toHaveBeenCalledExactlyOnceWith(
+      "https://rakazo.example/app/g/group-1",
+    );
+  });
+
   it("preserves duplicate-launch focus and ignores unsupported macOS URLs", () => {
     const events = listen();
     events.finishStartup();

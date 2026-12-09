@@ -9,6 +9,7 @@ import {
   mcpOAuthCallbackFrom,
   oauthCallbackFrom,
 } from "../auth/oauth-callback.js";
+import { OPEN_AT_LOGIN_ARGUMENT } from "../background/open-at-login.js";
 import { appWindowTargets, desktop } from "../desktop-state.js";
 import { t, withDetail } from "../i18n.js";
 import { PAGE_APPS_ARGUMENT, pageAppsSupported } from "../page-apps/page-apps-support.js";
@@ -271,14 +272,28 @@ function rememberWindowBounds(win: BrowserWindow) {
   });
   win.once("closed", () => clearTimeout(timer));
 }
+/**
+ * A hidden app window keeps its renderer, and the memory that holds, so reopening within the warm
+ * period is instant. After that it is destroyed to give the memory back; alerts then come from the
+ * main process (see background/background-mode.ts) and reopening loads the page again.
+ */
+function destroyWhenCold(win: BrowserWindow) {
+  clearTimeout(desktop.warmWindowTimer);
+  desktop.warmWindowTimer = setTimeout(() => {
+    if (desktop.mainWindow === win && !win.isDestroyed() && !win.isVisible()) win.destroy();
+  }, WARM_WINDOW_TTL_MS);
+}
 export function createWindow(url: string, partition: string | null) {
   markOnce("rk:main:window-create-start");
   const icon = developmentIcon();
   // A window being replaced may have moved within the save delay; record it so this one opens there.
   if (desktop.mainWindow && !desktop.mainWindow.isDestroyed()) saveWindowBounds(desktop.mainWindow);
   const saved = savedWindowBounds();
+  // A launch at login loads the app out of sight; opening the app shows it.
+  const hidden = desktop.launchHidden;
   const win = new BrowserWindow({
     ...browserWindowOptions(process.platform, screen.getPrimaryDisplay().workAreaSize),
+    ...(hidden ? { show: false } : {}),
     backgroundColor: appWindowBackground(lastPaintedBackground(), nativeTheme.shouldUseDarkColors),
     ...(saved === null
       ? {}
@@ -299,7 +314,10 @@ export function createWindow(url: string, partition: string | null) {
       // seen them run a few times, so the launch right after an update is fast too.
       v8CacheOptions: "bypassHeatCheck",
       ...(partition === null ? {} : { partition }),
-      ...(pageAppsSupported() ? { additionalArguments: [PAGE_APPS_ARGUMENT] } : {}),
+      additionalArguments: [
+        ...(pageAppsSupported() ? [PAGE_APPS_ARGUMENT] : []),
+        ...(app.isPackaged ? [OPEN_AT_LOGIN_ARGUMENT] : []),
+      ],
     },
   });
   if (saved?.maximized === true && !saved.fullScreen) win.maximize();
@@ -414,19 +432,20 @@ export function createWindow(url: string, partition: string | null) {
     popup.webContents.on("will-navigate", (details) => capture(details));
   });
   win.on("close", (event) => {
-    if (
-      process.platform === "darwin" &&
-      !desktop.quitting &&
-      process.env.RAKAZO_DISABLE_WARM_WINDOW !== "1"
-    ) {
+    if (desktop.quitting) return;
+    if (process.platform === "darwin" && process.env.RAKAZO_DISABLE_WARM_WINDOW !== "1") {
       event.preventDefault();
       win.hide();
-      clearTimeout(desktop.warmWindowTimer);
-      desktop.warmWindowTimer = setTimeout(() => {
-        if (desktop.mainWindow === win && !win.isDestroyed() && !win.isVisible()) win.destroy();
-      }, WARM_WINDOW_TTL_MS);
+      destroyWhenCold(win);
+    } else if (desktop.closesToBackground && desktop.mainWindow === win) {
+      // Windows and Linux: the window goes, and the app stays in the tray with its server.
+      desktop.inBackground = true;
     }
   });
+  if (hidden) {
+    desktop.inBackground = true;
+    destroyWhenCold(win);
+  } else desktop.inBackground = false;
   win.once("closed", () => {
     clearTimeout(desktop.warmWindowTimer);
     if (desktop.mainWindow === win) desktop.mainWindow = null;

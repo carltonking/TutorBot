@@ -8,6 +8,7 @@ export const FR_MESSAGES: Record<string, string> = {
   "Hide Others": "Masquer les autres",
   "Show All": "Tout afficher",
   "Quit {name}": "Quitter {name}",
+  "Open {name}": "Ouvrir {name}",
   "Quit and Stop Bots": "Quitter et arrêter les bots",
   File: "Fichier",
   Exit: "Quitter",

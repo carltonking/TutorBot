@@ -8,6 +8,7 @@ export const KO_MESSAGES: Record<string, string> = {
   "Hide Others": "기타 가리기",
   "Show All": "모두 보기",
   "Quit {name}": "{name} 종료",
+  "Open {name}": "{name} 열기",
   "Quit and Stop Bots": "종료 및 Bot 중지",
   File: "파일",
   Exit: "끝내기",

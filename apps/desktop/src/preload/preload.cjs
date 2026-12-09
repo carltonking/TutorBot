@@ -21,6 +21,18 @@ contextBridge.exposeInMainWorld("rakazoDesktop", {
   badge: {
     set: (count) => ipcRenderer.invoke("desktop.badge.set", count),
   },
+  alerts: {
+    follow: (target) => ipcRenderer.invoke("desktop.alerts.follow", target),
+  },
+  // Main starts the window with this argument where the app can open at login: packaged builds.
+  ...(process.argv.includes("--rakazo-open-at-login")
+    ? {
+        openAtLogin: {
+          get: () => ipcRenderer.invoke("desktop.openAtLogin.get"),
+          set: (open) => ipcRenderer.invoke("desktop.openAtLogin.set", open),
+        },
+      }
+    : {}),
   computer: {
     managesHostChoice: true,
     requestAccess: () => ipcRenderer.invoke("desktop.computer.requestAccess"),

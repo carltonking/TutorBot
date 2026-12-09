@@ -30,6 +30,7 @@ import { chooseLinuxKeyring, deviceTokenCipher } from "./auth/device-token-ciphe
 import { associatedPasskeyRpIds } from "./auth/passkeys.js";
 import { installSessionPermissions } from "./auth/session-permissions.js";
 import { createUserDeviceAccess, deviceName } from "./auth/user-device.js";
+import { startBackgroundMode } from "./background/background-mode.js";
 import { appWindowTargets, desktop, permissionTarget } from "./desktop-state.js";
 import { createLocaleHandler, errorDetail, startDesktopLocale, t, withDetail } from "./i18n.js";
 import type { IpcCaller } from "./ipc/ipc.js";
@@ -62,7 +63,6 @@ import {
   stackPhaseChanged,
   startSetupQuietly,
 } from "./setup/setup-window.js";
-import { createBadgeHandler } from "./system/badge.js";
 import { createClipboardHandler } from "./system/clipboard.js";
 import {
   configureDesktopMonitoring,
@@ -821,6 +821,12 @@ app.whenReady().then(async () => {
     markOnce("rk:main:caches-cleared");
   }
 
+  await startBackgroundMode({
+    userDataDir,
+    sessionFor: async (url) => (await resolveSessionForTarget(url)).value,
+    reopen: reopenAppWindow,
+    openChat: (link) => deepLinks?.open(link),
+  });
   startAppIcon();
   installApplicationMenu();
   const browserAuth = createBrowserAuthHandlers((target) => shell.openExternal(target));
@@ -869,10 +875,6 @@ app.whenReady().then(async () => {
   handleIpc(
     "desktop.locale.set",
     createLocaleHandler((locale) => writeUiLocale(userDataDir, locale), installApplicationMenu),
-  );
-  handleIpc(
-    "desktop.badge.set",
-    createBadgeHandler((count) => app.setBadgeCount(count)),
   );
   if (process.platform === "darwin") registerSystemSpeech();
   handleIpc(
@@ -959,7 +961,7 @@ app.on("window-all-closed", () => {
   // A hidden session probe (defaultSessionHasOriginData) can be the only window
   // during startup; its teardown must not quit the app.
   if (desktop.liveProbeWindows > 0) return;
-  if (process.platform !== "darwin") app.quit();
+  if (process.platform !== "darwin" && !desktop.inBackground) app.quit();
 });
 app.on("quit", (_event, exitCode) => {
   if (exitCode === 0) desktop.desktopUpdater?.installOnQuit();

@@ -131,6 +131,20 @@ export interface RakazoDesktop {
   badge?: {
     set: (count: number) => Promise<boolean>;
   };
+  /**
+   * Run alerts while the app has no window. The page reports the Space it shows and whether alerts
+   * that need attention play a sound; the main process follows that Space's alerts once the
+   * window is gone. Absent on older desktop releases.
+   */
+  alerts?: {
+    follow: (target: { spaceId: string | null; sounds: boolean }) => Promise<void>;
+  };
+  /** Starting the app at login, in the background. Absent where the app cannot: unpackaged builds and older releases. */
+  openAtLogin?: {
+    get: () => Promise<boolean>;
+    /** Answers whether it is now on. */
+    set: (open: boolean) => Promise<boolean>;
+  };
   computer?: {
     /** Native main persists host choice through its local capability, never a user session. */
     managesHostChoice?: boolean;

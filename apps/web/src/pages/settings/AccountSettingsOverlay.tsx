@@ -39,6 +39,7 @@ import { DesktopUpdateSection } from "../../components/DesktopUpdates";
 import { AccountDataSettings } from "../../components/settings/AccountDataSettings";
 import { ApiKeysSettings } from "../../components/settings/ApiKeysSettings";
 import { McpClientsSettings } from "../../components/settings/McpClientsSettings";
+import { OpenAtLoginRow } from "../../components/settings/OpenAtLoginRow";
 import { SettingsGroup, SettingsRow } from "../../components/settings/SettingsRows";
 import { TrustedLinkSitesSettings } from "../../components/settings/TrustedLinkSitesSettings";
 import { authClient } from "../../lib/auth/auth";
@@ -523,26 +524,30 @@ export function GeneralSettingsPanels({
         />
       </SettingsGroup>
 
-      {desktopBridge() && me?.chatPreferences?.notificationSounds !== undefined ? (
+      {desktopBridge() &&
+      (me?.chatPreferences?.notificationSounds !== undefined || desktopBridge()?.openAtLogin) ? (
         <SettingsGroup title={<Trans>Notifications</Trans>}>
-          <SettingsRow
-            label={
-              <Label
-                htmlFor={notificationSoundsId}
-                className="text-body font-normal text-foreground"
-              >
-                <Trans>Sound for alerts that need attention</Trans>
-              </Label>
-            }
-            control={
-              <Switch
-                id={notificationSoundsId}
-                checked={me.chatPreferences.notificationSounds}
-                disabled={chatSaveDisabled}
-                onCheckedChange={(notificationSounds) => chatSave.run({ notificationSounds })}
-              />
-            }
-          />
+          {me?.chatPreferences?.notificationSounds === undefined ? null : (
+            <SettingsRow
+              label={
+                <Label
+                  htmlFor={notificationSoundsId}
+                  className="text-body font-normal text-foreground"
+                >
+                  <Trans>Sound for alerts that need attention</Trans>
+                </Label>
+              }
+              control={
+                <Switch
+                  id={notificationSoundsId}
+                  checked={me.chatPreferences.notificationSounds}
+                  disabled={chatSaveDisabled}
+                  onCheckedChange={(notificationSounds) => chatSave.run({ notificationSounds })}
+                />
+              }
+            />
+          )}
+          <OpenAtLoginRow />
         </SettingsGroup>
       ) : null}
 

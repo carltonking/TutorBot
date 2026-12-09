@@ -8,6 +8,7 @@ export const TH_MESSAGES: Record<string, string> = {
   "Hide Others": "ซ่อนอื่น ๆ",
   "Show All": "แสดงทั้งหมด",
   "Quit {name}": "ออกจาก {name}",
+  "Open {name}": "เปิด {name}",
   "Quit and Stop Bots": "ออกและหยุดบอท",
   File: "ไฟล์",
   Exit: "ออก",

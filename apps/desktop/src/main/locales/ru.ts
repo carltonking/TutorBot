@@ -8,6 +8,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "Hide Others": "Скрыть остальные",
   "Show All": "Показать все",
   "Quit {name}": "Завершить {name}",
+  "Open {name}": "Открыть {name}",
   "Quit and Stop Bots": "Выйти и остановить ботов",
   File: "Файл",
   Exit: "Выход",

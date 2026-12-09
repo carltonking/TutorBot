@@ -16,6 +16,9 @@ export const desktop = {
   setupError: null,
   quitting: false,
   warmWindowTimer: undefined,
+  closesToBackground: false,
+  inBackground: false,
+  launchHidden: false,
   // Number of short-lived hidden probe windows currently alive. On Windows/Linux,
   // destroying the last window fires "window-all-closed" -> app.quit(); a probe
   // that runs before the first real window exists must not count as "all closed".
@@ -39,6 +42,12 @@ export const desktop = {
   setupError: string | null;
   quitting: boolean;
   warmWindowTimer: NodeJS.Timeout | undefined;
+  /** Windows and Linux with a tray icon: closing the app window leaves the app running. */
+  closesToBackground: boolean;
+  /** The app window was closed into the tray (or never shown), so no window left is no reason to quit. */
+  inBackground: boolean;
+  /** Started at login: the app window loads hidden until the person opens the app. */
+  launchHidden: boolean;
   liveProbeWindows: number;
   /** Created once the app's language is known, so its first message is in it. */
   desktopUpdater: DesktopUpdateController;
