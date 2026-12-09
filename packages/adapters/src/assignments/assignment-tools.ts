@@ -3,6 +3,7 @@ import type { AssignmentReading } from "@rakazo/core";
 import {
   assignmentDeepLink,
   assignmentTypeFromTitle,
+  cleanAssignmentLink,
   courseCodeIn,
   platformForPage,
 } from "@rakazo/core";
@@ -85,8 +86,8 @@ export function readingsFromItems(
       return;
     }
     const item = parsed.data;
-    const url = assignmentDeepLink(item.url, page.host);
-    if (!url) {
+    const link = cleanAssignmentLink(item.url, page.host);
+    if (!link) {
       rejected.push(`"${item.title}": its url must be its own page on ${page.host}.`);
       return;
     }
@@ -101,7 +102,9 @@ export function readingsFromItems(
       status: item.status,
       score: item.score,
       points: item.points,
-      url,
+      url: link.url,
+      // A link that lost part of its address may now be another assignment's too.
+      ...(link.dropped ? { linkShared: true } : {}),
     });
   });
   return { readings: markSharedLinks(readings), rejected };
@@ -163,23 +166,23 @@ async function save(
 
 /**
  * save_assignments: what the bot read on the page, checked against the page's own site. A run
- * that reads the screen has no page address to check, so each item is checked against the site
- * its own link is on instead: it still saves only links on the learner's school sites and
- * homework platforms.
+ * with no page address to check (one that reads the screen, or whose browser hasn't said where it
+ * is) has each item checked against the site its own link is on instead: it still saves only
+ * links on the learner's school sites and homework platforms.
  */
 export async function saveAssignmentsFromPage(
   deps: AssignmentToolDeps,
   run: AssignmentSyncRun,
-  page: { url: string } | "screen" | undefined,
+  page: { url: string } | undefined,
   items: readonly unknown[],
 ) {
   const sites = await loadSchoolSites(deps.prisma, run.owner);
-  if (page === "screen") {
+  if (!page) {
     const saved = await saveScreenItems(deps, run, sites, items);
     for (const site of screenSites(sites, items)) await siteRead(deps, run, site);
     return saved;
   }
-  const site = page ? platformForPage(page.url, sites) : undefined;
+  const site = platformForPage(page.url, sites);
   if (!site) return { error: NOT_A_SCHOOL_SITE };
   const { readings, rejected } = readingsFromItems(items, site);
   const saved = await save(deps, run, readings);
@@ -219,7 +222,7 @@ async function saveScreenItems(
 export async function syncAssignmentsFromHtml(
   deps: AssignmentToolDeps,
   run: AssignmentSyncRun,
-  page: { url: string; html: string },
+  page: { url: string; html: string; note?: string },
   timeZone: string,
 ) {
   const site = platformForPage(page.url, await loadSchoolSites(deps.prisma, run.owner));
@@ -237,10 +240,12 @@ export async function syncAssignmentsFromHtml(
   });
   const saved = readings.length ? await save(deps, run, readings) : { added: 0, updated: 0 };
   await siteRead(deps, run, site);
+  // The page browser's note, such as a page cut short: assignments after the cut were not read.
+  const warnings = page.note ? [...result.warnings, page.note] : result.warnings;
   return {
     platform: result.platform,
     ...saved,
-    ...(result.warnings.length ? { warnings: result.warnings } : {}),
+    ...(warnings.length ? { warnings } : {}),
   };
 }
 

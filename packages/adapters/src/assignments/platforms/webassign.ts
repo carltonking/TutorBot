@@ -1,7 +1,21 @@
 import type { AssignmentReading } from "@rakazo/core";
 import { assignmentTypeFromTitle } from "@rakazo/core";
 import type { PageParserInput, PageParserResult } from "./page-dom.js";
-import { courseFields, first, parseDate, parseScore, safeAssignmentUrl, text } from "./page-dom.js";
+import {
+  courseFields,
+  first,
+  parseDate,
+  parseScore,
+  safeAssignmentUrl,
+  text,
+  unreadableDeadlines,
+} from "./page-dom.js";
+
+/** A due cell's deadline: its machine-readable time when it carries one, else its text. */
+function dueCellDate(cell: Element, timeZone: string): string | undefined {
+  const machine = cell.hasAttribute("datetime") ? cell : cell.querySelector("[datetime]");
+  return parseDate(machine?.getAttribute("datetime")) ?? parseDate(text(cell), timeZone);
+}
 
 /**
  * Reads a WebAssign "My Assignments" page: one table row per assignment with its link, due date
@@ -11,9 +25,11 @@ export function readWebAssign({
   document,
   url,
   now,
+  timeZone,
 }: PageParserInput): PageParserResult<AssignmentReading> {
   const readings: AssignmentReading[] = [];
   const warnings: string[] = [];
+  let unreadableDates = 0;
 
   const course = first(document, ["#backNavBtn[data-section-id]", "#single-course-info"]);
   const courseName = text(course)
@@ -38,16 +54,23 @@ export function readWebAssign({
     const scoreText = text(first(row, ['[data-test="score"]', "td:last-child"]));
     const { score, points } = parseScore(scoreText);
     const possible = scoreText.match(/\/\s*(\d+(?:\.\d+)?)/)?.[1];
-    const dueAt = parseDate(text(first(row, ['[data-test="due"]'])));
+    const dueCell = first(row, ['[data-test="due"]']);
+    const dueAt = dueCell ? dueCellDate(dueCell, timeZone) : undefined;
+    if (dueCell && text(dueCell) && !dueAt) unreadableDates++;
     const externalId = assignmentUrl ? new URL(assignmentUrl).searchParams.get("dep") : null;
 
-    // A score after the due date is final; before it the student may still be working.
+    // A full score, or any score after the due date, is final; before the due date the student
+    // may still be working, and with no date to tell, the page doesn't say.
     const status =
       score === undefined
         ? "not_started"
-        : dueAt && new Date(dueAt) < now
+        : points !== undefined && score >= points
           ? "graded"
-          : "in_progress";
+          : !dueAt
+            ? "unknown"
+            : new Date(dueAt) < now
+              ? "graded"
+              : "in_progress";
 
     readings.push({
       platform: "webassign",
@@ -74,7 +97,9 @@ export function readWebAssign({
       const href = tile.getAttribute("href");
       if (!title || !externalId || !href) continue;
       const assignmentUrl = safeAssignmentUrl(new URL(href, url).href, "webassign");
-      const dueAt = parseDate(label.split("Due date ")[1]);
+      const dueText = label.split("Due date ")[1];
+      const dueAt = parseDate(dueText, timeZone);
+      if (dueText && !dueAt) unreadableDates++;
       readings.push({
         platform: "webassign",
         externalId,
@@ -91,6 +116,7 @@ export function readWebAssign({
     );
   }
 
+  warnings.push(...unreadableDeadlines(unreadableDates));
   if (!readings.length)
     warnings.push("No assignment rows found. Wait for the course to load and retry.");
   return { readings, warnings };

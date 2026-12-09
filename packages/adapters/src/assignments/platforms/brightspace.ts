@@ -4,45 +4,27 @@ import { assignmentTypeFromTitle } from "@rakazo/core";
 import type { PageParserInput, PageParserResult } from "./page-dom.js";
 import {
   courseFields,
-  hour24,
   parseDate,
   parseScore,
   safeAssignmentUrl,
   text,
-  zonedWallTime,
+  unreadableDeadlines,
 } from "./page-dom.js";
 
 /** The d2l pages that list a course's assignments. Every school hosts them on its own address. */
 export const BRIGHTSPACE_ASSIGNMENT_LIST_PATH =
   /^\/d2l\/lms\/dropbox\/(?:user\/folders_list|dropbox)\.d2l$/;
 
-const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+/** A dates cell's "Due on ..." part, wherever it sits ("Starts ... Due on ... Ends ..."). */
+const DUE_PART = /\bDue\b.*$/i;
 
 /**
- * A Brightspace due date such as "Due on Oct 15, 2026 11:59 PM". The page shows wall-clock time
- * with no offset, so it is read in the given zone (daylight saving worked out per date).
- * Undefined for anything ambiguous or impossible.
+ * A Brightspace due date such as "Due on Oct 15, 2026 11:59 PM", also inside a longer dates
+ * text. The page shows wall-clock time with no offset, so it is read in the given zone (daylight
+ * saving worked out per date). Undefined for anything ambiguous or impossible.
  */
 export function brightspaceDate(raw: string, timeZone: string): string | undefined {
-  const value = raw.replace(/^Due on\s+/i, "").trim();
-  // A date that already carries its own zone needs no guessing.
-  const explicit = parseDate(value);
-  if (explicit) return explicit;
-  const match = value.match(/^([A-Za-z]+) (\d{1,2}), (\d{4}) (\d{1,2}):(\d{2})\s*(AM|PM)$/i);
-  if (!match) return undefined;
-  const month = MONTHS.indexOf((match[1] ?? "").slice(0, 3).toLowerCase());
-  const hour = hour24(Number(match[4]), match[6] ?? "");
-  if (month < 0 || hour === undefined) return undefined;
-  return zonedWallTime(
-    {
-      year: Number(match[3]),
-      month: month + 1,
-      day: Number(match[2]),
-      hour,
-      minute: Number(match[5]),
-    },
-    timeZone,
-  );
+  return parseDate(raw.match(DUE_PART)?.[0] ?? raw, timeZone);
 }
 
 /**
@@ -99,20 +81,22 @@ export function readBrightspace({
 
   for (const row of table.querySelectorAll("tr")) {
     const header = row.querySelector('th[scope="row"]');
-    if (!header) continue;
+    // A category header spans the table and names a group of assignments, not one.
+    if (!header || header.hasAttribute("colspan")) continue;
 
     // Open assignments have a submit link; closed ones show a plain title.
     const link = header.querySelector('a[href*="folder_submit_files.d2l"]');
-    const title = text(
-      link ?? header.querySelector(".d2l-foldername") ?? header.querySelector("strong"),
-    );
+    // The assignment id is the "db" parameter of any link in the row.
+    const idLink = link ?? row.querySelector('a[href*="db="]');
+    const name = link ?? header.querySelector(".d2l-foldername");
+    // Without a folder name or an assignment link, the row is not an assignment.
+    if (!name && !idLink) continue;
+    const title = text(name ?? header.querySelector("strong"));
     if (!title) {
       skipped++;
       continue;
     }
 
-    // The assignment id is the "db" parameter of any link in the row.
-    const idLink = link ?? row.querySelector('a[href*="db="]');
     const target = idLink ? new URL(idLink.getAttribute("href") ?? "", url) : undefined;
     const id = target?.searchParams.get("db") ?? undefined;
     // Skip rows linking to another site, another course, or without a numeric id.
@@ -131,11 +115,13 @@ export function readBrightspace({
     seen.add(key);
 
     // Only "Due on ..." is a deadline; "Available until ..." is not.
-    const dueText = [...header.querySelectorAll(".d2l-dates-text")]
-      .map(text)
-      .find((value) => /^Due on\b/i.test(value));
+    const dates = [...header.querySelectorAll(".d2l-dates-text")].map(text).join(" ");
+    const dueText = dates.match(DUE_PART)?.[0];
     const dueAt = dueText ? brightspaceDate(dueText, timeZone) : undefined;
-    if (dueText && !dueAt) unreadableDates++;
+    // A date in wording this reader doesn't know (another language) may be the deadline too.
+    const unknownWording =
+      !dueText && /\b\d{4}\b/.test(dates) && !/\b(?:Starts?|Ends?|Available)\b/i.test(dates);
+    if ((dueText && !dueAt) || unknownWording) unreadableDates++;
 
     // The second column says whether anything was submitted; a score alone can sit on an
     // unsubmitted assignment (a zero), so "Not Submitted" wins.
@@ -166,13 +152,11 @@ export function readBrightspace({
     });
   }
 
-  if (unreadableDates) {
-    warnings.push(
-      `${unreadableDates} deadlines could not be read; check the time zone and date format.`,
-    );
-  }
+  warnings.push(...unreadableDeadlines(unreadableDates));
   if (skipped) warnings.push(`${skipped} unavailable assignment rows were skipped.`);
-  if (document.querySelector('select[name^="gridFolders_sl_pg"]')) {
+  // The pager is there even for a list that fits on one page.
+  const pager = document.querySelector('select[name^="gridFolders_sl_pg"]');
+  if (pager && pager.querySelectorAll("option").length > 1) {
     warnings.push(
       "Only this page is read. For longer lists, choose 200 per page and read each remaining page.",
     );

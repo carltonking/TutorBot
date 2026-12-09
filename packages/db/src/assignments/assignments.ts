@@ -1,5 +1,13 @@
 import type { AssignmentReading } from "@rakazo/core";
-import { assignmentCourseKey, assignmentSourceKey } from "@rakazo/core";
+import {
+  assignmentCourseKey,
+  assignmentCourseNameKey,
+  assignmentPlatform,
+  assignmentSourceKey,
+  assignmentTitleKey,
+  assignmentTitleSourceKey,
+  hostWithin,
+} from "@rakazo/core";
 import type { Prisma, PrismaClient } from "../database/client.js";
 import { isUniqueViolation } from "../database/prisma-errors.js";
 import { lockAssignmentSync } from "./assignment-sync-sites.js";
@@ -51,13 +59,14 @@ export function assignmentSyncCreate(
   reading: AssignmentReading,
   courseId: string,
   now: Date,
+  sourceKey: string = assignmentSourceKey(reading),
 ): Prisma.AssignmentUncheckedCreateInput {
   return {
     spaceId: owner.spaceId,
     userId: owner.userId,
     courseId,
     platform: reading.platform,
-    sourceKey: assignmentSourceKey(reading),
+    sourceKey,
     externalId: reading.externalId ?? null,
     title: reading.title,
     type: reading.type ?? "other",
@@ -89,9 +98,160 @@ async function upsertRacingSyncs<T>(upsert: () => Promise<T>): Promise<T> {
 }
 
 /**
- * Saves what a sync read. Each assignment is upserted on (Space, student, platform, source key),
- * so saving the same page twice changes nothing new. Assignments the readings leave out are kept:
- * a sync that only reached some pages must never wipe the rest.
+ * The course a reading belongs to. A course first saved by its name (the page showed no code)
+ * takes the code's key once some platform shows the code, and a course saved twice, once by name
+ * and once by code, is merged into the code's, so one course never shows as two cards. A reading
+ * with only a name finds a course saved by code under the same name.
+ */
+async function courseFor(
+  prisma: AssignmentDb,
+  owner: AssignmentOwner,
+  reading: AssignmentReading,
+): Promise<string> {
+  const key = assignmentCourseKey(reading);
+  // The first name seen stays; a code or term is filled in once some platform shows it.
+  const shown = {
+    ...(reading.courseCode ? { code: reading.courseCode } : {}),
+    ...(reading.term ? { term: reading.term } : {}),
+  };
+  const create = () =>
+    prisma.assignmentCourse.upsert({
+      where: { spaceId_userId_key: { ...owner, key } },
+      create: {
+        ...owner,
+        key,
+        name: reading.courseName,
+        code: reading.courseCode ?? null,
+        term: reading.term ?? null,
+      },
+      update: shown,
+      select: { id: true },
+    });
+  const nameKey = assignmentCourseNameKey(reading.courseName);
+  if (key === nameKey) {
+    const exact = await prisma.assignmentCourse.findUnique({
+      where: { spaceId_userId_key: { ...owner, key } },
+      select: { id: true },
+    });
+    if (exact) return exact.id;
+    const courses = await prisma.assignmentCourse.findMany({
+      where: { ...owner, key: { startsWith: "code:" } },
+      select: { id: true, name: true },
+    });
+    const named = courses.find((course) => assignmentCourseNameKey(course.name) === key);
+    return named?.id ?? (await create()).id;
+  }
+  const [byCode, byName] = await Promise.all(
+    [key, nameKey].map((courseKey) =>
+      prisma.assignmentCourse.findUnique({
+        where: { spaceId_userId_key: { ...owner, key: courseKey } },
+        select: { id: true },
+      }),
+    ),
+  );
+  if (byName && !byCode) {
+    await prisma.assignmentCourse.update({
+      where: { id: byName.id },
+      data: { key, ...shown },
+    });
+    return byName.id;
+  }
+  const courseId = byCode?.id ?? (await create()).id;
+  if (byName) {
+    await prisma.assignment.updateMany({
+      where: { ...owner, courseId: byName.id },
+      data: { courseId },
+    });
+    // Only once it is empty: a sync saving into it at this moment keeps its assignment.
+    await prisma.assignmentCourse.deleteMany({
+      where: { ...owner, id: byName.id, assignments: { none: {} } },
+    });
+  }
+  return courseId;
+}
+
+type SavedAssignment = {
+  id: string;
+  courseId: string;
+  platform: string;
+  sourceKey: string;
+  title: string;
+  url: string | null;
+  lastSeenAt: Date;
+};
+
+/** Whether a saved row may be this reading's: same platform, or a link saved as "other" on it. */
+function samePlatform(row: SavedAssignment, platform: AssignmentReading["platform"]): boolean {
+  if (row.platform === platform) return true;
+  if (row.platform !== "other" || !row.url || !URL.canParse(row.url)) return false;
+  const host = new URL(row.url).hostname;
+  return assignmentPlatform(platform).hosts.some((site) => hostWithin(host, site));
+}
+
+/**
+ * The saved assignment a reading is, if any. A row keeps the key it was first saved under, while
+ * the same assignment can show up under another one: a closed assignment loses its link and id,
+ * a link several assignments share is keyed by title only when they were saved in one call, and
+ * a homework platform's rows were once saved as "other". So besides its own key, a reading
+ * matches a row in its course with the same title, unless both carry different ids or links.
+ * `keyTaken` says the reading's own key belongs to another assignment (a link it shares).
+ */
+async function savedMatch(
+  prisma: AssignmentDb,
+  owner: AssignmentOwner,
+  reading: AssignmentReading,
+  courseId: string,
+  sourceKey: string,
+): Promise<{ match?: SavedAssignment; keyTaken: boolean }> {
+  const rows = (
+    await prisma.assignment.findMany({
+      where: {
+        ...owner,
+        platform: { in: reading.platform === "other" ? ["other"] : [reading.platform, "other"] },
+        OR: [{ sourceKey }, { courseId }],
+      },
+      select: {
+        id: true,
+        courseId: true,
+        platform: true,
+        sourceKey: true,
+        title: true,
+        url: true,
+        lastSeenAt: true,
+      },
+    })
+  ).filter((row) => samePlatform(row, reading.platform));
+  const title = assignmentTitleKey(reading.title);
+  const keyed = rows.find((row) => row.sourceKey === sourceKey);
+  const keyTaken = rows.some(
+    (row) => row.platform === reading.platform && row.sourceKey === sourceKey,
+  );
+  // One page saved under two titles is two assignments sharing a link, never a rename.
+  if (keyed && (!keyed.sourceKey.startsWith("url:") || assignmentTitleKey(keyed.title) === title))
+    return { match: keyed, keyTaken };
+  const ownLink = !reading.externalId && reading.url && !reading.linkShared;
+  const titled = rows
+    .filter(
+      (row) =>
+        row.courseId === courseId &&
+        assignmentTitleKey(row.title) === title &&
+        !(reading.externalId && row.sourceKey.startsWith("id:")) &&
+        !(ownLink && row.sourceKey.startsWith("url:") && row.url !== reading.url),
+    )
+    .sort(
+      (a, b) =>
+        Number(b.platform === reading.platform) - Number(a.platform === reading.platform) ||
+        b.lastSeenAt.getTime() - a.lastSeenAt.getTime(),
+    );
+  return { match: titled[0], keyTaken };
+}
+
+/**
+ * Saves what a sync read. Each reading updates the assignment it already is (see savedMatch) or
+ * adds a new one, so saving the same page twice changes nothing new. A saved row takes the
+ * reading's platform id once one is known, and its platform once a homework platform's own name
+ * replaces "other". Assignments the readings leave out are kept: a sync that only reached some
+ * pages must never wipe the rest.
  */
 export async function saveAssignmentReadings(
   prisma: AssignmentDb,
@@ -103,46 +263,60 @@ export async function saveAssignmentReadings(
   let added = 0;
   let updated = 0;
   for (const reading of readings) {
-    const key = assignmentCourseKey(reading);
-    let courseId = courseIds.get(key);
+    const courseKey = assignmentCourseKey(reading);
+    let courseId = courseIds.get(courseKey);
     if (!courseId) {
-      const course = await upsertRacingSyncs(() =>
-        prisma.assignmentCourse.upsert({
-          where: { spaceId_userId_key: { ...owner, key } },
-          create: {
-            ...owner,
-            key,
-            name: reading.courseName,
-            code: reading.courseCode ?? null,
-            term: reading.term ?? null,
-          },
-          // The first name seen stays; a code or term is filled in once some platform shows it.
-          update: {
-            ...(reading.courseCode ? { code: reading.courseCode } : {}),
-            ...(reading.term ? { term: reading.term } : {}),
-          },
-          select: { id: true },
-        }),
-      );
-      courseId = course.id;
-      courseIds.set(key, courseId);
+      courseId = await upsertRacingSyncs(() => courseFor(prisma, owner, reading));
+      courseIds.set(courseKey, courseId);
     }
-    const sourceKey = assignmentSourceKey(reading);
-    const where = {
-      spaceId_userId_platform_sourceKey: { ...owner, platform: reading.platform, sourceKey },
-    };
-    const existing = await prisma.assignment.findUnique({ where, select: { id: true } });
-    await upsertRacingSyncs(() =>
-      prisma.assignment.upsert({
-        where,
-        create: assignmentSyncCreate(owner, reading, courseId, now),
-        update: assignmentSyncUpdate(reading, courseId, now),
-      }),
-    );
-    if (existing) updated++;
-    else added++;
+    const saved = await upsertRacingSyncs(() => saveReading(prisma, owner, reading, courseId, now));
+    if (saved === "added") added++;
+    else updated++;
   }
   return { added, updated };
+}
+
+async function saveReading(
+  prisma: AssignmentDb,
+  owner: AssignmentOwner,
+  reading: AssignmentReading,
+  courseId: string,
+  now: Date,
+): Promise<"added" | "updated"> {
+  const sourceKey = assignmentSourceKey(reading);
+  const { match, keyTaken } = await savedMatch(prisma, owner, reading, courseId, sourceKey);
+  const freeKey = keyTaken ? assignmentTitleSourceKey(reading) : sourceKey;
+  if (!match) {
+    const where = {
+      spaceId_userId_platform_sourceKey: {
+        ...owner,
+        platform: reading.platform,
+        sourceKey: freeKey,
+      },
+    };
+    // Another sync of the same page may have added it a moment ago: then this updates it.
+    await prisma.assignment.upsert({
+      where,
+      create: assignmentSyncCreate(owner, reading, courseId, now, freeKey),
+      update: assignmentSyncUpdate(reading, courseId, now),
+    });
+    return "added";
+  }
+  const update = assignmentSyncUpdate(reading, courseId, now);
+  const rekey =
+    match.platform !== reading.platform
+      ? { platform: reading.platform, sourceKey: freeKey }
+      : reading.externalId && match.sourceKey !== sourceKey
+        ? { sourceKey }
+        : undefined;
+  try {
+    await prisma.assignment.update({ where: { id: match.id }, data: { ...update, ...rekey } });
+  } catch (error) {
+    // Another sync took that key a moment ago; the row keeps its old one.
+    if (!rekey || !isUniqueViolation(error)) throw error;
+    await prisma.assignment.update({ where: { id: match.id }, data: update });
+  }
+  return "updated";
 }
 
 /** The student's courses and assignments, soonest due first. */

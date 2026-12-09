@@ -90,11 +90,37 @@ describe("readBrightspace", () => {
   it("reports pagination and unreadable deadlines", () => {
     const result = read(
       row("1", "", "", "Due on Tomorrow"),
-      '<select name="gridFolders_sl_pgS0"></select>',
+      '<select name="gridFolders_sl_pgS0"><option>1</option><option>2</option></select>',
     );
     expect(result.readings[0]?.dueAt).toBeUndefined();
-    expect(result.warnings.join(" ")).toContain("deadlines could not be read");
+    expect(result.warnings.join(" ")).toContain("1 deadline could not be read");
     expect(result.warnings.join(" ")).toContain("Only this page");
+  });
+
+  it("says nothing about pages when the pager shows only one", () => {
+    const result = read(
+      row("1"),
+      '<select name="gridFolders_sl_pgS0"><option selected>1</option></select>',
+    );
+    expect(result.warnings).toEqual([]);
+  });
+
+  it("finds the due date inside a longer dates text", () => {
+    const dates = "Starts Nov 30, 2026 12:00 AM Due on Dec 8, 2026 at 11:59 PM Ends Dec 10, 2026";
+    expect(read(row("1", "", "", dates)).readings[0]?.dueAt).toBe("2026-12-09T04:59:00.000Z");
+  });
+
+  it("counts a date in wording it doesn't know as unreadable", () => {
+    const result = read(row("1", "", "", "Échéance le 8 déc. 2026 23 h 59"));
+    expect(result.readings[0]?.dueAt).toBeUndefined();
+    expect(result.warnings).toContain(
+      "1 deadline could not be read; check the time zone and date format.",
+    );
+  });
+
+  it("never reads a category header as an assignment", () => {
+    const category = '<tr><th scope="row" colspan="4"><strong>Weekly debriefs</strong></th></tr>';
+    expect(read(category + row("1")).readings.map((reading) => reading.title)).toEqual(["Task 1"]);
   });
 });
 

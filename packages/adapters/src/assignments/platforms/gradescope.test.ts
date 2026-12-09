@@ -36,6 +36,11 @@ describe("readGradescope", () => {
     );
   });
 
+  it("reads a closed row's id from a button anywhere in the row", () => {
+    const closed = `<h1>Sample Calculus</h1><table id="assignments-student-table"><tbody><tr><th scope="row">PS 3</th><td class="submissionStatus">No Submission</td><td><button data-assignment-id="201">Request regrade</button></td></tr></tbody></table>`;
+    expect(read(closed).readings[0]?.externalId).toBe("201");
+  });
+
   it("warns instead of guessing on a page that is not a course list", () => {
     const result = read("<h1>Log in</h1>", "https://www.gradescope.com/login");
     expect(result.readings).toEqual([]);

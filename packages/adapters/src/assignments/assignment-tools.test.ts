@@ -15,9 +15,13 @@ const run = { owner: { spaceId: "space-1", userId: "student-1" }, runId: "run-1"
 /** The tables the sync writes, recording every call; the student has no saved school sites. */
 function fakeDeps() {
   const prisma = {
-    assignmentCourse: { upsert: vi.fn().mockResolvedValue({ id: "course-1" }) },
-    assignment: {
+    assignmentCourse: {
       findUnique: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
+      upsert: vi.fn().mockResolvedValue({ id: "course-1" }),
+    },
+    assignment: {
+      findMany: vi.fn().mockResolvedValue([]),
       upsert: vi.fn().mockResolvedValue({}),
     },
     assignmentSync: {
@@ -84,6 +88,20 @@ describe("items a bot read", () => {
     const { url: _url, ...noLink } = item;
     expect(readingsFromItems([noLink], page).rejected).toHaveLength(1);
   });
+
+  it("keeps apart quizzes saved one at a time whose links differ only in an id parameter", () => {
+    const quiz = (id: string) =>
+      readingsFromItems(
+        [{ ...item, title: `Quiz ${id}`, url: `${item.url}?assessmentId=${id}` }],
+        page,
+      ).readings.map(assignmentSourceKey)[0];
+    expect(quiz("101")).not.toBe(quiz("102"));
+  });
+
+  it("does not key an item by a link that lost a session parameter, which may be another's too", () => {
+    const { readings } = readingsFromItems([{ ...item, url: `${item.url}?sesskey=abc` }], page);
+    expect(readings[0]).toMatchObject({ url: item.url, linkShared: true });
+  });
 });
 
 describe("saving from the open page", () => {
@@ -140,10 +158,21 @@ describe("saving from the open page", () => {
     });
   });
 
-  it("on a screen-only computer, saves each item by its own link and turns away the rest", async () => {
+  it("with no page address (a screen-only computer, or no page read yet), saves each item by its own link and turns away the rest", async () => {
     const { deps, prisma } = fakeDeps();
+    prisma.vaultCredential.findMany.mockResolvedValue([
+      {
+        auth: { type: "login" },
+        schoolPlatform: "brightspace",
+        schoolUrl: "https://school.example.edu",
+      },
+    ]);
+    const homework = {
+      ...item,
+      url: "https://school.example.edu/d2l/lms/dropbox/user/folder_submit_files.d2l?db=1&ou=2",
+    };
     const elsewhere = { ...item, title: "Elsewhere", url: "https://evil.example/assignments/1" };
-    const result = await saveAssignmentsFromPage(deps, run, "screen", [item, elsewhere]);
+    const result = await saveAssignmentsFromPage(deps, run, undefined, [homework, elsewhere]);
     expect(result).toMatchObject({
       added: 1,
       updated: 0,
@@ -191,6 +220,18 @@ describe("reading a page's markup with a built-in parser", () => {
       "UTC",
     );
     expect(unknown).toEqual({ error: NO_READER });
+  });
+
+  it("warns when the page browser cut the page short", async () => {
+    const { deps } = fakeDeps();
+    const note = "The page was too long and was cut.";
+    const result = await syncAssignmentsFromHtml(
+      deps,
+      run,
+      { url: "https://www.gradescope.com/courses/100", html, note },
+      "UTC",
+    );
+    expect(result).toMatchObject({ added: 1, warnings: [note] });
   });
 });
 

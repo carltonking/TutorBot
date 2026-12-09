@@ -50,6 +50,19 @@ describe("deep link source stability", () => {
     expect(link("aaa")).toBe(link("bbb"));
   });
 
+  it("keeps parameters that only contain a session-like word, and a route in the fragment", () => {
+    const host = "school.example.edu";
+    expect(
+      assignmentDeepLink(
+        `https://${host}/quiz?assessmentId=101&classId=9&itemKey=42&sesskey=abc&authToken=t`,
+        host,
+      ),
+    ).toBe(`https://${host}/quiz?assessmentId=101&classId=9&itemKey=42`);
+    expect(assignmentDeepLink(`https://${host}/#/course/1/assignment/77?token=t`, host)).toBe(
+      `https://${host}/#/course/1/assignment/77`,
+    );
+  });
+
   it("treats an empty site as matching nothing", () => {
     expect(hostWithin("school.instructure.com.", "")).toBe(false);
   });
@@ -75,6 +88,13 @@ describe("the platform a page belongs to", () => {
     expect(
       platformForPage("https://www.icerynk.com/assignments?course=fa26-tech-ub-41-7w2-001", saved),
     ).toEqual({ platform: "other", host: "www.icerynk.com" });
+  });
+
+  it("is the homework platform for a site saved as another site on its host", () => {
+    const saved = [{ platform: "other" as const, url: "https://www.gradescope.com" }];
+    expect(platformForPage("https://www.gradescope.com/courses/1", saved)?.platform).toBe(
+      "gradescope",
+    );
   });
 
   it("is nothing for a site the student never added", () => {

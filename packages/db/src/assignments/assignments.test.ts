@@ -4,59 +4,71 @@ import type { PrismaClient } from "../database/client.js";
 import { saveAssignmentReadings, updateAssignmentStudentFields } from "./assignments.js";
 
 type Row = Record<string, unknown> & { id: string };
+type Where = Record<string, unknown>;
 
 /**
- * Just enough of the assignment tables to run the sync against: rows keyed by the same unique
- * keys the schema declares, so an upsert finds the row a second save must update.
+ * Just enough of the assignment tables to run the sync against: rows held under the same unique
+ * keys the schema declares (a duplicate key fails like Postgres's unique index), and the filters
+ * the save uses: equality, `in`, `startsWith`, `OR`, and a course with no assignments.
  */
 function fakeDb() {
   const courses = new Map<string, Row>();
   const assignments = new Map<string, Row>();
   let next = 1;
-  const courseKey = (w: { spaceId: string; userId: string; key: string }) =>
-    `${w.spaceId}|${w.userId}|${w.key}`;
-  const assignmentKey = (w: {
-    spaceId: string;
-    userId: string;
-    platform: string;
-    sourceKey: string;
-  }) => `${w.spaceId}|${w.userId}|${w.platform}|${w.sourceKey}`;
-  const upsert = (
-    table: Map<string, Row>,
-    key: string,
-    create: Record<string, unknown>,
-    update: Record<string, unknown>,
-  ) => {
-    const row = table.get(key);
-    const saved = row ? { ...row, ...update } : { id: `row-${next++}`, ...create };
-    table.set(key, saved);
-    return saved;
+  const uniqueFields = {
+    course: ["spaceId", "userId", "key"],
+    assignment: ["spaceId", "userId", "platform", "sourceKey"],
   };
-  type CourseWhere = { spaceId_userId_key: Parameters<typeof courseKey>[0] };
-  type AssignmentWhere = { spaceId_userId_platform_sourceKey: Parameters<typeof assignmentKey>[0] };
-  type Write = { create: Record<string, unknown>; update: Record<string, unknown> };
-  type Owned = { id: string; spaceId: string; userId: string };
-  const db = {
-    assignmentCourse: {
-      upsert: async ({ where, create, update }: Write & { where: CourseWhere }) =>
-        upsert(courses, courseKey(where.spaceId_userId_key), create, update),
-    },
-    assignment: {
-      findUnique: async ({ where }: { where: AssignmentWhere }) =>
-        assignments.get(assignmentKey(where.spaceId_userId_platform_sourceKey)) ?? null,
-      upsert: async ({ where, create, update }: Write & { where: AssignmentWhere }) =>
-        upsert(assignments, assignmentKey(where.spaceId_userId_platform_sourceKey), create, update),
-      updateMany: async ({ where, data }: { where: Owned; data: Record<string, unknown> }) => {
-        const row = [...assignments.entries()].find(
-          ([, r]) => r.id === where.id && r.spaceId === where.spaceId && r.userId === where.userId,
-        );
-        if (!row) return { count: 0 };
-        assignments.set(row[0], { ...row[1], ...data });
-        return { count: 1 };
+  const keyOf = (fields: string[], row: Where) => fields.map((field) => row[field]).join("|");
+  const matches = (row: Row, where: Where): boolean =>
+    Object.entries(where).every(([field, test]) => {
+      if (field === "OR") return (test as Where[]).some((part) => matches(row, part));
+      if (field === "assignments")
+        return ![...assignments.values()].some((a) => a.courseId === row.id);
+      if (test && typeof test === "object" && "in" in test)
+        return (test.in as unknown[]).includes(row[field]);
+      if (test && typeof test === "object" && "startsWith" in test)
+        return String(row[field]).startsWith(test.startsWith as string);
+      return row[field] === test;
+    });
+  const table = (rows: Map<string, Row>, fields: string[], compound: string) => {
+    const unique = (where: Where) => (compound in where ? (where[compound] as Where) : where);
+    const find = (where: Where) => [...rows.values()].find((row) => matches(row, unique(where)));
+    const write = (row: Row) => {
+      const key = keyOf(fields, row);
+      const holder = rows.get(key);
+      if (holder && holder.id !== row.id)
+        throw Object.assign(new Error("Unique constraint failed"), { code: "P2002" });
+      for (const [k, r] of rows) if (r.id === row.id) rows.delete(k);
+      rows.set(key, row);
+      return row;
+    };
+    return {
+      findUnique: async ({ where }: { where: Where }) => find(where) ?? null,
+      findFirst: async ({ where }: { where: Where }) => find(where) ?? null,
+      findMany: async ({ where }: { where: Where }) =>
+        [...rows.values()].filter((row) => matches(row, where)),
+      upsert: async ({ where, create, update }: { where: Where; create: Where; update: Where }) => {
+        const row = find(where);
+        return write(row ? { ...row, ...update } : { id: `row-${next++}`, ...create });
       },
-      findFirst: async ({ where }: { where: Owned }) =>
-        [...assignments.values()].find((r) => r.id === where.id) ?? null,
-    },
+      update: async ({ where, data }: { where: Where; data: Where }) =>
+        write({ ...find(where)!, ...data }),
+      updateMany: async ({ where, data }: { where: Where; data: Where }) => {
+        const found = [...rows.values()].filter((row) => matches(row, where));
+        for (const row of found) write({ ...row, ...data });
+        return { count: found.length };
+      },
+      deleteMany: async ({ where }: { where: Where }) => {
+        const found = [...rows.entries()].filter(([, row]) => matches(row, where));
+        for (const [key] of found) rows.delete(key);
+        return { count: found.length };
+      },
+    };
+  };
+  const db = {
+    assignmentCourse: table(courses, uniqueFields.course, "spaceId_userId_key"),
+    assignment: table(assignments, uniqueFields.assignment, "spaceId_userId_platform_sourceKey"),
   };
   return { db: db as unknown as PrismaClient, courses, assignments };
 }
@@ -157,6 +169,88 @@ describe("saving assignment readings", () => {
       reading({ platform: "webassign", externalId: "77", courseName: "Calculus II, MATH-UA 122" }),
     ]);
     expect(courses.size).toBe(1);
+  });
+
+  it("keeps one row when an assignment closes and its id and link disappear", async () => {
+    const { db, assignments } = fakeDb();
+    await saveAssignmentReadings(db, owner, [reading()]);
+    await saveAssignmentReadings(db, owner, [
+      reading({ externalId: undefined, url: undefined, status: "missing" }),
+    ]);
+    expect([...assignments.values()]).toEqual([
+      expect.objectContaining({ sourceKey: "id:200", status: "missing" }),
+    ]);
+  });
+
+  it("gives a row saved before its id was known that id, instead of adding a second row", async () => {
+    const { db, assignments } = fakeDb();
+    await saveAssignmentReadings(db, owner, [reading({ externalId: undefined, url: undefined })]);
+    await saveAssignmentReadings(db, owner, [reading()]);
+    expect([...assignments.values()].map((row) => row.sourceKey)).toEqual(["id:200"]);
+  });
+
+  it("matches an item from a shared page whether it was saved alone or with the others", async () => {
+    const { db, assignments } = fakeDb();
+    const announcement = (title: string, linkShared?: boolean) =>
+      reading({
+        platform: "brightspace",
+        externalId: undefined,
+        courseName: "Sample Seminar",
+        title,
+        url: "https://school.example.edu/d2l/le/news/1/2/view",
+        linkShared,
+      });
+    await saveAssignmentReadings(db, owner, [announcement("Essay 1")]);
+    await saveAssignmentReadings(db, owner, [
+      announcement("Essay 1", true),
+      announcement("Essay 2", true),
+    ]);
+    await saveAssignmentReadings(db, owner, [announcement("Essay 2")]);
+    expect([...assignments.values()].map((row) => row.title).sort()).toEqual([
+      "Essay 1",
+      "Essay 2",
+    ]);
+  });
+
+  it("merges a course saved by its name into the same course once its code is shown", async () => {
+    const { db, assignments, courses } = fakeDb();
+    const homework = (over: Partial<AssignmentReading>) =>
+      reading({ platform: "brightspace", externalId: undefined, url: undefined, ...over });
+    await saveAssignmentReadings(db, owner, [homework({ courseName: "Sample Programming" })]);
+    await saveAssignmentReadings(db, owner, [
+      homework({ courseName: "Sample Programming", courseCode: "CSCI-UA 101" }),
+    ]);
+    await saveAssignmentReadings(db, owner, [homework({ courseName: "Sample Programming" })]);
+    expect([...courses.values()]).toEqual([
+      expect.objectContaining({ key: "code:CSCI-UA 101", name: "Sample Programming" }),
+    ]);
+    expect(assignments.size).toBe(1);
+  });
+
+  it("merges a course saved twice, by name and by code, into the code's", async () => {
+    const { db, assignments, courses } = fakeDb();
+    await saveAssignmentReadings(db, owner, [
+      reading({ courseName: "Sample Programming", externalId: "1", title: "Lab 1" }),
+      reading({ courseName: "CSCI-UA 101", externalId: "2", title: "Lab 2" }),
+    ]);
+    await saveAssignmentReadings(db, owner, [
+      reading({ courseName: "Sample Programming", courseCode: "CSCI-UA 101", externalId: "1" }),
+    ]);
+    const [course] = [...courses.values()];
+    expect(courses.size).toBe(1);
+    expect([...assignments.values()].every((row) => row.courseId === course?.id)).toBe(true);
+  });
+
+  it("moves a homework platform's rows saved as another site onto the platform", async () => {
+    const { db, assignments } = fakeDb();
+    const link = "https://www.gradescope.com/courses/100/assignments/200";
+    await saveAssignmentReadings(db, owner, [
+      reading({ platform: "other", externalId: undefined, url: link }),
+    ]);
+    await saveAssignmentReadings(db, owner, [reading()]);
+    expect([...assignments.values()]).toEqual([
+      expect.objectContaining({ platform: "gradescope", sourceKey: "id:200" }),
+    ]);
   });
 
   it("refuses to edit another student's assignment", async () => {

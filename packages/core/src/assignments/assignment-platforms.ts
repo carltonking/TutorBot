@@ -71,37 +71,91 @@ export function platformForPage(
 ): { platform: AssignmentPlatformId; host: string } | undefined {
   const page = httpsUrl(pageUrl);
   if (!page) return undefined;
-  // A saved school site wins: its host is exactly what the student added.
+  const homework = homeworkPlatformFor(page.hostname);
+  // A saved school site wins: its host is exactly what the student added. One saved as "other" on
+  // a homework platform's host is that platform, so its assignments keep the platform's name.
   for (const site of schoolSites) {
     const siteUrl = httpsUrl(site.url);
-    if (siteUrl && hostWithin(page.hostname, siteUrl.hostname))
-      return { platform: schoolSiteAssignmentPlatform(site.platform), host: siteUrl.hostname };
+    if (!siteUrl || !hostWithin(page.hostname, siteUrl.hostname)) continue;
+    if (site.platform === "other" && homework) return homework;
+    return { platform: schoolSiteAssignmentPlatform(site.platform), host: siteUrl.hostname };
   }
+  return homework;
+}
+
+function homeworkPlatformFor(
+  hostname: string,
+): { platform: AssignmentPlatformId; host: string } | undefined {
   for (const platform of ASSIGNMENT_PLATFORMS) {
-    const host = platform.hosts.find((candidate) => hostWithin(page.hostname, candidate));
+    const host = platform.hosts.find((candidate) => hostWithin(hostname, candidate));
     if (host) return { platform: platform.id, host };
   }
   return undefined;
 }
 
-/** Query parameters that carry a login or session; they change every visit, so they are never saved. */
-const SECRET_QUERY_PARAM =
-  /token|session|sess|sid$|ticket|auth|secret|csrf|jwt|signature|^sig$|key|password|^code$/i;
+/** Query parameter names that carry a login or session; they change every visit, so they are never saved. */
+const SECRET_QUERY_PARAMS = new Set([
+  "token",
+  "session",
+  "sessionid",
+  "sid",
+  "ticket",
+  "auth",
+  "code",
+  "sesskey",
+  "jwt",
+  "signature",
+  "sig",
+  "csrf",
+  "key",
+  "password",
+  "secret",
+]);
+
+/** Drops session-like parameters by their whole name ("assessmentId" and "itemKey" stay). */
+function dropSecretParams(params: URLSearchParams): boolean {
+  let dropped = false;
+  for (const name of [...params.keys()]) {
+    if (SECRET_QUERY_PARAMS.has(name.toLowerCase()) || /token$/i.test(name)) {
+      params.delete(name);
+      dropped = true;
+    }
+  }
+  return dropped;
+}
 
 /**
- * The assignment's own page as it may be saved: HTTPS, no user name or password, no fragment, no
- * session-like query parameters (they would make every sync save the same page as a new
- * assignment), and on the platform's host. Undefined for anything else, including a link to
- * another site or to a non-standard port.
+ * The assignment's own page as it may be saved, and whether cleaning it dropped part of the
+ * address (then the link alone may no longer tell two assignments apart). HTTPS, no user name or
+ * password, no session-like query parameters (they would make every sync save the same page as a
+ * new assignment), and on the platform's host. A fragment stays only when it is the page's route
+ * ("#/course/1/assignment/77"). Undefined for anything else, including a link to another site or
+ * to a non-standard port.
  */
-export function assignmentDeepLink(raw: string, host: string): string | undefined {
+export function cleanAssignmentLink(
+  raw: string,
+  host: string,
+): { url: string; dropped: boolean } | undefined {
   const url = httpsUrl(raw);
   if (!url || !hostWithin(url.hostname, host)) return undefined;
-  url.hash = "";
-  for (const key of [...url.searchParams.keys()]) {
-    if (SECRET_QUERY_PARAM.test(key)) url.searchParams.delete(key);
+  let dropped = dropSecretParams(url.searchParams);
+  if (url.hash.startsWith("#/")) {
+    const queryAt = url.hash.indexOf("?");
+    if (queryAt >= 0) {
+      const params = new URLSearchParams(url.hash.slice(queryAt + 1));
+      if (dropSecretParams(params)) dropped = true;
+      const kept = params.toString();
+      url.hash = `${url.hash.slice(0, queryAt)}${kept ? `?${kept}` : ""}`;
+    }
+  } else {
+    url.hash = "";
   }
-  return url.href;
+  return { url: url.href, dropped };
+}
+
+/** The address {@link cleanAssignmentLink} keeps. */
+export function assignmentDeepLink(raw: string, host: string): string | undefined {
+  return cleanAssignmentLink(raw, host)?.url;
 }
 
 function httpsUrl(raw: string): URL | undefined {
@@ -133,8 +187,9 @@ export type AssignmentReading = {
   /** The assignment's own page on the platform. */
   url?: string;
   /**
-   * Set when several assignments read together link to this same page (an announcement or a
-   * syllabus that lists them), so the link alone doesn't tell them apart.
+   * Set when the link alone doesn't tell this assignment apart: several read together link to
+   * this same page (an announcement or a syllabus that lists them), or cleaning the link dropped
+   * part of its address.
    */
   linkShared?: boolean;
 };
@@ -155,16 +210,35 @@ export function courseCodeIn(text: string): string | undefined {
 export function assignmentCourseKey(reading: Pick<AssignmentReading, "courseName" | "courseCode">) {
   const code = reading.courseCode ?? courseCodeIn(reading.courseName);
   if (code) return `code:${code.toUpperCase().replace(/\s+/g, " ")}`;
-  return `name:${reading.courseName.trim().toLowerCase().replace(/\s+/g, " ")}`;
+  return assignmentCourseNameKey(reading.courseName);
+}
+
+/** The key a course has by its name alone, before any platform showed its code. */
+export function assignmentCourseNameKey(courseName: string): string {
+  return `name:${courseName.trim().toLowerCase().replace(/\s+/g, " ")}`;
+}
+
+/** A title as compared when matching a reading to a saved assignment: case and spacing ignored. */
+export function assignmentTitleKey(title: string): string {
+  return title.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
 /**
- * The key that makes a sync idempotent: the platform's id for the assignment, else its own page,
- * else its course and title (a platform that shows neither, or a page several assignments share).
+ * The key a new assignment is saved under: the platform's id for the assignment, else its own
+ * page, else its course and title (a platform that shows neither, or a page several assignments
+ * share). A saved assignment keeps the key it was first saved under until an id becomes known, so
+ * the save matches readings to saved rows by more than this key (see saveAssignmentReadings).
  */
 export function assignmentSourceKey(reading: AssignmentReading): string {
   if (reading.externalId) return `id:${reading.externalId}`;
   if (reading.url && !reading.linkShared) return `url:${reading.url}`;
+  return assignmentTitleSourceKey(reading);
+}
+
+/** The course-and-title key, for an assignment whose id and link don't tell it apart. */
+export function assignmentTitleSourceKey(
+  reading: Pick<AssignmentReading, "courseName" | "courseCode" | "title">,
+): string {
   return `title:${assignmentCourseKey(reading)}:${reading.title.trim().toLowerCase()}`;
 }
 

@@ -33,6 +33,24 @@ describe("readWebAssign", () => {
     expect(readings[0]?.status).toBe("graded");
   });
 
+  it("treats a full score as graded even when the due date can't be read", () => {
+    const { readings } = read(row("7 / 7", "Sometime soon"));
+    expect(readings[0]?.status).toBe("graded");
+  });
+
+  it("leaves a partial score's status unknown and warns when the due date can't be read", () => {
+    const result = read(row("5 / 10", "Sometime soon"));
+    expect(result.readings[0]?.status).toBe("unknown");
+    expect(result.warnings).toContain(
+      "1 deadline could not be read; check the time zone and date format.",
+    );
+  });
+
+  it("reads a due cell's machine-readable time over its text", () => {
+    const due = '<time datetime="2026-09-26T03:59:00Z">Fri 11:59 PM</time>';
+    expect(read(row("5 / 10", due)).readings[0]?.dueAt).toBe("2026-09-26T03:59:00.000Z");
+  });
+
   it("falls back to the home page tiles with a warning", () => {
     const tile = `<a id="backNavBtn" data-section-id="123">Sample Calculus II</a><a data-test="assignmentLink" data-assignment-id="77" href="/web/x?dep=77" aria-label="Open Quiz 3 Assignment, Due date Sep 30, 2026 at 11:59 PM EDT">x</a>`;
     const result = read(tile);

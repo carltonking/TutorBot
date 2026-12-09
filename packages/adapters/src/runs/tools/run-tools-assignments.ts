@@ -1,5 +1,7 @@
 import type { BrowserPageHtmlResult } from "@rakazo/adapter-kit";
+import { isValidTimeZone } from "@rakazo/contracts";
 import { redactSecrets } from "@rakazo/core";
+import type { PrismaClient } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
 import type { AssignmentSyncRun, AssignmentToolDeps } from "../../assignments/assignment-tools.js";
 import {
@@ -19,8 +21,24 @@ import { refusal } from "../turn/tool-refusal.js";
 import type { ToolHandlers } from "./run-tool-gate.js";
 import { screenBlocked } from "./run-tools-computer.js";
 
-/** Read on a page that names no time zone, when the learner hasn't set theirs. */
-const FALLBACK_TIME_ZONE = "UTC";
+/**
+ * The zone a page's dates are read in when the page names none: the learner's own, else the
+ * zone of the routine running the sync (Sync now runs it too), else UTC.
+ */
+export async function syncTimeZone(
+  prisma: Pick<PrismaClient, "user" | "routine">,
+  run: { userId: string; routineId: string | null },
+): Promise<string> {
+  const user = await prisma.user.findUnique({
+    where: { id: run.userId },
+    select: { timezone: true },
+  });
+  if (user?.timezone && isValidTimeZone(user.timezone)) return user.timezone;
+  const routine = run.routineId
+    ? await prisma.routine.findUnique({ where: { id: run.routineId }, select: { timezone: true } })
+    : null;
+  return routine && isValidTimeZone(routine.timezone) ? routine.timezone : "UTC";
+}
 
 /**
  * The dashboard belongs to the bot's owner: only their own runs (a chat with them, or a routine
@@ -48,14 +66,23 @@ function toolDeps(ctx: RunContext, spaceId: string): AssignmentToolDeps {
 }
 
 /**
- * The page in front, read once more when the first read times out: a slow page (a sign-in
- * redirect, a heavy dashboard) keeps loading after one read gives up.
+ * The page in front, read once more when the first read finds it still loading: a slow page (a
+ * sign-in redirect, a heavy dashboard) keeps loading after a read times out, a navigation has not
+ * settled, or the page browser says the document is not loaded yet.
  */
 export async function readSlowPage(
   read: () => Promise<BrowserPageHtmlResult>,
 ): Promise<BrowserPageHtmlResult> {
   const page = await read();
-  return "error" in page && page.error.startsWith(PAGE_BROWSER_TIMED_OUT) ? read() : page;
+  return "error" in page && stillLoading(page.error) ? read() : page;
+}
+
+function stillLoading(error: string): boolean {
+  return (
+    error.startsWith(PAGE_BROWSER_TIMED_OUT) ||
+    error.startsWith("Navigation did not settle") ||
+    error.includes("not loaded yet")
+  );
 }
 
 /** The Assignments dashboard's sync tools (see assignments.tool-definition.ts). */
@@ -74,16 +101,16 @@ export const assignmentTools: ToolHandlers = {
     if ("error" in page) return call.finish({ error: page.error });
     ctx.state.pageUrl = page.url;
     ctx.state.pageUrlUncertain = false;
-    const user = await ctx.deps.prisma.user.findUnique({
-      where: { id: run.owner.userId },
-      select: { timezone: true },
-    });
     const result = await syncAssignmentsFromHtml(
       toolDeps(ctx, run.owner.spaceId),
       run,
       // A page can echo a filled login, so the markup is scrubbed like any page result.
-      { url: page.url, html: redactSecrets(page.html, [...ctx.secrets]) },
-      user?.timezone ?? FALLBACK_TIME_ZONE,
+      {
+        url: page.url,
+        html: redactSecrets(page.html, [...ctx.secrets]),
+        ...(page.note ? { note: page.note } : {}),
+      },
+      await syncTimeZone(ctx.deps.prisma, ctx.run),
     );
     return call.finish(result);
   },
@@ -93,13 +120,9 @@ export const assignmentTools: ToolHandlers = {
     const items = Array.isArray(call.args.items) ? call.args.items : [];
     if (!items.length) return call.finish({ error: "items: add at least one assignment." });
     // Where the browser says it is, never an address the bot names: items are checked against it.
-    // Without the page browser the run reads the screen, and each item's own link is checked.
+    // Without the page browser, or before it has said where it is, each item's own link is checked.
     const pageUrl = ctx.state.pageUrlUncertain ? undefined : ctx.state.pageUrl;
-    const page = !ctx.computer.pageBrowserAllowed
-      ? "screen"
-      : pageUrl
-        ? { url: pageUrl }
-        : undefined;
+    const page = ctx.computer.pageBrowserAllowed && pageUrl ? { url: pageUrl } : undefined;
     return call.finish(
       await saveAssignmentsFromPage(toolDeps(ctx, run.owner.spaceId), run, page, items),
     );

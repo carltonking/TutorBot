@@ -111,13 +111,51 @@ describe("parseDate refuses text it cannot read exactly", () => {
 describe("parseStatus never counts negatives as done", () => {
   it("keeps not submitted, unsubmitted, missing and not graded out of submitted and graded", () => {
     expect(parseStatus("Unsubmitted")).toBe("not_started");
-    expect(parseStatus("Missing")).toBe("not_started");
+    expect(parseStatus("Missing")).toBe("missing");
     expect(parseStatus("Not completed")).toBe("not_started");
     expect(parseStatus("0 / 10 not graded")).not.toBe("graded");
     expect(parseStatus("Ungraded")).not.toBe("graded");
     expect(parseStatus("Submitted, not graded yet")).toBe("submitted");
     expect(parseStatus("Submitted")).toBe("submitted");
     expect(parseStatus("Graded")).toBe("graded");
+  });
+});
+
+describe("parseStatus on the words platforms use", () => {
+  it("reads missing, handed-in, excused, not-yet-graded and 'out of' scores", () => {
+    expect(
+      [
+        "Overdue",
+        "Past Due",
+        "Turned in",
+        "Complete",
+        "Excused",
+        "Not yet graded",
+        "8 out of 10",
+      ].map(parseStatus),
+    ).toEqual(["missing", "missing", "submitted", "submitted", "graded", "unknown", "graded"]);
+    expect(parseStatus("Submitted, past due")).toBe("submitted");
+    expect(parseScore("8 out of 10")).toEqual({ score: 8, points: 10 });
+  });
+});
+
+describe("parseDate with the zone a page shows its times in", () => {
+  const zone = "America/New_York";
+
+  it("drops the label and trailing text, and reads a region's zone with its daylight saving", () => {
+    expect(parseDate("Due: Dec 8, 2026 11:59 PM ET", "UTC")).toBe("2026-12-09T04:59:00.000Z");
+    expect(parseDate("Dec 8, 2026 11:59 PM PST (Late submission available)", zone)).toBe(
+      "2026-12-09T07:59:00.000Z",
+    );
+  });
+
+  it("reads a 24-hour time with no zone in the given zone", () => {
+    expect(parseDate("Tuesday, 8 December 2026 23:59", zone)).toBe("2026-12-09T04:59:00.000Z");
+  });
+
+  it("never guesses an unknown zone or a numeric day and month", () => {
+    expect(parseDate("Dec 8, 2026 11:59 PM CET", zone)).toBeUndefined();
+    expect(parseDate("08/12/2026 23:59", zone)).toBeUndefined();
   });
 });
 

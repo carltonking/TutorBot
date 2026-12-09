@@ -27,12 +27,15 @@ export function first(root: ParentNode, selectors: string[]): Element | null {
   return null;
 }
 
-/** Reads "5 / 10" (or "5/10") into a score and the points it is out of. */
+/** Reads "5 / 10" (or "5/10", "5 out of 10") into a score and the points it is out of. */
 export function parseScore(raw: string): { score?: number; points?: number } {
-  const match = raw.match(/(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/);
+  const match = raw.match(/(\d+(?:\.\d+)?)\s*(?:\/|\bout of\b)\s*(\d+(?:\.\d+)?)/i);
   if (!match || Number(match[2]) <= 0) return {};
   return { score: Number(match[1]), points: Number(match[2]) };
 }
+
+/** Work handed in, in any of the words platforms use; never "not submitted" or "unsubmitted". */
+const TURNED_IN = /(?<!\bnot )\b(?:submitted|turned in|handed in)\b/i;
 
 /**
  * A status guessed from a row's text. A score such as "0 / 25" means graded, even at zero.
@@ -42,34 +45,47 @@ export function parseScore(raw: string): { score?: number; points?: number } {
  * a grade because of the score and the word "graded".
  */
 export function parseStatus(raw: string): AssignmentStatus {
+  if (/\b(?:missing|overdue|past due)\b/i.test(raw) && !TURNED_IN.test(raw)) return "missing";
   if (
-    /\b(?:no submissions?|not submitted|unsubmitted|not started|not attempted|not completed|incomplete|missing)\b/i.test(
+    /\b(?:no submissions?|not submitted|unsubmitted|not turned in|not started|not attempted|not completed?|incomplete)\b/i.test(
       raw,
     )
   ) {
     return "not_started";
   }
-  // "Not graded", "Ungraded" and "Graded: pending" are not grades, so a score beside them is
-  // not trusted either; the work may still have been submitted.
-  if (/\b(?:not graded|ungraded|grade pending|pending grade)\b/i.test(raw)) {
-    return /\bsubmitted\b/i.test(raw) ? "submitted" : "unknown";
+  // Excused work is done: nothing is left to hand in.
+  if (/\bexcused\b/i.test(raw)) return "graded";
+  // "Not graded", "Not yet graded", "Needs grading" and "Graded: pending" are not grades, so a
+  // score beside them is not trusted either; the work may still have been submitted.
+  if (
+    /\b(?:not (?:yet )?graded|ungraded|grade pending|pending grade|needs grading|awaiting grading)\b/i.test(
+      raw,
+    )
+  ) {
+    return TURNED_IN.test(raw) ? "submitted" : "unknown";
   }
-  if (/\bgraded\b|\d\s*\/\s*\d/i.test(raw)) return "graded";
-  if (/\b(?:submitted|completed)\b/i.test(raw)) return "submitted";
+  if (/\bgraded\b|\d\s*\/\s*\d|\d\s+out of\s+\d/i.test(raw)) return "graded";
+  if (TURNED_IN.test(raw) || /\bcompleted?\b/i.test(raw)) return "submitted";
   if (/\b(?:in progress|started|attempted)\b/i.test(raw)) return "in_progress";
   return "unknown";
 }
 
-/** US zone abbreviations as the fixed offsets `Date` understands. */
+/** Zone abbreviations that name one fixed offset. */
 const ZONE_OFFSETS: Record<string, string> = {
-  EDT: "GMT-0400",
-  EST: "GMT-0500",
-  CDT: "GMT-0500",
-  CST: "GMT-0600",
-  MDT: "GMT-0600",
-  MST: "GMT-0700",
-  PDT: "GMT-0700",
-  PST: "GMT-0800",
+  EDT: "-0400",
+  EST: "-0500",
+  CDT: "-0500",
+  CST: "-0600",
+  MDT: "-0600",
+  MST: "-0700",
+  PDT: "-0700",
+  PST: "-0800",
+  AKDT: "-0800",
+  AKST: "-0900",
+  HDT: "-0900",
+  HST: "-1000",
+  GMT: "+0000",
+  UTC: "+0000",
 };
 
 /** Fixed UTC offset in minutes for a "+0530", "-04:00" or "Z" ending. */
@@ -112,52 +128,87 @@ const MONTH_NAMES = [
   "december",
 ];
 
-/**
- * A date the page shows together with its zone, as an ISO time. Undefined when the year or the
- * zone is missing, or when the text is not one of the shapes below, so a deadline is never
- * guessed. Only two shapes are accepted (not whatever `new Date()` happens to tolerate, which
- * turns "Due soon 2026 EST" into January 1st and rolls "Feb 30" into March):
- *  - "2026-05-04 23:59:00 -0400" / "2026-05-04T23:59:00Z" (a numeric offset or Z);
- *  - "[Friday,] Oct 15, 2026 [at] 11:59 PM EDT" (a US zone abbreviation).
- */
-export function parseDate(raw: string | undefined | null): string | undefined {
-  if (!raw || raw.length > 100) return undefined;
-  const value = raw.trim();
+/** Zone abbreviations that name a region rather than an offset; daylight saving is per date. */
+const REGION_ZONES: Record<string, string> = {
+  ET: "America/New_York",
+  CT: "America/Chicago",
+  MT: "America/Denver",
+  PT: "America/Los_Angeles",
+};
 
-  const iso = value.match(
-    /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?\s?(Z|[+-]\d{2}:?\d{2})$/,
-  );
+const ISO_TIME =
+  /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?\s?(Z|[+-]\d{2}:?\d{2})(?![\w:])/;
+
+const WALL_CLOCK =
+  /^(?:[A-Za-z]{3,9}\.?,?\s+)?(?:([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})|(\d{1,2})\s+([A-Za-z]{3,9})\.?,?\s+(\d{4})|(\d{4})-(\d{2})-(\d{2})),?\s+(?:at\s+)?(\d{1,2}):(\d{2})(?::\d{2})?\s*(?:([AaPp])\.?\s?[Mm]\.?)?(?:\s+\(?([A-Z]{2,4})\)?(?![A-Za-z]))?(?![A-Za-z0-9:])/;
+
+function monthNumber(word: string): number | undefined {
+  const lower = word.toLowerCase();
+  const index = MONTH_NAMES.findIndex((name) => lower.length >= 3 && name.startsWith(lower));
+  return index < 0 ? undefined : index + 1;
+}
+
+/**
+ * A date as a page writes it, as an ISO time. Undefined when it can't be read exactly, so a
+ * deadline is never guessed (`new Date()` would turn "Due soon 2026 EST" into January 1st and
+ * roll "Feb 30" into March). A leading "Due:" or "Due on" and any text after the time are ignored.
+ * The shapes read:
+ *  - "2026-05-04 23:59:00 -0400" / "2026-05-04T23:59:00Z" (a numeric offset or Z);
+ *  - "[Tue,] Dec 8, 2026 [at] 11:59 PM", "8 December 2026 23:59" or "2026-12-08 11:59 PM", then
+ *    an optional zone: a fixed one such as "EDT", or a region such as "ET" (daylight saving
+ *    worked out per date).
+ * Numeric day/month dates ("08/12/2026") are never read: their order differs by country. A time
+ * with no zone is read in `timeZone`, and is undefined when no zone is given.
+ */
+export function parseDate(raw: string | undefined | null, timeZone?: string): string | undefined {
+  if (!raw || raw.length > 200) return undefined;
+  const value = raw
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^due(?: on| date| by)?\s*:?\s*/i, "");
+
+  const iso = value.match(ISO_TIME);
   if (iso) {
+    const [, year, month, day, hour, minute, second, offset] = iso;
     const ms = checkedUtc(
-      Number(iso[1]),
-      Number(iso[2]),
-      Number(iso[3]),
-      Number(iso[4]),
-      Number(iso[5]),
-      Number(iso[6] ?? 0),
+      Number(year),
+      Number(month),
+      Number(day),
+      Number(hour),
+      Number(minute),
+      Number(second ?? 0),
     );
     if (ms === undefined) return undefined;
-    return new Date(ms - offsetMinutes(iso[7] ?? "Z") * 60_000).toISOString();
+    return new Date(ms - offsetMinutes(offset ?? "Z") * 60_000).toISOString();
   }
 
-  const text = value.match(
-    /^(?:[A-Za-z]{3,9},?\s+)?([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4}),?\s+(?:at\s+)?(\d{1,2}):(\d{2})\s?(AM|PM)?\s+([ECMP][DS]T)$/i,
-  );
-  if (!text) return undefined;
-  const word = (text[1] ?? "").toLowerCase();
-  const month = MONTH_NAMES.findIndex((name) => word.length >= 3 && name.startsWith(word));
-  if (month < 0) return undefined;
-  let hour = Number(text[4]);
-  if (text[6]) {
-    const converted = hour24(hour, text[6]);
-    if (converted === undefined) return undefined;
-    hour = converted;
+  const match = value.match(WALL_CLOCK);
+  if (!match) return undefined;
+  const [, monthA, dayA, yearA, dayB, monthB, yearB, yearC, monthC, dayC] = match;
+  const year = Number(yearA ?? yearB ?? yearC);
+  const month = monthC ? Number(monthC) : monthNumber(monthA ?? monthB ?? "");
+  const day = Number(dayA ?? dayB ?? dayC);
+  const hour = match[12] ? hour24(Number(match[10]), `${match[12]}M`) : Number(match[10]);
+  const minute = Number(match[11]);
+  if (month === undefined || hour === undefined) return undefined;
+  const zone = match[13];
+  const region = zone ? REGION_ZONES[zone] : timeZone;
+  if (!zone || region) {
+    return region ? zonedWallTime({ year, month, day, hour, minute }, region) : undefined;
   }
-  const offset = ZONE_OFFSETS[(text[7] ?? "").toUpperCase()];
-  if (!offset) return undefined;
-  const ms = checkedUtc(Number(text[3]), month + 1, Number(text[2]), hour, Number(text[5]));
+  const offset = ZONE_OFFSETS[zone];
+  if (offset === undefined) return undefined;
+  const ms = checkedUtc(year, month, day, hour, minute);
   if (ms === undefined) return undefined;
-  return new Date(ms - offsetMinutes(offset.replace("GMT", "")) * 60_000).toISOString();
+  return new Date(ms - offsetMinutes(offset) * 60_000).toISOString();
+}
+
+/** The warning a reader gives when due cells it found showed no date it could read. */
+export function unreadableDeadlines(count: number): string[] {
+  if (!count) return [];
+  return [
+    `${count} ${count === 1 ? "deadline" : "deadlines"} could not be read; check the time zone and date format.`,
+  ];
 }
 
 /**

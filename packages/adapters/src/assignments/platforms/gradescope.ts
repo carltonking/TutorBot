@@ -48,9 +48,11 @@ export function readGradescope({
     const assignmentUrl = href
       ? safeAssignmentUrl(new URL(href, url).href, "gradescope")
       : undefined;
+    // A closed row has no link, but its submit or regrade button may still carry the id.
     const externalId =
       assignmentUrl?.match(/\/assignments\/(\d+)/)?.[1] ??
-      titleCell?.querySelector("[data-assignment-id]")?.getAttribute("data-assignment-id") ??
+      row.getAttribute("data-assignment-id") ??
+      row.querySelector("[data-assignment-id]")?.getAttribute("data-assignment-id") ??
       undefined;
 
     // "No Submission", or a score such as "0.0 / 25.0" (a zero is still a grade).
