@@ -27,12 +27,13 @@ import {
   Input,
   Textarea,
 } from "@rakazo/ui-web";
-import { Check, MoreHorizontal, X } from "lucide-react";
+import { Check, MoreHorizontal } from "lucide-react";
 import { useState } from "react";
 import type { RpcClient } from "../../lib/query/rpc";
 import { rpc as selectedSpaceRpc } from "../../lib/query/rpc";
 import { errorText } from "../../lib/query/user-error";
 import { BuiCard } from "../ai/primitives";
+import { Notice } from "../Notice";
 import { MathText } from "./MathText";
 import { asMathAnswer } from "./math-answer";
 import { OptionRow, OtherOptionRow } from "./OptionRow";
@@ -148,6 +149,8 @@ export type AskCardProps = {
   onDismiss: () => Promise<void>;
   /** The chat's space; Undo goes there even if another tab selects a different space. */
   rpc?: RpcClient;
+  /** Sends the learner's reply that they were right, for a quiz verdict they dispute. */
+  onDispute?: (text: string) => Promise<void>;
   /** Opens the agent import, for the option a first bot's opening question offers. */
   onOpenAgentImport?: () => void;
   /** The asking bot's color, for the chosen option's letter. */
@@ -170,6 +173,7 @@ function PromptAskCard({
   onAnswer,
   rpc = selectedSpaceRpc,
   onOpenAgentImport,
+  onDispute,
   accentColor,
 }: AskCardProps) {
   const { t } = useLingui();
@@ -533,7 +537,7 @@ function PromptAskCard({
         </div>
       ) : null}
 
-      {block.quizVerdict ? <QuizVerdict verdict={block.quizVerdict} /> : null}
+      {block.quizVerdict ? <QuizVerdict verdict={block.quizVerdict} onDispute={onDispute} /> : null}
       {explainFirst && !answered && canAnswer ? (
         <Button
           variant="ghost"
@@ -556,35 +560,60 @@ function PromptAskCard({
 }
 
 /** What the card itself says about a picked quiz option, the moment the server judged it. */
-function QuizVerdict({ verdict }: { verdict: NonNullable<AskBlock["quizVerdict"]> }) {
-  const { answer } = verdict;
+function QuizVerdict({
+  verdict,
+  onDispute,
+}: {
+  verdict: NonNullable<AskBlock["quizVerdict"]>;
+  onDispute?: (text: string) => Promise<void>;
+}) {
+  const { t } = useLingui();
+  const { answer, correct, corrected } = verdict;
+  const [disputed, setDisputed] = useState(false);
+  const [sending, setSending] = useState(false);
+  // A corrected verdict is the tutor's own second look, so there is nothing left to dispute.
+  const canDispute = Boolean(onDispute) && !correct && !corrected && !disputed;
+  async function dispute() {
+    if (!onDispute || sending) return;
+    setSending(true);
+    try {
+      await onDispute(t`I think I was right`);
+      setDisputed(true);
+    } catch {
+      // The button stays, so the learner can try again.
+    } finally {
+      setSending(false);
+    }
+  }
   return (
-    <div data-testid="quiz-verdict" className="mt-3 space-y-1 text-body-lg leading-[1.5]">
-      <p
-        className={cn(
-          "flex items-center gap-1.5 font-medium",
-          verdict.correct ? "text-success" : "text-destructive",
-        )}
-      >
-        {verdict.correct ? (
-          <Check aria-hidden className="size-4" />
-        ) : (
-          <X aria-hidden className="size-4" />
-        )}
-        {verdict.correct ? (
-          <Trans>Correct.</Trans>
-        ) : (
-          <span>
+    <div data-testid="quiz-verdict" className="mt-3 space-y-1">
+      <Notice tone={correct ? "success" : "warning"} className="text-body-lg leading-[1.5]">
+        <span className="font-medium text-foreground">
+          {corrected ? (
+            <Trans>Corrected.</Trans>
+          ) : correct ? (
+            <Trans>Correct.</Trans>
+          ) : answer ? (
             <Trans>
               Not quite. The answer is <MathText>{answer}</MathText>.
             </Trans>
-          </span>
-        )}
-      </p>
-      {verdict.explanation ? (
-        <p className="text-foreground">
-          <MathText>{verdict.explanation}</MathText>
-        </p>
+          ) : (
+            <Trans>Not quite.</Trans>
+          )}
+        </span>
+        {verdict.explanation ? (
+          <>
+            {" "}
+            <span className="text-foreground">
+              <MathText>{verdict.explanation}</MathText>
+            </span>
+          </>
+        ) : null}
+      </Notice>
+      {canDispute ? (
+        <Button variant="ghost" size="sm" disabled={sending} onClick={() => void dispute()}>
+          <Trans>I think I was right</Trans>
+        </Button>
       ) : null}
     </div>
   );

@@ -1,5 +1,5 @@
 import type { MessageBlock } from "@rakazo/contracts";
-import { AGENT_IMPORT_ASK_ACTION_ID } from "@rakazo/contracts";
+import { AGENT_IMPORT_ASK_ACTION_ID, QUIZ_EXPLAIN_FIRST_ACTION_ID } from "@rakazo/contracts";
 import type * as MessageQuote from "@rakazo/core/message-quote";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -12,6 +12,7 @@ import {
   isCenteredAgentEvent,
   messageHasInlineControls,
   messagePresentationSegments,
+  plainMathText,
   quotableMessageSegments,
   threadCardWidth,
 } from "./message-presentation";
@@ -351,7 +352,7 @@ it("leaves out the agent import option, which only web and desktop can open", ()
         { id: AGENT_IMPORT_ASK_ACTION_ID, label: "Move from another assistant" },
       ],
     }),
-  ).toEqual({ actions: [{ id: "choice-1", label: "Paris" }] });
+  ).toEqual({ actions: [{ id: "choice-1", label: "Paris" }], explainFirst: false });
 });
 
 it("passes a tutor quiz card's verdict on the pick to its options", () => {
@@ -369,4 +370,28 @@ it("passes a tutor quiz card's verdict on the pick to its options", () => {
       quizVerdict: verdict,
     }).verdict,
   ).toEqual(verdict);
+});
+
+it("takes a quiz's explain-first request out of its answer options", () => {
+  expect(
+    askOptions({
+      kind: "ask",
+      text: "What is two plus two?",
+      actions: [
+        { id: "choice-1", label: "Three" },
+        { id: QUIZ_EXPLAIN_FIRST_ACTION_ID, label: "Explain this first" },
+      ],
+    }),
+  ).toEqual({ actions: [{ id: "choice-1", label: "Three" }], explainFirst: true });
+});
+
+it("reads formulas as plain symbols", () => {
+  expect(plainMathText("Take $\\frac{1}{2}$ of $x^{2} + y_{n}$")).toBe("Take 1/2 of x² + y_n");
+  expect(plainMathText("$$\\frac{a+b}{c}\\cdot\\sqrt{x}$$")).toBe("(a+b)/c⋅√(x)");
+  expect(plainMathText("$a \\le b \\ne \\pm\\infty \\to \\pi$")).toBe("a ≤ b ≠ ±∞ → π");
+  expect(plainMathText("$\\left(x^{k}\\right)\\,$")).toBe("(x^k)");
+});
+
+it("leaves prices and plain text as written", () => {
+  expect(plainMathText("It costs $5 and $6.")).toBe("It costs $5 and $6.");
 });

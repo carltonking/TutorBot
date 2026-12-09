@@ -214,3 +214,28 @@ it("shows Reply, Copy and More, with the reactions inside More", async () => {
   expect(menuItem("Copy")).toBeUndefined();
   expect(menuItem("Reply")).toBeUndefined();
 });
+
+const explainButton = () =>
+  document.querySelector<HTMLButtonElement>('button[aria-label="Explain this"]');
+
+it("offers no explain button unless the message is a course tutor's", () => {
+  expect(explainButton()).toBeNull();
+});
+
+it("asks the tutor to explain a message before anything new", async () => {
+  const onExplain = vi.fn(async () => undefined);
+  act(() =>
+    root.render(
+      <MessageHoverActions
+        message={message}
+        side="start"
+        onReply={vi.fn()}
+        onMarkUnread={vi.fn()}
+        onReact={vi.fn<(message: ThreadMessage, reaction: MessageReaction) => Promise<void>>()}
+        onExplain={onExplain}
+      />,
+    ),
+  );
+  await click(explainButton());
+  expect(onExplain).toHaveBeenCalledWith("Explain this");
+});

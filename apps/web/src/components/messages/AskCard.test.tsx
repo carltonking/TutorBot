@@ -100,6 +100,21 @@ async function render(
   );
 }
 
+async function renderWithDispute(block: AskBlock, onDispute: (text: string) => Promise<void>) {
+  await act(async () =>
+    root.render(
+      <AskCard
+        block={block}
+        canAnswer
+        canDismiss
+        onAnswer={async () => undefined}
+        onDismiss={async () => undefined}
+        onDispute={onDispute}
+      />,
+    ),
+  );
+}
+
 function button(name: string) {
   return [...container.querySelectorAll("button")].find((item) => item.textContent === name);
 }
@@ -502,6 +517,64 @@ it("shows the verdict, the right option and why as soon as a quiz pick is judged
   expect(container.querySelector('[data-testid="quiz-verdict"]')!.textContent).toContain(
     "Correct.",
   );
+});
+
+it("announces the verdict as a status", async () => {
+  await render({
+    ...quizCard,
+    status: "answered",
+    answer: "choice-1",
+    quizVerdict: { correct: false, answer: "Four", explanation: "Two plus two is four." },
+  });
+  expect(container.querySelector('[data-testid="quiz-verdict"] [role="status"]')).not.toBeNull();
+});
+
+it("says only that a judged written answer is not quite, with no answer to give", async () => {
+  await render({
+    ...quizCard,
+    status: "answered",
+    answer: "five",
+    quizVerdict: { correct: false, answer: "", explanation: "Count again." },
+  });
+  const text = container.querySelector('[data-testid="quiz-verdict"]')!.textContent;
+  expect(text).toContain("Not quite.");
+  expect(text).not.toContain("The answer is");
+});
+
+it("heads a corrected verdict as corrected and offers no dispute", async () => {
+  await renderWithDispute(
+    {
+      ...quizCard,
+      status: "answered",
+      answer: "choice-1",
+      quizVerdict: {
+        correct: false,
+        answer: "Four",
+        explanation: "My key was wrong.",
+        corrected: true,
+      },
+    },
+    vi.fn(async () => undefined),
+  );
+  const verdict = container.querySelector('[data-testid="quiz-verdict"]')!;
+  expect(verdict.textContent).toContain("Corrected.");
+  expect(button("I think I was right")).toBeUndefined();
+});
+
+it("sends a disputed verdict as a reply, then hides the dispute button", async () => {
+  const onDispute = vi.fn(async () => undefined);
+  await renderWithDispute(
+    {
+      ...quizCard,
+      status: "answered",
+      answer: "choice-1",
+      quizVerdict: { correct: false, answer: "Four", explanation: "Two plus two is four." },
+    },
+    onDispute,
+  );
+  await act(async () => button("I think I was right")!.click());
+  expect(onDispute).toHaveBeenCalledWith("I think I was right");
+  expect(button("I think I was right")).toBeUndefined();
 });
 
 it("announces an answered question's state and keeps only the chosen option", async () => {

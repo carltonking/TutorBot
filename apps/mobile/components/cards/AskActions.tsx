@@ -1,6 +1,6 @@
 import { MenuView } from "@expo/ui/community/menu";
 import { useLingui } from "@lingui/react/macro";
-import { BOT_INSTRUCTIONS_MAX_LENGTH } from "@rakazo/contracts";
+import { BOT_INSTRUCTIONS_MAX_LENGTH, QUIZ_EXPLAIN_FIRST_ACTION_ID } from "@rakazo/contracts";
 import { resolveAskChoice } from "@rakazo/core";
 import { routineApprovalActionLabel } from "@rakazo/i18n/routine-approval";
 import { typeScale } from "@rakazo/ui-tokens";
@@ -19,6 +19,7 @@ import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import type { AskAction } from "../../lib/cards/ask-action-label";
 import { askActionLabel } from "../../lib/cards/ask-action-label";
+import { plainMathText } from "../../lib/messages/message-presentation";
 import { native, useResolvedAppearance } from "../../lib/native/native";
 import { NativeActionButton } from "../native/native-action-button";
 import { NativeSymbol } from "../native/native-symbol";
@@ -44,6 +45,7 @@ const styles = StyleSheet.create({
 
 export function AskActions({
   actions,
+  explainFirst,
   site,
   approval,
   instructions,
@@ -56,6 +58,8 @@ export function AskActions({
   onAccessibilityAction,
 }: {
   actions: AskAction[];
+  /** The quiz offers asking for an explanation before answering. */
+  explainFirst?: boolean;
   site?: string;
   approval: boolean;
   instructions?: string;
@@ -63,7 +67,7 @@ export function AskActions({
   disabled?: boolean;
   selectedAnswer?: string;
   /** A tutor's quiz card's verdict on the pick, from the server. */
-  verdict?: { correct: boolean; answer: string; explanation: string };
+  verdict?: { correct: boolean; answer: string; explanation: string; corrected?: true };
   onAnswer: (answer: string) => Promise<void>;
   accessibilityActions?: ViewProps["accessibilityActions"];
   onAccessibilityAction?: ViewProps["onAccessibilityAction"];
@@ -224,6 +228,21 @@ export function AskActions({
           />
         ) : null}
       </View>
+      {explainFirst && selectedAnswer === undefined ? (
+        <NativeActionButton
+          accessibilityActions={accessibilityActions}
+          onAccessibilityAction={onAccessibilityAction}
+          label={askActionLabel(
+            { id: QUIZ_EXPLAIN_FIRST_ACTION_ID, label: "" },
+            { approval: false },
+          )}
+          prominence="secondary"
+          fill={false}
+          disabled={disabled || submitting}
+          busy={pendingAction === QUIZ_EXPLAIN_FIRST_ACTION_ID}
+          onPress={() => void submit(QUIZ_EXPLAIN_FIRST_ACTION_ID)}
+        />
+      ) : null}
       {verdict ? (
         <View accessible style={{ marginTop: 4, gap: 4 }}>
           <Text
@@ -232,11 +251,17 @@ export function AskActions({
               color: verdict.correct ? tokens.success : tokens.destructive,
             }}
           >
-            {verdict.correct ? t`Correct.` : t`Not quite. The answer is ${verdict.answer}.`}
+            {verdict.corrected
+              ? t`Corrected.`
+              : verdict.correct
+                ? t`Correct.`
+                : verdict.answer
+                  ? t`Not quite. The answer is ${plainMathText(verdict.answer)}.`
+                  : t`Not quite.`}
           </Text>
           {verdict.explanation ? (
             <Text style={{ ...typeScale.body, color: tokens.foreground }}>
-              {verdict.explanation}
+              {plainMathText(verdict.explanation)}
             </Text>
           ) : null}
         </View>

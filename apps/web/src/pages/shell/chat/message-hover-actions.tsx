@@ -3,6 +3,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { MessageReaction, ThreadMessage } from "@rakazo/contracts";
 import { canReactToThreadMessage, MESSAGE_REACTIONS } from "@rakazo/contracts";
 import { canMarkMessageUnread, copyableMessageText, formatTimeSeparator } from "@rakazo/core";
+import { bestEffort } from "@rakazo/logging/best-effort";
 import {
   CopyTextFallback,
   DropdownMenu,
@@ -13,6 +14,7 @@ import {
 } from "@rakazo/ui-web";
 import {
   Check,
+  CircleHelp,
   Copy,
   MessageSquareDot,
   MoreHorizontal,
@@ -32,6 +34,7 @@ export function MessageHoverActions({
   onMarkUnread,
   markedUnread = false,
   onReact,
+  onExplain,
   speech,
 }: {
   message: ThreadMessage;
@@ -42,6 +45,8 @@ export function MessageHoverActions({
   onMarkUnread: (message: ThreadMessage) => void;
   markedUnread?: boolean;
   onReact: (message: ThreadMessage, reaction: MessageReaction) => Promise<void>;
+  /** Asks the tutor to explain this message; given only on a course tutor's messages. */
+  onExplain?: (text: string) => Promise<void>;
   speech?: { speaking: boolean; disabled: boolean; onSpeak: () => void };
 }) {
   const { t } = useLingui();
@@ -112,6 +117,16 @@ export function MessageHoverActions({
             className={iconButtonClass}
           >
             {copied ? <Check size={15} strokeWidth={1.7} /> : <Copy size={15} strokeWidth={1.7} />}
+          </button>
+        ) : null}
+        {onExplain && copyableMessageText(message) ? (
+          <button
+            type="button"
+            aria-label={t`Explain this`}
+            onClick={() => void bestEffort("ask the tutor to explain", onExplain(t`Explain this`))}
+            className={iconButtonClass}
+          >
+            <CircleHelp size={15} strokeWidth={1.7} />
           </button>
         ) : null}
         <DropdownMenu open={moreOpen} onOpenChange={setMoreOpen}>

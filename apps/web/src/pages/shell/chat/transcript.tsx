@@ -99,6 +99,7 @@ export const Transcript = memo(function Transcript({
   onLoadOlder,
   onOpenBot,
   onAnswer,
+  onSendReply,
   onReply,
   onMarkUnread,
   markedUnreadMessageId,
@@ -153,6 +154,12 @@ export const Transcript = memo(function Transcript({
     dismiss?: boolean,
     remember?: false,
   ) => Promise<void>;
+  /** Sends a message that replies to one in the chat; `explainFirst` asks a tutor to explain before it asks anything new. */
+  onSendReply?: (
+    message: ThreadMessage,
+    text: string,
+    options?: { explainFirst?: true },
+  ) => Promise<void>;
   onReply: (message: ThreadMessage) => void;
   onMarkUnread: (message: ThreadMessage) => void;
   markedUnreadMessageId?: string;
@@ -162,9 +169,15 @@ export const Transcript = memo(function Transcript({
   onJumpToMessage: (messageId: string) => void;
   onOpenPeerMessages: (peer: { peerBotId: string; peerBotName: string }) => void;
   memberName?: (botId: string | undefined) => string | undefined;
-  peerBot: (
-    botId: string,
-  ) => { name?: string; color: string; status?: string; avatarSet?: BotAvatarSet } | undefined;
+  peerBot: (botId: string) =>
+    | {
+        name?: string;
+        color: string;
+        status?: string;
+        avatarSet?: BotAvatarSet;
+        instructions?: string;
+      }
+    | undefined;
   onRefresh: () => Promise<void>;
   onBotChanged: () => Promise<void>;
   onAddRoutine: (name: string, prompt: string) => void;
@@ -787,6 +800,7 @@ export const Transcript = memo(function Transcript({
                         peerExchange={exchanges.lines.get(message.id)}
                         hideSenderLabel={continuedSenderIds.has(message.id)}
                         onAnswer={onAnswer}
+                        onSendReply={onSendReply}
                         speakerName={
                           peerReceipt
                             ? undefined

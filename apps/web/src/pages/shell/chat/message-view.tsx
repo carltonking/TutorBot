@@ -11,7 +11,12 @@ import type {
 } from "@rakazo/contracts";
 import { consecutiveImageRun } from "@rakazo/contracts";
 import type { ChildBotBlock, PeerExchange } from "@rakazo/core";
-import { isPeerReceiptBlocks, isToolActivityBlock, otherAuthor } from "@rakazo/core";
+import {
+  hasCourseTutorInstructions,
+  isPeerReceiptBlocks,
+  isToolActivityBlock,
+  otherAuthor,
+} from "@rakazo/core";
 import { BotAvatar, cn, resolvePersonaColorDef } from "@rakazo/ui-web";
 import { UserRound } from "lucide-react";
 import { memo, useCallback, useMemo } from "react";
@@ -75,6 +80,7 @@ export const MessageView = memo(function MessageView({
   pages,
   isPageSuperseded,
   onAnswer,
+  onSendReply,
   onOpenBot,
   onOpenPeerMessages,
   peerExchange,
@@ -123,15 +129,27 @@ export const MessageView = memo(function MessageView({
     remember?: false,
   ) => Promise<void>;
   onOpenBot: (botId: string) => void;
+  /** Sends a message replying to this one; absent when the chat cannot send. */
+  onSendReply?: (
+    message: ThreadMessage,
+    text: string,
+    options?: { explainFirst?: true },
+  ) => Promise<void>;
   onOpenPeerMessages: (peer: { peerBotId: string; peerBotName: string }) => void;
   /** The adjacent receipts represented by this peer line. */
   peerExchange?: PeerExchange;
   hideSenderLabel?: boolean;
   speakerName?: string;
   memberName?: (botId: string | undefined) => string | undefined;
-  peerBot: (
-    botId: string,
-  ) => { name?: string; color: string; status?: string; avatarSet?: BotAvatarSet } | undefined;
+  peerBot: (botId: string) =>
+    | {
+        name?: string;
+        color: string;
+        status?: string;
+        avatarSet?: BotAvatarSet;
+        instructions?: string;
+      }
+    | undefined;
   replyParent?: ThreadMessage;
   onJumpToMessage?: (messageId: string) => void;
   onRefresh: () => Promise<void>;
@@ -273,6 +291,11 @@ export const MessageView = memo(function MessageView({
       onMarkUnread={onMarkUnread}
       markedUnread={markedUnread}
       onReact={onReact}
+      onExplain={
+        onSendReply && speakerBot && hasCourseTutorInstructions(speakerBot.instructions)
+          ? (text) => onSendReply(message, text, { explainFirst: true })
+          : undefined
+      }
       speech={
         voiceReady && !isLive && canReadAloud && message.role !== "user"
           ? { speaking, disabled: callHoldsSpeaker && !speaking, onSpeak: () => onSpeak(message) }
@@ -727,6 +750,7 @@ export const MessageView = memo(function MessageView({
                       onAnswer(message, text, fields, undefined, remember)
                     }
                     onDismiss={() => onAnswer(message, "", undefined, true)}
+                    onDispute={onSendReply ? (text) => onSendReply(message, text) : undefined}
                     rpc={rpc}
                     onOpenAgentImport={onOpenAgentImport}
                     accentColor={speakerColorDef.hex}

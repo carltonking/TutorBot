@@ -312,6 +312,31 @@ export function useComposerActions({
     },
     [],
   );
+  /** Sends a short message that replies to one in the open chat, as the dispute and explain buttons do. */
+  const sendReply = useCallback(
+    async (message: ThreadMessage, text: string, options?: { explainFirst?: true }) => {
+      const botId = activeBotId.current;
+      const groupId = activeGroupId.current;
+      if (!botId && !groupId) return;
+      clearReadBoundary();
+      await rpc.threads.send({
+        ...(groupId ? { groupId } : { botId: botId! }),
+        clientNonce: newClientId(),
+        text,
+        replyToMessageId: message.id,
+        ...(options?.explainFirst ? { explainFirst: true as const } : {}),
+      });
+      // The message is saved; live events can reconcile a failed refresh.
+      try {
+        if (groupId && activeGroupId.current === groupId) {
+          await refreshGroupThreadRef.current(groupId);
+        } else if (botId && activeBotId.current === botId) {
+          await refreshThreadRef.current(botId);
+        }
+      } catch {}
+    },
+    [],
+  );
   const reactToMessage = useCallback(
     async (message: ThreadMessage, reaction: MessageReaction) => {
       const botId = activeBotId.current;
@@ -744,6 +769,7 @@ export function useComposerActions({
     sendMessage,
     stopRun,
     answerMessage,
+    sendReply,
     reactToMessage,
     sendError,
     setSendError,

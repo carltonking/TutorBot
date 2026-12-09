@@ -817,6 +817,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
             onLoadOlder={loadOlder}
             onOpenBot={openBot}
             onAnswer={composer.answerMessage}
+            onSendReply={composer.sendReply}
             onReply={replyToMessage}
             onMarkUnread={markMessageUnread}
             onQuote={quoteMessage}

@@ -326,6 +326,16 @@ export const areas = [
         status: "missing",
       },
       {
+        id: "tutor-explain-and-dispute",
+        name: "Ask a tutor to explain a message, and say you were right on a quiz verdict",
+        web: ["pages/shell/chat/message-hover-actions.tsx"],
+        mobile: [],
+        mobileGap:
+          "Not on the phone yet: the long-press menu, its action sheet and the accessibility actions each need a new entry, and the thread send has no reply or explain-first path.",
+        exact: [],
+        status: "missing",
+      },
+      {
         id: "bot-knowledge",
         name: "Bot knowledge, description, tools and scratchpad",
         web: ["panel:settings"],
