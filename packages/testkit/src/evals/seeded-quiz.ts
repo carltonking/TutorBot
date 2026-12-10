@@ -14,7 +14,7 @@ export async function seedQuizAsked(
   input: { botId: string; spaceId: string; userId: string; threadId: string; quiz: SeededQuiz },
 ) {
   const { quiz } = input;
-  const scope = { spaceId: input.spaceId, botId: input.botId };
+  const scope = { spaceId: input.spaceId, botId: input.botId, userId: input.userId };
   const concept = { key: conceptKey(quiz.concept), label: quiz.concept };
   await markBotConceptTaught(prisma, scope, concept, SEEDED_RUN_ID);
   const card = await prisma.message.findFirst({

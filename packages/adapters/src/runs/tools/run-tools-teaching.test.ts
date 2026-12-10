@@ -59,7 +59,7 @@ postgres("a course tutor's teaching tools (PostgreSQL)", () => {
     const thread = await prisma.thread.create({
       data: { id: `teach-tools-thread-${suffix}-${made}`, spaceId, userId, botId },
     });
-    const scope = { spaceId, botId };
+    const scope = { spaceId, botId, userId };
     await markBotConceptTaught(prisma, scope, CONCEPT, runId);
     let seq = 0;
     const post = (role: "bot" | "user", text: string, createdAt: Date) =>
