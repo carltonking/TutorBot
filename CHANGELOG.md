@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.29] - 2026-12-10
+
+### Changed
+
+- A tutor writes its feedback on your answer before its next question card, and a card it holds back is no longer described to you as broken.
+- "Never learned that", "haven't covered that" and a short "what's X" are heard as asking for an explanation.
+- The sync's cost note and its request to read announcements count as told only once the run that carried them reports, so a failed run tells you again next time.
+
+### Fixed
+
+- A new release no longer stops the assignment sync while its computer image is still being published: the last image used here runs meanwhile, and the release now waits for the image.
+
 ## [0.17.28] - 2026-12-09
 
 ### Added
