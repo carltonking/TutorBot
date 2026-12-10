@@ -5,7 +5,7 @@ import { readAssignmentPage } from "../assignment-page.js";
 // D2L Valence's News resource (NewsItem), and Moodle's discussion_list.mustache template.
 const now = new Date("2026-12-09T12:00:00Z");
 const timeZone = "America/New_York";
-const json = (body: unknown, url: string, savedAs?: "canvas" | "brightspace") =>
+const json = (body: unknown, url: string, savedAs?: "canvas" | "brightspace" | "sakai") =>
   readAssignmentPage({
     // The browser shows the JSON as text, so its HTML is escaped in the page.
     html: `<html><body><pre>${JSON.stringify(body).replace(/&/g, "&amp;").replace(/</g, "&lt;")}</pre></body></html>`,
@@ -130,5 +130,51 @@ describe("announcement readers", () => {
       "canvas",
     );
     expect(result?.updates).toBeUndefined();
+  });
+
+  it("reads a Sakai site's announcements from its EntityBroker list, named by the site", async () => {
+    const result = await json(
+      {
+        entityPrefix: "announcement",
+        announcement_collection: [
+          {
+            id: "site-1:main:msg-9",
+            announcementId: "msg-9",
+            siteId: "site-1",
+            siteTitle: "PHYS 101 Fall 2026",
+            channel: "main",
+            title: "Lab moved",
+            body: "<p>Lab is in room 4.</p>",
+            createdOn: Date.parse("2026-12-08T15:00:00Z"),
+            createdByDisplayName: "Instructor",
+          },
+        ],
+      },
+      "https://sakai.school.example/direct/announcement/site/site-1.json?n=50&d=60",
+      "sakai",
+    );
+    expect(result?.updates).toEqual([
+      expect.objectContaining({
+        courseName: "PHYS 101 Fall 2026",
+        kind: "announcement",
+        title: "Lab moved",
+        externalId: "msg-9",
+        postedAt: new Date("2026-12-08T15:00:00Z"),
+        body: "Lab is in room 4.",
+      }),
+    ]);
+  });
+
+  it("points a Sakai Announcements tool page at the site's announcement list", async () => {
+    const result = await readAssignmentPage({
+      html: "<html><head><title>PHYS 101 : Announcements</title></head><body></body></html>",
+      url: "https://sakai.school.example/portal/site/site-1/tool/tool-7",
+      now,
+      timeZone,
+      savedAs: "sakai",
+    });
+    expect(result?.warnings).toEqual([
+      "Open https://sakai.school.example/direct/announcement/site/site-1.json?n=50&d=60 and call sync_assignments_page on it to read these announcements.",
+    ]);
   });
 });

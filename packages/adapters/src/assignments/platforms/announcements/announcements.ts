@@ -281,11 +281,74 @@ function readMoodle(page: PageParserInput): CourseUpdatesRead | undefined {
   return { updates, warnings, listFound: true };
 }
 
+/** How many of a Sakai site's announcements, and from how many days back, its address asks for. */
+const SAKAI_QUERY = "n=50&d=60";
+
+/** A Sakai time: EntityBroker writes a `java.util.Date` as Unix milliseconds. */
+function sakaiDate(value: unknown): Date | undefined {
+  if (typeof value === "number" && Number.isFinite(value) && value > 0) return new Date(value);
+  return isoDate(value);
+}
+
 /**
- * Reads the announcements of a loaded page: the Canvas and Brightspace JSON a signed-in browser
- * shows for their documented addresses, and Moodle's news forum page. Undefined when the page is
- * not one of those for this platform. Blackboard has none: its announcements API needs an OAuth
- * bearer token that a signed-in browser tab does not send.
+ * Sakai. Sources, from sakaiproject/sakai (master): `AnnouncementEntityProviderImpl` registers
+ * the `announcement` entity with the custom action `site` (`/direct/announcement/site/<siteId>`,
+ * `n` the most to list, `d` the days back, defaulting to 3 and 10), which checks the signed-in
+ * user may read the site's announcements and returns `DecoratedAnnouncement`s: `title`, `body`
+ * (the message's HTML), `createdOn` (a `Date`), `siteId`, `siteTitle`, `channel` and
+ * `announcementId`, packed as `id` "<siteId>:<channel>:<announcementId>". EntityBroker's
+ * `EntityEncodingManager` wraps a list as `{"entityPrefix": "announcement",
+ * "announcement_collection": [...]}`. The entity has no address of its own, so a post has no `url`.
+ */
+function readSakaiAnnouncements(page: PageParserInput): CourseUpdatesRead | undefined {
+  const { url, document } = page;
+  const siteId = url.pathname.match(/^\/direct\/announcement\/site\/([^/]+?)\.json$/)?.[1];
+  if (!siteId) return undefined;
+  const { value, error } = jsonBody(document);
+  const items = isRecord(value) ? value.announcement_collection : undefined;
+  if (error || !Array.isArray(items)) {
+    return {
+      updates: [],
+      warnings: [error ?? "The page is not a list of announcements."],
+      listFound: false,
+    };
+  }
+  const updates: CourseUpdatePost[] = [];
+  for (const item of items) {
+    if (!isRecord(item)) continue;
+    const courseName = str(item.siteTitle) ?? "Sakai site";
+    const body = str(item.body);
+    updates.push(
+      post({
+        course: courseFields(courseName),
+        title: str(item.title),
+        externalId: str(item.announcementId) ?? str(item.id),
+        postedAt: sakaiDate(item.createdOn),
+        body: body ? htmlText(document, body) : undefined,
+      }),
+    );
+  }
+  return { updates, warnings: [], listFound: true };
+}
+
+/** A Sakai site's Announcements tool page, read instead through the site's announcement list. */
+function sakaiAnnouncementsHint(page: PageParserInput): CourseUpdatesRead | undefined {
+  const siteId = page.url.pathname.match(/^\/portal\/site\/([^/]+)\/(?:tool|page)\//)?.[1];
+  if (!siteId || !/\bannouncements\b/i.test(page.document.title)) return undefined;
+  const api = `${page.url.origin}/direct/announcement/site/${siteId}.json?${SAKAI_QUERY}`;
+  return {
+    updates: [],
+    warnings: [`Open ${api} and call sync_assignments_page on it to read these announcements.`],
+    listFound: false,
+  };
+}
+
+/**
+ * Reads the announcements of a loaded page: the Canvas, Brightspace and Sakai JSON a signed-in
+ * browser shows for their documented addresses, and Moodle's news forum page. Undefined when the
+ * page is not one of those for this platform. Blackboard and Schoology have none: their
+ * announcement APIs need an OAuth token that a signed-in browser tab does not send, and neither
+ * publishes its pages' markup.
  */
 export function readCourseUpdatesPage(
   page: PageParserInput,
@@ -294,6 +357,7 @@ export function readCourseUpdatesPage(
   if (platform === "canvas") return readCanvas(page) ?? announcementsPageHint(page.url);
   if (platform === "brightspace") return readBrightspace(page) ?? announcementsPageHint(page.url);
   if (platform === "moodle") return readMoodle(page);
+  if (platform === "sakai") return readSakaiAnnouncements(page) ?? sakaiAnnouncementsHint(page);
   return undefined;
 }
 
