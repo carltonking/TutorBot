@@ -30,7 +30,12 @@ export const teachingTools: ConnectorTool[] = [
       properties: {
         concept,
         purpose: { type: "string", enum: ["diagnostic", "practice"] },
-        question: { type: "string", maxLength: 800 },
+        question: {
+          type: "string",
+          maxLength: 800,
+          description:
+            "Only the question they answer. Your reaction to their last answer and any other remarks go in your message before the call.",
+        },
         detail: { type: "string", maxLength: 4_000 },
         options: {
           type: "array",
