@@ -2077,8 +2077,9 @@ model BotQuizQuestion {
   answeredAt    DateTime?
   /// When the tutor recorded a result for it with record_answer.
   recordedAt    DateTime?
-  /// The learner the run asked; null only on rows the release before this one wrote.
-  userId        String?
+  /// The learner the run asked; null only on rows written before it was recorded. A row inserted
+  /// without one takes the session's user.
+  userId        String?   @default(dbgenerated("NULLIF(current_setting('app.user_id'::text, true), ''::text)"))
   /// diagnostic or practice.
   purpose       String?
   /// The message holding its card, once answered, where its verdict is shown.

@@ -4,6 +4,7 @@ import { COURSE_TUTOR_INSTRUCTIONS, openQuestionSince } from "@rakazo/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PrismaClient } from "../database/client.js";
 import { createDb } from "../database/client.js";
+import { RUNTIME_ROLE } from "../database/database-access.js";
 import { asSystem } from "../database/row-security.js";
 import { storedMessageBlocks } from "../threads/message-blocks.js";
 import {
@@ -36,12 +37,14 @@ describePostgres("course tutor teaching records (PostgreSQL)", () => {
   const userId = `teach-user-${suffix}`;
   const now = new Date("2030-04-01T12:00:00Z");
   let prisma: PrismaClient;
+  let pool: ReturnType<typeof createDb>["pool"];
   let close: () => Promise<void>;
   let made = 0;
 
   beforeAll(async () => {
     const db = createDb(databaseUrl!);
     prisma = asSystem(db.prisma);
+    pool = db.pool;
     close = async () => {
       await prisma.organization.deleteMany({ where: { id: organizationId } });
       await prisma.user.deleteMany({ where: { id: userId } });
@@ -133,6 +136,34 @@ describePostgres("course tutor teaching records (PostgreSQL)", () => {
     const block = storedMessageBlocks(message).find((entry) => entry.kind === "ask");
     return block?.kind === "ask" ? block.quizVerdict : undefined;
   };
+
+  it("lets the previous release's question insert pass the learner's policy and stay theirs", async () => {
+    const t = await tutor();
+    const id = `teach-old-question-${suffix}`;
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(`SET LOCAL ROLE ${RUNTIME_ROLE}`);
+      await client.query(
+        "SELECT set_config('app.space_id', $1, true), set_config('app.user_id', $2, true)",
+        [spaceId, userId],
+      );
+      // What the previous release sends: no userId, and the row read back with RETURNING.
+      const inserted = await client.query(
+        `INSERT INTO "bot_quiz_questions" ("id", "spaceId", "botId", "runId", "conceptKey", "conceptLabel", "question", "correctOption", "explanation", "state", "createdAt")
+         VALUES ($1, $2, $3, 'run-old', 'sums', 'Sums', 'What is 2 + 2?', 'Four', 'Two twos.', 'asked', now())
+         RETURNING "id", "userId"`,
+        [id, spaceId, t.scope.botId],
+      );
+      expect(inserted.rows).toEqual([{ id, userId }]);
+      await client.query("SELECT set_config('app.user_id', 'someone-else', true)");
+      const seen = await client.query(`SELECT 1 FROM "bot_quiz_questions" WHERE "id" = $1`, [id]);
+      expect(seen.rowCount).toBe(0);
+    } finally {
+      await client.query("ROLLBACK");
+      client.release();
+    }
+  });
 
   it("counts diagnostic probes up to the limit, even when calls race", async () => {
     const { scope } = await tutor();
