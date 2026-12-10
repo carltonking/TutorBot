@@ -267,7 +267,38 @@ async function savedMatch(
         Number(b.platform === reading.platform) - Number(a.platform === reading.platform) ||
         b.lastSeenAt.getTime() - a.lastSeenAt.getTime(),
     );
-  return { match: titled[0], keyTaken };
+  if (titled[0] || reading.externalId || ownLink) return { match: titled[0], keyTaken };
+  // A closed row, with no id or link left, may carry the long form of a title its id row was
+  // saved under ("Problem Set 10" for "PS 10"): it is that row when no other row could be.
+  const renamed = rows.filter(
+    (row) =>
+      row.courseId === courseId &&
+      row.sourceKey.startsWith("id:") &&
+      !claimed.has(row.id) &&
+      shortFormOf(row.title, reading.title),
+  );
+  return { match: renamed.length === 1 ? renamed[0] : undefined, keyTaken };
+}
+
+/** A title's letters and numbers, lower case: "PS 10" reads "ps10". */
+function compactTitle(title: string): string {
+  return title.toLowerCase().replace(/[^\p{L}\d]/gu, "");
+}
+
+/** A title's words by their first letter, numbers kept whole: "Problem Set 10" reads "ps10". */
+function titleInitials(title: string): string {
+  return (title.toLowerCase().match(/\p{L}+|\d+/gu) ?? [])
+    .map((word) => (/^\d/.test(word) ? word : word[0]))
+    .join("");
+}
+
+/** Whether one title is the other's initials with the same numbers, such as "PS 10". */
+function shortFormOf(a: string, b: string): boolean {
+  const matches = (short: string, long: string) => {
+    const compact = compactTitle(short);
+    return /\d/.test(compact) && compact.length >= 3 && compact === titleInitials(long);
+  };
+  return matches(a, b) || matches(b, a);
 }
 
 /**

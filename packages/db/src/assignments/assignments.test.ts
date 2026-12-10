@@ -185,6 +185,29 @@ describe("saving assignment readings", () => {
     ]);
   });
 
+  it("keeps one row when a closed assignment shows the long form of its saved short title", async () => {
+    const { db, assignments } = fakeDb();
+    await saveAssignmentReadings(db, owner, [reading({ title: "PS 10" })]);
+    await saveAssignmentReadings(db, owner, [
+      reading({ externalId: undefined, url: undefined, title: "Problem Set 10" }),
+    ]);
+    expect([...assignments.values()]).toEqual([
+      expect.objectContaining({ sourceKey: "id:200", title: "Problem Set 10" }),
+    ]);
+  });
+
+  it("adds a row for a closed title two saved rows could both be short for", async () => {
+    const { db, assignments } = fakeDb();
+    await saveAssignmentReadings(db, owner, [
+      reading({ title: "PS 10" }),
+      reading({ externalId: "201", title: "P.S. 10" }),
+    ]);
+    await saveAssignmentReadings(db, owner, [
+      reading({ externalId: undefined, url: undefined, title: "Problem Set 10" }),
+    ]);
+    expect(assignments.size).toBe(3);
+  });
+
   it("gives a row saved before its id was known that id, instead of adding a second row", async () => {
     const { db, assignments } = fakeDb();
     await saveAssignmentReadings(db, owner, [reading({ externalId: undefined, url: undefined })]);
