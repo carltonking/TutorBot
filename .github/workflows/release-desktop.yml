@@ -505,7 +505,7 @@ jobs:
     name: Attest and publish complete release
     needs: [validate, build]
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 45
     permissions:
       actions: read
       attestations: write
@@ -522,6 +522,30 @@ jobs:
           pattern: desktop-*-${{ needs.validate.outputs.sha }}
           path: release-artifacts
           merge-multiple: true
+      - name: Wait for the release's computer image
+        # The app pins `computer:<tag>`; publishing before publish-server-image has pushed it makes
+        # the first computer start after the update fail with a 404.
+        env:
+          RELEASE_TAG: ${{ needs.validate.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          repository="${GITHUB_REPOSITORY,,}/computer"
+          for attempt in $(seq 1 60); do
+            token="$(curl -fsS "https://ghcr.io/token?scope=repository:${repository}:pull" | jq -r '.token')"
+            status="$(curl -sS -o /dev/null -w '%{http_code}' \
+              -H "Authorization: Bearer ${token}" \
+              -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json' \
+              "https://ghcr.io/v2/${repository}/manifests/${RELEASE_TAG}")"
+            if [[ "$status" == "200" ]]; then
+              echo "ghcr.io/${repository}:${RELEASE_TAG} is published."
+              exit 0
+            fi
+            echo "Attempt ${attempt}: ghcr.io/${repository}:${RELEASE_TAG} answered ${status}; waiting."
+            sleep 30
+          done
+          echo "ghcr.io/${repository}:${RELEASE_TAG} was not published in time." >&2
+          exit 1
       - name: Verify the complete stable update feed
         env:
           RELEASE_SHA: ${{ needs.validate.outputs.sha }}
