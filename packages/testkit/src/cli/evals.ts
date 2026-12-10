@@ -98,6 +98,7 @@ import {
   SUBAGENT_JUDGE_CALIBRATION,
   SUBAGENT_JUDGE_VERSION,
 } from "../evals/suites/subagents.js";
+import { SYNC_EVAL_CASES, SYNC_FIXTURE_VERSION } from "../evals/suites/sync.js";
 import {
   loadToolChoiceCases,
   TOOL_CHOICE_FIXTURE_VERSION,
@@ -264,6 +265,7 @@ async function main() {
     },
     "bot-files": { cases: BOT_FILES_EVAL_CASES, fixtureVersion: BOT_FILES_FIXTURE_VERSION },
     pages: { cases: PAGES_EVAL_CASES, fixtureVersion: PAGES_FIXTURE_VERSION },
+    sync: { cases: SYNC_EVAL_CASES, fixtureVersion: SYNC_FIXTURE_VERSION },
     apps: {
       cases: APPS_EVAL_CASES,
       fixtureVersion: APPS_FIXTURE_VERSION,
