@@ -13,6 +13,7 @@ import { applyResolvedAppearance } from "../../src/lib/preferences/ui-appearance
 import { queryClient } from "../../src/lib/query/query";
 import "../../src/styles.css";
 import { BOT, FixtureTranscript } from "./thread-fixture";
+import { tutoringMessages } from "./tutoring-thread";
 
 // Every chat surface over fake data, so consistency can be checked without a backend.
 // State lives in the URL (?scenario=&theme=&width=&tools=) so any view can be linked.
@@ -809,10 +810,13 @@ const textStyles: Scenario = {
   ],
 };
 
+const tutoring: Scenario = { id: "tutoring", label: "Tutoring", messages: tutoringMessages };
+
 const SCENARIOS: Scenario[] = [
   conversation,
   textStyles,
   questions,
+  tutoring,
   approvals,
   secrets,
   working,

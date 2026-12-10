@@ -47,7 +47,11 @@ import {
   quoteDraftForSelection,
 } from "../../../lib/chat/quote-selection";
 import { messageHasVisibleBlocks } from "../../../lib/chat/tool-activity-view";
-import { TRANSCRIPT_CONTENT_PADDING } from "../../../lib/chat/transcript-layout";
+import {
+  bubbleFrameWidth,
+  CARD_FRAME_WIDTH,
+  TRANSCRIPT_CONTENT_PADDING,
+} from "../../../lib/chat/transcript-layout";
 import {
   replyStartScrollTop,
   transcriptIsNearEnd,
@@ -65,13 +69,6 @@ import { galleryImageKey, ImageGalleryProvider } from "./image-gallery";
 import { MessageView } from "./message-view";
 import { QuoteSelectionButton } from "./quote-selection-button";
 import { useReplyAnnouncement } from "./use-reply-announcement";
-
-/** Bubbles stop at a readable line length instead of stretching with wide windows. */
-export function bubbleFrameWidth(role: ThreadMessage["role"]) {
-  return role === "user"
-    ? "max-w-[min(84%,calc(100%_-_8rem),39rem)] [@media(hover:none)]:max-w-[min(84%,39rem)]"
-    : "max-w-[min(88%,calc(100%_-_8rem),39rem)] [@media(hover:none)]:max-w-[min(88%,39rem)]";
-}
 
 /** Rows drawn in the frame a chat opens; the rest mount right after without blocking input. */
 const FIRST_FRAME_ROWS = 20;
@@ -770,7 +767,7 @@ export const Transcript = memo(function Transcript({
                                   block.kind === "mcp_approval" ||
                                   block.kind === "tool_question",
                               )
-                            ? "relative w-full min-w-0 max-w-[min(calc(100%_-_8rem),36rem)] [@media(hover:none)]:max-w-xl"
+                            ? `relative w-full min-w-0 ${CARD_FRAME_WIDTH}`
                             : `relative ${
                                 message.blocks.some(
                                   (block) =>

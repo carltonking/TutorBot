@@ -302,7 +302,8 @@ function PromptAskCard({
       }
       className={cn(
         "w-full min-w-0 px-5 py-4",
-        routineUpdate ? "max-w-md" : "max-w-xl",
+        // A question takes its frame's width, so a quiz lines up with the tutor's replies.
+        routineUpdate ? "max-w-md" : !isQuestionAskBlock(block) && "max-w-xl",
         answeredQuestion && !collapsed && "opacity-50 [&_button:disabled]:opacity-100",
       )}
     >

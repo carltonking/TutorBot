@@ -12,6 +12,12 @@
    transcripts and any other surface that renders the transcript share the same spacing. */
 :root {
   --chat-top-clearance: 5rem;
+  /* The chat column follows its pane: side margins grow with it (4%) until the column reaches
+     76rem, then take the rest. Percentages resolve against the pane where the gutter is used. */
+  --chat-column-max: 76rem;
+  --chat-gutter: max(1.75rem, 4%, (100% - var(--chat-column-max)) / 2);
+  /* The longest line of reply text, about 100 characters; wider content uses the column. */
+  --chat-measure: 44rem;
 }
 
 @media (min-width: 48rem) {

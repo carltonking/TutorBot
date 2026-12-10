@@ -10,6 +10,7 @@ import { channelMessageSender, otherAuthor } from "@rakazo/core";
 import type { ComponentProps } from "react";
 import { useState } from "react";
 import { CodeEditorCard } from "../../../components/code-editor/CodeEditorCard";
+import { COMPOSER_PADDING } from "../../../lib/chat/transcript-layout";
 import { codeEditorDraftKey } from "../../../lib/code-editor/code-editor-storage";
 import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
 import type { Panel } from "../right-panel-state";
@@ -107,7 +108,7 @@ export function ChatComposerArea({
         </div>
       ) : null}
       {codeEditorChat === chatKey ? (
-        <div className="pointer-events-auto flex justify-center px-3 pb-2 md:px-[max(1.5rem,calc((100%_-_60rem)/2))]">
+        <div className={`pointer-events-auto flex justify-center pb-2 ${COMPOSER_PADDING}`}>
           <CodeEditorCard
             key={chatKey}
             draft

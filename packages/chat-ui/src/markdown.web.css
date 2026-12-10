@@ -19,6 +19,12 @@
   margin-bottom: 0;
 }
 
+/* Text stops at a readable line length where the app sets one; math, tables, code and images
+   may use the full width. */
+.rk-chat-markdown > :is(p, ul, ol, blockquote, h1, h2, h3, h4, h5, h6) {
+  max-width: var(--chat-measure, none);
+}
+
 .rk-chat-markdown p,
 .rk-chat-markdown blockquote,
 .rk-chat-markdown pre,
