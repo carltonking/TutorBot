@@ -6,6 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.28] - 2026-12-09
+
+### Added
+
+- The mobile chat has "Explain this" and the quiz dispute.
+- Sakai course announcements are read without the model.
+
+### Changed
+
+- After you answer, a tutor tells you how it went before its next question card, and a question it asked in plain text keeps its verdict.
+- A tutor marks a concept taught only after writing an explanation of it.
+- Each learner's concept progress is kept apart on a shared tutor.
+- The assignment sync keeps each run small, reads announcements every few hours, and tells you again if its cost rises well above what you heard.
+- The chat uses the whole column in windows narrower than 1024px.
+
+### Fixed
+
+- A tutor's note written just before a question card is shown, instead of being lost.
+- Numeric, international, zoned and date-only due dates are read, as is Moodle 5.0's course overview.
+- A closed assignment showing the long form of its short title keeps one row.
+
 ## [0.17.27] - 2026-12-09
 
 ### Added
