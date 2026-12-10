@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.31] - 2026-12-10
+
+### Changed
+
+- An assignment's details show what the platform says, Open assignment and Mark done, without the estimate, priority and notes fields.
+- A scheduled sync tells you its cost and that you can reply in the chat for every 2 hours, instead of offering a change it cannot make.
+
 ## [0.17.30] - 2026-12-10
 
 ### Changed

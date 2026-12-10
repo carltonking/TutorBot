@@ -11,13 +11,13 @@ TutorBot is a desktop app for macOS, Windows and Linux. It runs on your own comp
 
 ## 1. Download
 
-Download the file for your computer (beta v0.17.30):
+Download the file for your computer (beta v0.17.31):
 
 | Computer                     | Download                                                                                                                            |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Mac (Apple silicon or Intel) | [TutorBot-0.17.30-universal.dmg](https://github.com/carltonking/TutorBot/releases/download/v0.17.30/TutorBot-0.17.30-universal.dmg) |
-| Windows 10 or newer          | [TutorBot-Setup-0.17.30.exe](https://github.com/carltonking/TutorBot/releases/download/v0.17.30/TutorBot-Setup-0.17.30.exe)         |
-| Linux                        | [TutorBot-0.17.30.AppImage](https://github.com/carltonking/TutorBot/releases/download/v0.17.30/TutorBot-0.17.30.AppImage)           |
+| Mac (Apple silicon or Intel) | [TutorBot-0.17.31-universal.dmg](https://github.com/carltonking/TutorBot/releases/download/v0.17.31/TutorBot-0.17.31-universal.dmg) |
+| Windows 10 or newer          | [TutorBot-Setup-0.17.31.exe](https://github.com/carltonking/TutorBot/releases/download/v0.17.31/TutorBot-Setup-0.17.31.exe)         |
+| Linux                        | [TutorBot-0.17.31.AppImage](https://github.com/carltonking/TutorBot/releases/download/v0.17.31/TutorBot-0.17.31.AppImage)           |
 
 Newer versions appear on the [Releases page](https://github.com/carltonking/TutorBot/releases), at the bottom of each release under **Assets**.
 
