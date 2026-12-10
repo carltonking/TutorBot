@@ -26,6 +26,7 @@ import {
   assignmentSyncAnnouncementsNote,
   assignmentSyncBusy,
   assignmentSyncCostReminder,
+  assignmentSyncGradeWeightsNote,
   currentAssignmentSyncPrompt,
   holdSyncNotes,
   isAssignmentSyncRoutine,
@@ -323,7 +324,10 @@ export async function wakeRoutine(deps: ExecutorDeps, routineId: string, schedul
     const costs = assignmentSync
       ? await assignmentSyncCostReminder(tx, assignmentSync, routine)
       : undefined;
-    const syncNotes = (announcements?.note ?? "") + (costs?.note ?? "");
+    const gradeWeights = assignmentSync
+      ? await assignmentSyncGradeWeightsNote(tx, assignmentSync)
+      : "";
+    const syncNotes = (announcements?.note ?? "") + (costs?.note ?? "") + gradeWeights;
     const task = await tx.task.create({
       data: {
         spaceId: routine.spaceId,

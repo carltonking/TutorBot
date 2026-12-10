@@ -29,6 +29,14 @@ Sync the learner's assignments to their Assignments dashboard. Find sync_assignm
 export const ASSIGNMENT_SYNC_ANNOUNCEMENTS_PROMPT =
   "\n\nThis run asks for announcements: open each course's announcements or news page.";
 
+/**
+ * Added to a sync run's task while some courses have no grade weights, so each course's syllabus
+ * is read once and the dashboard can show a current grade.
+ */
+export function assignmentSyncGradeWeightsPrompt(courses: readonly string[]): string {
+  return `\n\nThese courses have no grade weights yet: ${courses.join("; ")}. Open each one's syllabus once, on its course site or as a file there, and save how it weighs the grade with save_grade_weights (find it with find_tool); when a course has no syllabus or it gives no weights, save it with no categories. Then tell the learner once in this chat the weights you saved and the syllabus they came from.`;
+}
+
 /** A scheduled run has no schedule tool, so the learner asks for the change in the chat. */
 const ASK_IN_CHAT =
   " A scheduled run can't change its schedule, so don't ask them to choose here: say that if they reply in this chat asking for it, you will change it.";

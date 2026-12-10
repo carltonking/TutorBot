@@ -4,6 +4,7 @@ import {
   ASSIGNMENT_SYNC_ROUTINE_NAME,
   ASSIGNMENT_SYNC_ROUTINE_PROMPT,
   assignmentSyncCostRisePrompt,
+  assignmentSyncGradeWeightsPrompt,
   assignmentSyncScheduleCostPrompt,
 } from "@rakazo/core";
 import { describe, expect, it, vi } from "vitest";
@@ -25,6 +26,8 @@ function scheduledSync(
   crons = ["0 */2 * * *"],
   /** The model cost each of the routine's completed runs recorded. */
   runCosts: number[] = [],
+  /** The student's courses whose syllabus no sync has read for weights. */
+  withoutWeights: string[] = [],
 ) {
   const scheduledAt = new Date(Date.now() - 1_000);
   const routine = {
@@ -73,6 +76,7 @@ function scheduledSync(
       ),
     },
     task: { create: vi.fn(async () => ({ id: "task-1" })) },
+    assignmentCourse: { findMany: vi.fn(async () => withoutWeights.map((name) => ({ name }))) },
     assignmentSync: {
       findUnique: vi.fn(async () => ({
         announcementsAskedAt: new Date(),
@@ -238,7 +242,9 @@ describe("a scheduled assignment sync", () => {
       }),
     });
     expect(tx.assignmentSync.upsert).not.toHaveBeenCalledWith(
-      expect.objectContaining({ update: expect.objectContaining({ costNotedUsd: expect.anything() }) }),
+      expect.objectContaining({
+        update: expect.objectContaining({ costNotedUsd: expect.anything() }),
+      }),
     );
   });
 
@@ -249,6 +255,18 @@ describe("a scheduled assignment sync", () => {
     await wake();
     expect(tx.task.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ prompt: ASSIGNMENT_SYNC_ROUTINE_PROMPT }),
+    });
+  });
+
+  it("asks for the syllabus of each course without grade weights", async () => {
+    const { wake, tx } = scheduledSync(undefined, undefined, [], ["Calculus II", "Physics I"]);
+    await wake();
+    expect(tx.task.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        prompt:
+          ASSIGNMENT_SYNC_ROUTINE_PROMPT +
+          assignmentSyncGradeWeightsPrompt(["Calculus II", "Physics I"]),
+      }),
     });
   });
 });

@@ -1,11 +1,20 @@
 import type { ConnectorTool } from "@rakazo/adapter-kit";
-import { ASSIGNMENT_STATUSES, ASSIGNMENT_TYPES, COURSE_UPDATE_KINDS } from "@rakazo/contracts";
+import {
+  ASSIGNMENT_STATUSES,
+  ASSIGNMENT_TYPES,
+  AssignmentPlatformId,
+  COURSE_UPDATE_KINDS,
+  GRADE_CATEGORIES_MAX,
+  GRADE_SCALE_MAX,
+  GRADE_TITLE_WORDS_MAX,
+} from "@rakazo/contracts";
 import { ASSIGNMENT_PLATFORMS } from "@rakazo/core";
 
 export const SYNC_ASSIGNMENTS_PAGE_TOOL = "sync_assignments_page";
 export const SAVE_ASSIGNMENTS_TOOL = "save_assignments";
 export const REPORT_ASSIGNMENT_SYNC_TOOL = "report_assignment_sync";
 export const SAVE_COURSE_UPDATES_TOOL = "save_course_updates";
+export const SAVE_GRADE_WEIGHTS_TOOL = "save_grade_weights";
 
 /** The most assignments one save_assignments call takes: a long list is saved in parts. */
 export const SAVE_ASSIGNMENTS_MAX_ITEMS = 100;
@@ -88,6 +97,59 @@ export const assignmentTools: ConnectorTool[] = [
         },
       },
       required: ["items"],
+    },
+  },
+  {
+    name: SAVE_GRADE_WEIGHTS_TOOL,
+    description:
+      "Save how a course's syllabus weighs its grade, so the learner's dashboard shows their current grade. For a course already on their dashboard. Each category is the syllabus's label and percent, with rules for which assignments count in it: an assignment must match every rule given and any value within a rule, and title_words match words in its title by their start, case ignored. An assignment counts in the first category it matches, so list narrower ones first. A category no site scores, such as participation, takes no rules. Percents add up to 100. Give scale only when the syllabus has a letter scale. Send no categories when the syllabus gives no weights. Saving again replaces the course's weights.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        course: { type: "string", maxLength: 200, description: "Course name" },
+        course_code: { type: "string", maxLength: 40 },
+        source_title: {
+          type: "string",
+          maxLength: 300,
+          description: "The syllabus page or file's title",
+        },
+        source_url: { type: "string", maxLength: 2048 },
+        categories: {
+          type: "array",
+          maxItems: GRADE_CATEGORIES_MAX,
+          items: {
+            type: "object",
+            properties: {
+              label: { type: "string", maxLength: 80 },
+              percent: { type: "number" },
+              platforms: {
+                type: "array",
+                items: { type: "string", enum: [...AssignmentPlatformId.options] },
+              },
+              types: { type: "array", items: { type: "string", enum: [...ASSIGNMENT_TYPES] } },
+              title_words: {
+                type: "array",
+                maxItems: GRADE_TITLE_WORDS_MAX,
+                items: { type: "string", maxLength: 60 },
+              },
+            },
+            required: ["label", "percent"],
+          },
+        },
+        scale: {
+          type: "array",
+          maxItems: GRADE_SCALE_MAX,
+          items: {
+            type: "object",
+            properties: {
+              letter: { type: "string", maxLength: 4 },
+              min: { type: "number", description: "Lowest percent for the letter" },
+            },
+            required: ["letter", "min"],
+          },
+        },
+      },
+      required: ["course", "source_title", "categories"],
     },
   },
   {

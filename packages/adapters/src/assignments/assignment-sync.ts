@@ -26,6 +26,7 @@ import {
   assignmentPlatformName,
   assignmentSyncCostRisePrompt,
   assignmentSyncDailyCost,
+  assignmentSyncGradeWeightsPrompt,
   assignmentSyncScheduleCostPrompt,
   isOneShotRoutineCron,
   nextCronDate,
@@ -35,6 +36,7 @@ import {
 import type { AssignmentOwner, AssignmentSiteRef, PrismaClient, StoredSyncSite } from "@rakazo/db";
 import {
   AssignmentSyncSites,
+  coursesWithoutGradeWeights,
   getAssignmentSync,
   listAssignments,
   lockAssignmentSync,
@@ -257,6 +259,18 @@ export async function assignmentSyncAnnouncementsNote(
     note: ASSIGNMENT_SYNC_ANNOUNCEMENTS_PROMPT,
     pending: { pendingAnnouncementsAt: now },
   };
+}
+
+/**
+ * What a sync run adds to its task to read the syllabus of each course without grade weights.
+ * Asked until the course's weights are saved, with no categories when its syllabus gives none.
+ */
+export async function assignmentSyncGradeWeightsNote(
+  tx: Pick<PrismaClient, "assignmentCourse">,
+  owner: AssignmentOwner,
+): Promise<string> {
+  const courses = await coursesWithoutGradeWeights(tx, owner);
+  return courses.length ? assignmentSyncGradeWeightsPrompt(courses) : "";
 }
 
 /** A note a queued run's task carries, and what to record as told once that run reports. */

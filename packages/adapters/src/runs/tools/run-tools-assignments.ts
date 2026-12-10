@@ -14,10 +14,12 @@ import {
   REPORT_ASSIGNMENT_SYNC_TOOL,
   SAVE_ASSIGNMENTS_TOOL,
   SAVE_COURSE_UPDATES_TOOL,
+  SAVE_GRADE_WEIGHTS_TOOL,
   SYNC_ASSIGNMENTS_PAGE_TOOL,
 } from "../../assignments/assignments.tool-definition.js";
 import { classUpdateHooks } from "../../assignments/class-updates/class-updates.js";
 import { saveCourseUpdatesFromPage } from "../../assignments/class-updates/course-updates-tool.js";
+import { saveGradeWeights } from "../../assignments/grade-weights-tool.js";
 import { PAGE_BROWSER_TIMED_OUT } from "../../computers/screens/computer-screens.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { refusal } from "../turn/tool-refusal.js";
@@ -146,6 +148,11 @@ export const assignmentTools: ToolHandlers = {
         items,
       ),
     );
+  },
+  async [SAVE_GRADE_WEIGHTS_TOOL](ctx, call) {
+    const run = syncRun(ctx);
+    if (!run) return OWNER_ONLY();
+    return call.finish(await saveGradeWeights(toolDeps(ctx, run.owner.spaceId), run, call.args));
   },
   async [REPORT_ASSIGNMENT_SYNC_TOOL](ctx, call) {
     const run = syncRun(ctx);

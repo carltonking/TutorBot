@@ -183,6 +183,7 @@ export const ASSIGNMENT_TOOL_NAMES = [
   "sync_assignments_page",
   "save_assignments",
   "save_course_updates",
+  "save_grade_weights",
   "report_assignment_sync",
 ] as const;
 
