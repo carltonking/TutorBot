@@ -1,4 +1,5 @@
 import {
+  assignmentSyncAnnouncementsNote,
   assignmentSyncStatus,
   autoSyncDue,
   findCounselor,
@@ -158,8 +159,14 @@ export async function syncAssignmentsNow(
   try {
     const routine = await syncRoutine(deps, repos, actor, counselor.id, timezone);
     const target = await routineRunNowTarget(deps.prisma, repos, actor, routine.id);
-    const run = await deps.prisma.$transaction((tx) =>
-      createRoutineTestRun(tx, actor, target, routine.prompt, undefined),
+    const run = await deps.prisma.$transaction(async (tx) =>
+      createRoutineTestRun(
+        tx,
+        actor,
+        target,
+        routine.prompt + (await assignmentSyncAnnouncementsNote(tx, owner)),
+        undefined,
+      ),
     );
     await startAssignmentSync(deps.prisma, owner, run.id);
     await wakeRun(deps.jobs, run.id);

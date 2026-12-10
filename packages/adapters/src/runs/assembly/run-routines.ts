@@ -23,6 +23,7 @@ import {
 } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
 import {
+  assignmentSyncAnnouncementsNote,
   assignmentSyncBusy,
   assignmentSyncCostReminder,
   currentAssignmentSyncPrompt,
@@ -314,9 +315,10 @@ export async function wakeRoutine(deps: ExecutorDeps, routineId: string, schedul
     }
     // A sync already at work (Sync now, or a chat) has the browser: this tick leaves it be.
     if (assignmentSync && (await assignmentSyncBusy(tx, assignmentSync))) return "skipped" as const;
-    // A faster schedule the student never heard the cost of is told once, by this run.
-    const costNote = assignmentSync
-      ? await assignmentSyncCostReminder(tx, assignmentSync, routine)
+    // Announcements every few hours; a cost the student hasn't heard, or that rose, told once.
+    const syncNotes = assignmentSync
+      ? (await assignmentSyncAnnouncementsNote(tx, assignmentSync)) +
+        (await assignmentSyncCostReminder(tx, assignmentSync, routine))
       : "";
     const task = await tx.task.create({
       data: {
@@ -324,7 +326,7 @@ export async function wakeRoutine(deps: ExecutorDeps, routineId: string, schedul
         botId: bot.id,
         threadId: thread.id,
         userId: routine.userId,
-        prompt: routinePrompt + costNote,
+        prompt: routinePrompt + syncNotes,
         status: "queued",
       },
     });

@@ -18,6 +18,7 @@ import {
   AssignmentType as TypeSchema,
 } from "@rakazo/contracts";
 import {
+  ASSIGNMENT_SYNC_ANNOUNCEMENTS_PROMPT,
   ASSIGNMENT_SYNC_DEFAULT_RUNS_PER_DAY,
   ASSIGNMENT_SYNC_ROUTINE_NAME,
   ASSIGNMENT_SYNC_ROUTINE_PROMPT,
@@ -233,6 +234,29 @@ export async function assignmentSyncCostReminder(
   return unheard
     ? assignmentSyncScheduleCostPrompt(runs, runCost)
     : assignmentSyncCostRisePrompt(runs, runCost, told);
+}
+
+/** How often a sync run is asked to read every course's announcements. */
+export const ANNOUNCEMENTS_EVERY_MS = 4 * 60 * 60_000;
+
+/**
+ * What a sync run adds to its task to read course announcements: asked every few hours, not left
+ * to the run, and not every run, since each news page is one more page in the run's context.
+ * Recorded as asked when it is added. Empty when a run was asked within that time.
+ */
+export async function assignmentSyncAnnouncementsNote(
+  tx: Pick<PrismaClient, "assignmentSync">,
+  owner: AssignmentOwner,
+  now = new Date(),
+): Promise<string> {
+  const asked = (await getAssignmentSync(tx, owner))?.announcementsAskedAt;
+  if (asked && now.getTime() - asked.getTime() < ANNOUNCEMENTS_EVERY_MS) return "";
+  await tx.assignmentSync.upsert({
+    where: { spaceId_userId: owner },
+    create: { ...owner, announcementsAskedAt: now },
+    update: { announcementsAskedAt: now },
+  });
+  return ASSIGNMENT_SYNC_ANNOUNCEMENTS_PROMPT;
 }
 
 /**

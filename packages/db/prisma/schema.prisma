@@ -2297,6 +2297,8 @@ model AssignmentSync {
   costNotedRuns Int?
   /// The daily cost in dollars the student was last told for that schedule, so a rise is told again.
   costNotedUsd Float?
+  /// When a sync run was last asked to read every course's announcements, so they are read every few hours, not every run.
+  announcementsAskedAt DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 

@@ -119,6 +119,29 @@ describe("browser tools", () => {
     expect(view.details).toBe(navigated);
   });
 
+  it("returns only where a navigation landed when asked for no snapshot", async () => {
+    const browser = new ComputerBrowserProvider({
+      liveDriver: async () => ({
+        ok: true,
+        url: "https://school.example.test/courses/1/assignments",
+        title: "Assignments",
+        tree: '- link "Homework 1" [e1]',
+        elements: [{ ref: "e1", role: "link", name: "Homework 1" }],
+      }),
+    });
+    const live: ComputerRef = { id: "c1", botId: "b1", kind: "docker", providerRef: "c1" };
+    const navigated = await browserNavigateFromTool(browser, live, context, {
+      url: "https://school.example.test/courses/1/assignments",
+      snapshot: false,
+    });
+    expect(navigated).toMatchObject({
+      url: "https://school.example.test/courses/1/assignments",
+      title: "Assignments",
+    });
+    expect(navigated).not.toHaveProperty("tree");
+    expect(navigated).not.toHaveProperty("elements");
+  });
+
   it("passes a snapshot's query on to the computer's page browser, trimmed, and leaves it out when blank", async () => {
     const commands: unknown[] = [];
     const browser = new ComputerBrowserProvider({

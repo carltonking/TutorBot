@@ -1,5 +1,6 @@
 import { COLLEGE_COUNSELOR_SPAWN_KEY } from "@rakazo/contracts";
 import {
+  ASSIGNMENT_SYNC_ANNOUNCEMENTS_PROMPT,
   ASSIGNMENT_SYNC_ROUTINE_NAME,
   ASSIGNMENT_SYNC_ROUTINE_PROMPT,
   assignmentSyncCostRisePrompt,
@@ -7,15 +8,20 @@ import {
 } from "@rakazo/core";
 import { describe, expect, it, vi } from "vitest";
 import { createRunExecutor } from "../runs/executor/executor.js";
+import { ANNOUNCEMENTS_EVERY_MS } from "./assignment-sync.js";
 
-/** The Counselor's sync routine, due now, still holding a prompt an earlier release stored. */
+/**
+ * The Counselor's sync routine, due now, still holding a prompt an earlier release stored. Its
+ * sync row last asked for announcements just now unless `sync` says otherwise.
+ */
 function scheduledSync(
   sync: {
     state: string;
     runId: string | null;
     costNotedRuns?: number;
     costNotedUsd?: number | null;
-  } | null = null,
+    announcementsAskedAt?: Date | null;
+  } = { state: "never", runId: null },
   crons = ["0 */2 * * *"],
   /** The model cost each of the routine's completed runs recorded. */
   runCosts: number[] = [],
@@ -68,7 +74,11 @@ function scheduledSync(
     },
     task: { create: vi.fn(async () => ({ id: "task-1" })) },
     assignmentSync: {
-      findUnique: vi.fn(async () => sync && { ...sync, startedAt: new Date() }),
+      findUnique: vi.fn(async () => ({
+        announcementsAskedAt: new Date(),
+        ...sync,
+        startedAt: new Date(),
+      })),
       upsert: vi.fn(async () => ({})),
     },
   };
@@ -123,8 +133,39 @@ describe("a scheduled assignment sync", () => {
     expect(tx.assignmentSync.upsert).not.toHaveBeenCalled();
   });
 
+  it("asks for announcements when no run was asked in the last few hours, and records the ask", async () => {
+    const askedAt = new Date(Date.now() - ANNOUNCEMENTS_EVERY_MS - 60_000);
+    const { wake, tx } = scheduledSync({
+      state: "done",
+      runId: null,
+      announcementsAskedAt: askedAt,
+    });
+    await wake();
+    expect(tx.task.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        prompt: ASSIGNMENT_SYNC_ROUTINE_PROMPT + ASSIGNMENT_SYNC_ANNOUNCEMENTS_PROMPT,
+      }),
+    });
+    expect(tx.assignmentSync.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ update: { announcementsAskedAt: expect.any(Date) } }),
+    );
+  });
+
+  it("leaves announcements out of a run soon after one was asked for them", async () => {
+    const askedAt = new Date(Date.now() - ANNOUNCEMENTS_EVERY_MS + 60_000);
+    const { wake, tx } = scheduledSync({
+      state: "done",
+      runId: null,
+      announcementsAskedAt: askedAt,
+    });
+    await wake();
+    expect(tx.task.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ prompt: ASSIGNMENT_SYNC_ROUTINE_PROMPT }),
+    });
+  });
+
   it("tells the student once what a faster schedule set before costs were told costs a day", async () => {
-    const { wake, tx } = scheduledSync(null, ["*/30 * * * *"]);
+    const { wake, tx } = scheduledSync(undefined, ["*/30 * * * *"]);
     await wake();
     expect(tx.task.create).toHaveBeenCalledWith({
       data: expect.objectContaining({

@@ -109,6 +109,11 @@ export const computerTools: ConnectorTool[] = [
       type: "object",
       properties: {
         url: { type: "string", description: "http(s) URL to open." },
+        snapshot: {
+          type: "boolean",
+          description:
+            "false returns only the page's address and title, for a page another tool reads next.",
+        },
       },
       required: ["url"],
     },

@@ -131,7 +131,13 @@ export async function browserNavigateFromTool(
       { url, downloads: options.downloads?.folder, signal: context.signal },
       context,
     );
-    return formatBrowserResult(withBotPaths(result, options), options);
+    // A page another tool reads next needs only where it landed: its tree would sit in the
+    // context unread for the rest of the run.
+    const { tree: _tree, elements: _elements, ...landed } = result;
+    return formatBrowserResult(
+      withBotPaths(args.snapshot === false ? landed : result, options),
+      options,
+    );
   } catch (error) {
     context.signal.throwIfAborted();
     return formatBrowserResult(
