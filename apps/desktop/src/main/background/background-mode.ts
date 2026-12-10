@@ -76,6 +76,7 @@ export async function startBackgroundMode(deps: {
       notification.show();
       badge.bump();
     },
+    signedOut: () => badge.clear(),
   });
   const badge = createBadge(
     (count) => app.setBadgeCount(count),

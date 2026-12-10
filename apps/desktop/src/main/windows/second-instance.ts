@@ -52,9 +52,16 @@ export function registerDeepLinkHandlers(
     return true;
   }
 
+  /** The person opened the app: a window it is still opening, as at login, is shown once made. */
+  function revealOrShowNext(): boolean {
+    if (revealWindow()) return true;
+    desktop.launchHidden = false;
+    return false;
+  }
+
   function receive(link: ParsedDeepLink | null) {
     if (desktop.quitting) return;
-    const revealed = revealWindow();
+    const revealed = revealOrShowNext();
     if (link !== null) pending = link;
     // Launching the app again while it runs in the background with no window opens it.
     if (!revealed && startupReady && !isOpening()) reopen();
@@ -74,7 +81,7 @@ export function registerDeepLinkHandlers(
     open: receive,
     registerActivate() {
       app.on("activate", () => {
-        if (!desktop.quitting && !revealWindow() && !isOpening()) reopen();
+        if (!desktop.quitting && !revealOrShowNext() && !isOpening()) reopen();
       });
     },
     finishStartup() {

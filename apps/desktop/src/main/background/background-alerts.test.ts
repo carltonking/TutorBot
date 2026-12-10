@@ -32,6 +32,7 @@ describe("background alerts", () => {
       follow: async (_target, signal) =>
         openStream([{ type: "roster" }, { type: "alert", alert }, { type: "heartbeat" }], signal),
       show,
+      signedOut: vi.fn(),
     });
     alerts.update(target);
     await vi.waitFor(() => expect(show).toHaveBeenCalledWith(alert, target));
@@ -43,7 +44,7 @@ describe("background alerts", () => {
     const follow = vi.fn(async (_target: AlertTarget, signal: AbortSignal) =>
       openStream([], signal),
     );
-    const alerts = createBackgroundAlerts({ follow, show: vi.fn() });
+    const alerts = createBackgroundAlerts({ follow, show: vi.fn(), signedOut: vi.fn() });
     alerts.update(target);
     alerts.update({ ...target });
     await vi.waitFor(() => expect(follow).toHaveBeenCalledOnce());
@@ -60,7 +61,7 @@ describe("background alerts", () => {
       .mockRejectedValueOnce(new Error("offline"))
       .mockRejectedValueOnce(new Error("offline"))
       .mockImplementation(async (_target, signal) => openStream([], signal));
-    const alerts = createBackgroundAlerts({ follow, show: vi.fn() });
+    const alerts = createBackgroundAlerts({ follow, show: vi.fn(), signedOut: vi.fn() });
     alerts.update(target);
     await vi.advanceTimersByTimeAsync(999);
     expect(follow).toHaveBeenCalledTimes(1);
@@ -78,9 +79,11 @@ describe("background alerts", () => {
     const follow = vi
       .fn<(target: AlertTarget, signal: AbortSignal) => Promise<AsyncIterable<unknown>>>()
       .mockRejectedValue(Object.assign(new Error("Unauthorized"), { status: 401 }));
-    const alerts = createBackgroundAlerts({ follow, show: vi.fn() });
+    const signedOut = vi.fn();
+    const alerts = createBackgroundAlerts({ follow, show: vi.fn(), signedOut });
     alerts.update(target);
     await vi.advanceTimersByTimeAsync(120_000);
+    expect(signedOut).toHaveBeenCalledOnce();
     expect(follow).toHaveBeenCalledOnce();
     expect(alerts.following()).toBe(false);
     alerts.update(target);

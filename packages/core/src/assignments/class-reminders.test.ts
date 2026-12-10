@@ -4,6 +4,7 @@ import {
   missedRemindersText,
   quietHoursEnd,
   reminderSchedule,
+  reminderStillTimely,
   reminderText,
 } from "./class-reminders.js";
 
@@ -37,6 +38,15 @@ describe("reminderSchedule", () => {
     expect(reminderSchedule(soon, NOW, ZONE)).toEqual([
       { lead: "3h", at: new Date("2026-12-07T17:00:00.000Z") },
     ]);
+  });
+});
+
+describe("reminderStillTimely", () => {
+  it("keeps a late reminder as itself while half its lead is left", () => {
+    const due = new Date("2026-12-10T04:59:00.000Z");
+    expect(reminderStillTimely("1d", due, new Date("2026-12-09T08:00:00.000Z"))).toBe(true);
+    expect(reminderStillTimely("1d", due, new Date("2026-12-09T20:00:00.000Z"))).toBe(false);
+    expect(reminderStillTimely("3h", due, new Date("2026-12-10T03:45:00.000Z"))).toBe(false);
   });
 });
 

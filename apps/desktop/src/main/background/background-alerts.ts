@@ -14,6 +14,8 @@ export interface BackgroundAlertDeps {
   /** The server's `notifications.subscribe` frames, ending when the stream does. */
   follow: (target: AlertTarget, signal: AbortSignal) => Promise<AsyncIterable<unknown>>;
   show: (alert: ChatAlert, target: AlertTarget) => void;
+  /** The server no longer knows the person, so nothing counted for them is still unread. */
+  signedOut: () => void;
 }
 
 const FIRST_RETRY_MS = 1_000;
@@ -54,6 +56,7 @@ export function createBackgroundAlerts(deps: BackgroundAlertDeps) {
         // Signed out: wait for a page to report a signed-in Space again.
         if (unauthorized(error)) {
           if (current?.stop.signal === signal) current = null;
+          deps.signedOut();
           return;
         }
         failures++;

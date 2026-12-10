@@ -29,6 +29,15 @@ export function isReminderLead(value: string): value is ReminderLead {
   return REMINDER_LEADS.some((lead) => lead.key === value);
 }
 
+/**
+ * A reminder that runs late (the app was asleep or quit) still goes out as itself while at least
+ * half its lead is left before the work is due; only one later than that joins the catch-up.
+ */
+export function reminderStillTimely(lead: ReminderLead, dueAt: Date, now: Date): boolean {
+  const ms = REMINDER_LEADS.find((entry) => entry.key === lead)?.ms ?? 0;
+  return dueAt.getTime() - now.getTime() > ms / 2;
+}
+
 export function inQuietHours(at: Date, zone: string): boolean {
   const hour = classWallClock(at, zone).getUTCHours();
   return hour >= QUIET_HOURS.start || hour < QUIET_HOURS.end;

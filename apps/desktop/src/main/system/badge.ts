@@ -43,5 +43,9 @@ export function createBadge(
     bump(): void {
       if (owner === null) apply(Math.min(count + 1, MAX_BADGE));
     },
+    /** Clears the count the main process kept, as when the person is signed out. */
+    clear(): void {
+      if (owner === null) apply(0);
+    },
   };
 }

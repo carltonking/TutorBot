@@ -61,4 +61,13 @@ describe("desktop badge handler", () => {
     badge.bump();
     expect(setBadgeCount.mock.calls).toEqual([[3], [4], [1]]);
   });
+
+  it("clears the count it kept without a window once the person is signed out", () => {
+    const { event, handle, badge, setBadgeCount } = setup(true, () => true);
+    handle(event, 3);
+    (event.sender as unknown as EventEmitter).emit("destroyed");
+    badge.bump();
+    badge.clear();
+    expect(setBadgeCount).toHaveBeenLastCalledWith(0);
+  });
 });

@@ -47,9 +47,12 @@ export function OpenAtLoginRow() {
         />
       }
     >
+      <p className="text-body-sm text-muted-foreground">
+        <Trans>Keeps reminders and class updates coming when the window is closed.</Trans>
+      </p>
       {change.error ? (
         <p role="alert" className="text-body-sm text-destructive">
-          {t`Could not change`}
+          {t`Could not change this setting. Try again.`}
         </p>
       ) : null}
     </SettingsRow>

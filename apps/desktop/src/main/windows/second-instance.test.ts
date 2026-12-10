@@ -2,6 +2,7 @@ import { EventEmitter } from "node:events";
 import type { App, BrowserWindow } from "electron";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { desktop } from "../desktop-state.js";
+import { createAppOpener, reopenApp } from "./app-opener.js";
 import {
   registerDeepLinkHandlers,
   revealSecondInstanceWindow,
@@ -192,5 +193,85 @@ describe("desktop deep-link events", () => {
     expect(events.openUrl("rakazo://billing")).not.toHaveBeenCalled();
     expect(win.focus).toHaveBeenCalledOnce();
     expect(win.webContents.loadURL).not.toHaveBeenCalled();
+  });
+});
+
+describe("opening the app after a launch at login", () => {
+  /**
+   * The app as a launch at login leaves it once its hidden window was destroyed after the warm
+   * period: no window, and every window made from here records whether it starts shown.
+   */
+  function hiddenLaunchWithNoWindowLeft() {
+    desktop.launchHidden = true;
+    desktop.mainWindow = null;
+    desktop.currentTargetUrl = "https://tutor.example";
+    const shown: boolean[] = [];
+    const opened = vi.fn();
+    const opener = createAppOpener(async () => {
+      // As createWindow decides whether the new app window starts hidden.
+      shown.push(!desktop.launchHidden);
+      return true;
+    });
+    const app = new EventEmitter() as EventEmitter & Pick<App, "on">;
+    const events = registerDeepLinkHandlers(app, {
+      initialArgv: [],
+      isOpening: () => opener.busy(),
+      reopen: () => reopenApp(opener, { showSetup: vi.fn(), opened }),
+    });
+    events.registerActivate();
+    events.finishStartup();
+    return { app, events, shown, opened };
+  }
+
+  afterEach(() => {
+    desktop.launchHidden = false;
+    desktop.mainWindow = null;
+    desktop.currentTargetUrl = null;
+  });
+
+  it("shows the window a dock click makes", async () => {
+    const launch = hiddenLaunchWithNoWindowLeft();
+    launch.app.emit("activate");
+    await vi.waitFor(() => expect(launch.opened).toHaveBeenCalledOnce());
+    expect(launch.shown).toEqual([true]);
+  });
+
+  it("shows the window a second launch makes", async () => {
+    const launch = hiddenLaunchWithNoWindowLeft();
+    launch.app.emit("second-instance", {}, ["TutorBot"]);
+    await vi.waitFor(() => expect(launch.opened).toHaveBeenCalledOnce());
+    expect(launch.shown).toEqual([true]);
+  });
+
+  it("shows the window a notification's chat link makes", async () => {
+    const launch = hiddenLaunchWithNoWindowLeft();
+    launch.events.open({ botId: "bot-1", groupId: "group-1", search: "", hash: "" });
+    await vi.waitFor(() => expect(launch.opened).toHaveBeenCalledOnce());
+    expect(launch.shown).toEqual([true]);
+  });
+
+  it("shows the window a tray or notification reopen makes", async () => {
+    const launch = hiddenLaunchWithNoWindowLeft();
+    const opener = createAppOpener(async () => {
+      launch.shown.push(!desktop.launchHidden);
+      return true;
+    });
+    reopenApp(opener, { showSetup: vi.fn(), opened: launch.opened });
+    await vi.waitFor(() => expect(launch.opened).toHaveBeenCalledOnce());
+    expect(launch.shown).toEqual([true]);
+  });
+
+  it("shows the window still being opened when the dock is clicked during the launch", () => {
+    desktop.launchHidden = true;
+    const app = new EventEmitter() as EventEmitter & Pick<App, "on">;
+    const reopen = vi.fn();
+    registerDeepLinkHandlers(app, {
+      initialArgv: [],
+      isOpening: () => true,
+      reopen,
+    }).registerActivate();
+    app.emit("activate");
+    expect(reopen).not.toHaveBeenCalled();
+    expect(desktop.launchHidden).toBe(false);
   });
 });

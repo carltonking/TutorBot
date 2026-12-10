@@ -7,6 +7,7 @@ import {
   isReminderLead,
   missedRemindersText,
   quietHoursEnd,
+  reminderStillTimely,
   reminderText,
 } from "@rakazo/core";
 import type { AssignmentOwner } from "@rakazo/db";
@@ -29,7 +30,8 @@ import {
 
 /**
  * A reminder that runs this long after its time came due late: the queue was not running, as
- * while the app was quit. It goes out with the others that came due late, in one catch-up.
+ * while the app was quit. Unless half its lead is still left, it goes out with the others that
+ * came due late, in one catch-up.
  */
 export const REMINDER_LATE_MS = 15 * 60_000;
 /** How long the catch-up waits for more late reminders, so they go out in one message. */
@@ -66,7 +68,10 @@ export async function sendAssignmentReminder(
       notice.remindedLeads.includes(`${MISSED_REMINDER_PREFIX}${lead}`)
     )
       return [];
-    const late = payload.at && now.getTime() - Date.parse(payload.at) > REMINDER_LATE_MS;
+    const late =
+      payload.at &&
+      now.getTime() - Date.parse(payload.at) > REMINDER_LATE_MS &&
+      !reminderStillTimely(lead, dueAt, now);
     if (dueAt <= now || late) {
       await tx.assignmentNotice.update({
         where: { assignmentId },

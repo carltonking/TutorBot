@@ -128,7 +128,7 @@ import { DesktopUpdateController } from "./updates/auto-update.js";
 import { installedBundleVersion } from "./updates/installed-version.js";
 import { verifyDownloadedLinuxUpdate } from "./updates/linux-update-signature.js";
 import { applicationMenuInstaller, followUpdateState, installUpdate } from "./windows/app-menu.js";
-import { createAppOpener } from "./windows/app-opener.js";
+import { createAppOpener, reopenApp } from "./windows/app-opener.js";
 import {
   createWindow,
   installBundledRenderer,
@@ -546,14 +546,12 @@ async function recoverFromCrashedSave(
   return message;
 }
 function reopenAppWindow() {
-  if (desktop.currentTargetUrl === null) {
-    showSetupWindow(desktop.setupError);
-    return;
-  }
-  void appOpener.open(desktop.currentTargetUrl).then((opened) => {
-    if (!opened) return;
-    commitPendingAppSwitch();
-    deepLinks?.applyPending();
+  reopenApp(appOpener, {
+    showSetup: () => showSetupWindow(desktop.setupError),
+    opened: () => {
+      commitPendingAppSwitch();
+      deepLinks?.applyPending();
+    },
   });
 }
 

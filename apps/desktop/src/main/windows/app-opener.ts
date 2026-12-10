@@ -1,3 +1,5 @@
+import { desktop } from "../desktop-state.js";
+
 type OpenOnce = (targetUrl: string, switching: boolean) => Promise<boolean>;
 
 /**
@@ -17,4 +19,19 @@ export function createAppOpener(openOnce: OpenOnce) {
       return inFlight;
     },
   };
+}
+
+/**
+ * Opens the app again because the person asked: the dock, the tray, a notification or launching it
+ * again. The window it makes is shown, even after a launch at login started the app hidden.
+ */
+export function reopenApp(
+  opener: Pick<ReturnType<typeof createAppOpener>, "open">,
+  then: { showSetup: () => void; opened: () => void },
+): void {
+  desktop.launchHidden = false;
+  if (desktop.currentTargetUrl === null) return then.showSetup();
+  void opener.open(desktop.currentTargetUrl).then((opened) => {
+    if (opened) then.opened();
+  });
 }
