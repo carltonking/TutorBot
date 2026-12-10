@@ -1,5 +1,6 @@
 import type { AssignmentStatus } from "@rakazo/contracts";
 import type { AssignmentReading } from "@rakazo/core";
+import { withoutLinkSecrets } from "@rakazo/core";
 import { canvasType, jsonBody, ownPageLink } from "./lms-common.js";
 import type { PageParserInput, PageParserResult } from "./page-dom.js";
 import { courseFields, parseDate } from "./page-dom.js";
@@ -22,7 +23,10 @@ const DEFAULT_PER_PAGE = 10;
  * What the submission object says. Source: the Canvas Submissions API (`workflow_state` is one of
  * submitted, unsubmitted, graded, pending_review; `late`, `missing`, `excused`, `score`).
  */
-function submissionStatus(submission: unknown): {
+function submissionStatus(
+  submission: unknown,
+  submissionTypes: unknown = [],
+): {
   status: AssignmentStatus;
   score?: number;
 } {
@@ -37,7 +41,11 @@ function submissionStatus(submission: unknown): {
     case "pending_review":
       return { status: "submitted" };
     case "unsubmitted":
-      return { status: "not_started" };
+      // Work handed in on paper, or with nothing to hand in, is never submitted online.
+      return Array.isArray(submissionTypes) &&
+        submissionTypes.some((type) => type === "on_paper" || type === "none")
+        ? { status: "unknown" }
+        : { status: "not_started" };
     default:
       return { status: "unknown" };
   }
@@ -69,7 +77,7 @@ function fromAssignments(items: unknown[], page: PageParserInput, courseId: stri
     const title = str(item.name);
     const ref = kindAndId(item);
     if (!title || !ref || item.published === false) continue;
-    const { status, score } = submissionStatus(item.submission);
+    const { status, score } = submissionStatus(item.submission, item.submission_types);
     const dueAt = parseDate(str(item.due_at));
     const points = num(item.points_possible);
     const href = ownPageLink(str(item.html_url), page.url);
@@ -202,13 +210,17 @@ export function readCanvasJson(page: PageParserInput): PageParserResult<Assignme
 
   const warnings: string[] = [];
   const perPage = Number(url.searchParams.get("per_page")) || DEFAULT_PER_PAGE;
-  if (value.length >= perPage) {
-    const next = new URL(url.href);
+  const more = value.length >= perPage;
+  if (more) {
+    // Never repeat a token the address carried back into the bot's view.
+    const next = new URL(withoutLinkSecrets(url.href));
     next.searchParams.set("page", String(Number(url.searchParams.get("page") || 1) + 1));
     warnings.push(
       `Only this page of ${value.length} is read. Open ${next.href} and sync it for the rest.`,
     );
   }
   if (!readings.length) warnings.push("No assignments were found in this list.");
-  return { readings, warnings, listFound: true };
+  const firstPage = Number(url.searchParams.get("page") || 1) === 1;
+  // The planner and to-do lists leave work out by date; only a course's own list is whole.
+  return { readings, warnings, listFound: true, listComplete: !!courseId && firstPage && !more };
 }

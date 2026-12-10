@@ -152,6 +152,19 @@ describe("readMoodle timeline block", () => {
     });
     expect(result.warnings.join(" ")).toMatch(/Show more/);
   });
+
+  // Moodle 5.0 event-list-item.mustache: the event is in the link title and the line under it.
+  it("skips an opens event named only in its title and event line, and reads the course after it", () => {
+    const page = `<body id="page-my-index" class="path-my"><div data-region="timeline"><div data-region="event-list-wrapper">
+<div data-region="event-list-content-date" data-timestamp="1796706000"><h4>Tuesday, 8 December</h4></div>
+<div data-region="event-list-item"><small class="text-nowrap">23:59</small><h5 class="event-name"><a href="/mod/assign/view.php?id=61" title="Essay 6 is due">Essay 6</a></h5><small class="mb-0">Assignment is due · Sample Course 101</small></div>
+<div data-region="event-list-item"><small class="text-nowrap">08:00</small><h5 class="event-name"><a href="/mod/assign/view.php?id=62" title="Essay 7 opens">Essay 7</a></h5><small class="mb-0">Assignment opens · Sample Course 101</small></div>
+</div></div></body>`;
+    const result = read(page, "/my/");
+    expect(result.readings).toMatchObject([
+      { title: "Essay 6", courseName: "Sample Course 101", dueAt: "2026-12-09T04:59:00.000Z" },
+    ]);
+  });
 });
 
 describe("Moodle page selection", () => {

@@ -7,6 +7,9 @@ import { courseFields, parseDate } from "./page-dom.js";
 export const BLACKBOARD_CALENDAR_PATH = /^\/learn\/api\/public\/v1\/calendars\/items\/?$/;
 const DAY_MS = 86_400_000;
 
+const CALENDAR_REFUSED =
+  "Blackboard refused this address without its own app token. Read the course's Grades or Calendar page on screen and save it with save_assignments.";
+
 /**
  * The address of a course's due dates in Blackboard's public Calendar API, which also covers
  * Learn Ultra. Source: Blackboard's "calendar apis" guide: `since` and `until` are ISO times at
@@ -31,6 +34,9 @@ export function readBlackboardCalendar({
   const { value, error } = jsonBody(document);
   const results = (value as { results?: unknown } | undefined)?.results;
   if (error || !Array.isArray(results)) {
+    const status = (value as { status?: unknown } | undefined)?.status;
+    // The public API wants an OAuth token a signed-in tab does not send.
+    if (status === 401 || status === 403) return { readings: [], warnings: [CALENDAR_REFUSED] };
     return {
       readings: [],
       warnings: [error ?? "The page is not a Blackboard calendar list."],
@@ -44,7 +50,8 @@ export function readBlackboardCalendar({
     const title = typeof entry.title === "string" ? entry.title.trim() : "";
     if (entry.type !== "GradebookColumn" || !id || !title) continue;
     const course = typeof entry.calendarName === "string" ? entry.calendarName.trim() : "";
-    const dueAt = parseDate(typeof entry.end === "string" ? entry.end : String(entry.start ?? ""));
+    const when = typeof entry.end === "string" ? entry.end : entry.start;
+    const dueAt = typeof when === "string" ? parseDate(when) : undefined;
     readings.push({
       platform: "blackboard",
       externalId: `calendar:${id}`,

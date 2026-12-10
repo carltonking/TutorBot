@@ -15,7 +15,17 @@ export type PageParserInput = {
  * `listFound` says the page was an assignment list, even an empty one, so
  * reading it counts toward the sync covering the site; a sign-in or home page is not.
  */
-export type PageParserResult<R> = { readings: R[]; warnings: string[]; listFound?: boolean };
+export type PageParserResult<R> = {
+  readings: R[];
+  warnings: string[];
+  listFound?: boolean;
+  /**
+   * The page is a course's whole list, on one page with nothing after it: work it leaves out is
+   * no longer on that list. Never set for a calendar, timeline or to-do view, which leave out
+   * work by date.
+   */
+  listComplete?: boolean;
+};
 
 /** An element's visible text with runs of whitespace collapsed to single spaces. */
 export function text(element: Element | null | undefined): string {

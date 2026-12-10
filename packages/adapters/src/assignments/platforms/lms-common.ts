@@ -168,7 +168,7 @@ export function jsonBody(document: Document): { value?: unknown; error?: string 
       typeof body.error === "string" ||
       typeof body.status === "number"
     ) {
-      return { error: SIGN_IN_WARNING };
+      return { value, error: SIGN_IN_WARNING };
     }
   }
   return { value };

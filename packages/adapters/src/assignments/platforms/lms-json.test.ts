@@ -203,6 +203,19 @@ const calendarUrl =
   "https://learn.school.example/learn/api/public/v1/calendars/items?courseId=_9_1&type=GradebookColumn";
 
 describe("Blackboard calendar JSON", () => {
+  it("reads an item whose date is not text as having no date", async () => {
+    const item = { type: "GradebookColumn", id: 1, title: "X", start: { toString: 1 } };
+    const result = await read(JSON.stringify({ results: [item] }), calendarUrl, "blackboard");
+    expect(result?.readings).toMatchObject([{ title: "X" }]);
+    expect(result?.readings[0]?.dueAt).toBeUndefined();
+  });
+
+  it("sends a refusal for want of an app token to the page on screen", async () => {
+    const refused = { status: 401, message: "Bearer token is missing or invalid" };
+    const result = await read(JSON.stringify(refused), calendarUrl, "blackboard");
+    expect(result?.warnings).toEqual([expect.stringContaining("save it with save_assignments")]);
+  });
+
   it("reads graded calendar items and skips other types", async () => {
     const result = await read(JSON.stringify(calendar), calendarUrl, "blackboard");
     expect(result?.platform).toBe("blackboard");
@@ -220,12 +233,7 @@ describe("Blackboard calendar JSON", () => {
     expect((await read('{"results":[]}', calendarUrl, "other"))?.platform).toBe("blackboard");
   });
 
-  it("asks for sign-in on a refusal and warns about an empty window or a next page", async () => {
-    expect(
-      (
-        await read('{"status":401,"message":"Unauthorized"}', calendarUrl, "blackboard")
-      )?.warnings.join(" "),
-    ).toMatch(/Sign in/);
+  it("warns about an empty window or a next page", async () => {
     expect((await read('{"results":[]}', calendarUrl, "blackboard"))?.warnings.join(" ")).toMatch(
       /No graded items/,
     );

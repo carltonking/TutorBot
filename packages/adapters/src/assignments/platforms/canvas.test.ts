@@ -210,6 +210,14 @@ describe("readCanvas grades page", () => {
     expect(readings[2]).toMatchObject({ status: "excused", type: "quiz" });
   });
 
+  // grade_summary.html.erb puts the tooltip and screen reader text before the grade in its cell.
+  it("reads EX after the cell's tooltip and screen reader text as excused", () => {
+    const cell =
+      '<span class="tooltip"><span class="grade"><span class="tooltip_wrap"><span class="tooltip_text score_teaser">Click to test a different score</span></span><span class="screenreader-only">Click to test a different score</span>EX</span></span>';
+    const { readings } = read(grades.replace(">EX<", `>${cell}<`));
+    expect(readings[2]).toMatchObject({ status: "excused" });
+  });
+
   it("falls back to the table text when the embedded data is unreadable", () => {
     const { readings } = read(
       grades.replace(/<script>.*?<\/script>/, "<script>window.ENV = {oops</script>"),
@@ -269,6 +277,18 @@ describe("Canvas page selection", () => {
         })
       )?.platform,
     ).toBe("canvas");
+  });
+
+  it("keeps what a site saved as other lists as other, never as Canvas work", async () => {
+    const result = await readAssignmentPage({
+      ...base,
+      url: "https://lms.school.example/courses/7/assignments",
+      savedAs: "other",
+    });
+    expect(result?.readings.length).toBeGreaterThan(0);
+    expect(new Set(result?.readings.map((reading) => reading.platform))).toEqual(
+      new Set(["other"]),
+    );
   });
 
   it("does not read an unrelated page on a saved other site", async () => {

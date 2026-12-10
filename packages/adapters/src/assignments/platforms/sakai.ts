@@ -52,6 +52,16 @@ export function readSakai({
   timeZone,
 }: PageParserInput): PageParserResult<AssignmentReading> {
   const table = document.querySelector(SAKAI_LIST_SELECTOR);
+  // A site with no assignments shows an info banner in place of the table. Only a site saved as
+  // Sakai reaches here without the table, and only its tool pages are lists.
+  if (!table && /\/tool\//.test(url.pathname) && document.querySelector(".sak-banner-info")) {
+    return {
+      readings: [],
+      warnings: ["No assignments were found in this list."],
+      listFound: true,
+      listComplete: true,
+    };
+  }
   if (!table) {
     return {
       readings: [],
@@ -92,9 +102,12 @@ export function readSakai({
     });
   }
   const warnings = unreadableDeadlines(unreadable);
-  if (document.querySelector(".sakai-table-pagerContainer a, .sakai-table-pagerContainer select")) {
+  const paged = !!document.querySelector(
+    ".sakai-table-pagerContainer a, .sakai-table-pagerContainer select",
+  );
+  if (paged) {
     warnings.push("Only this page of the list is read. Show every assignment or read each page.");
   }
   if (!readings.length) warnings.push("No assignments were found in this list.");
-  return { readings, warnings, listFound: true };
+  return { readings, warnings, listFound: true, listComplete: !paged };
 }

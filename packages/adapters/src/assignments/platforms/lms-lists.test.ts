@@ -15,6 +15,16 @@ const sakaiPage = (rows: string, extra = "") =>
 const sakaiUrl = "https://sakai.school.example/portal/site/s1/tool/t1";
 
 describe("Sakai assignments list", () => {
+  it("counts a site with no assignments, shown as a banner, as an empty list", async () => {
+    const result = await readAssignmentPage({
+      ...base,
+      html: `<html><head><title>Assignments - Sample Site</title></head><body><div class="sakai-table-pagerContainer"></div><div class="sak-banner-info">There are currently no assignments at this location.</div></body></html>`,
+      url: sakaiUrl,
+      savedAs: "sakai",
+    });
+    expect(result).toMatchObject({ readings: [], listFound: true });
+  });
+
   it("reads title, id, status, score and the due date, and drops session parameters", async () => {
     const html = sakaiPage(
       sakaiRow("aaaaaaaa-1111", "Essay 1", "Not Started", "-", "Dec 8, 2026 11:59 pm") +

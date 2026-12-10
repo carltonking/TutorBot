@@ -182,11 +182,12 @@ export function readBrightspace({
   if (skipped) warnings.push(`${skipped} unavailable assignment rows were skipped.`);
   // The pager is there even for a list that fits on one page.
   const pager = document.querySelector('select[name^="gridFolders_sl_pg"]');
-  if (pager && pager.querySelectorAll("option").length > 1) {
+  const paged = !!pager && pager.querySelectorAll("option").length > 1;
+  if (paged) {
     warnings.push(
       "Only this page is read. For longer lists, choose 200 per page and read each remaining page.",
     );
   }
   if (!readings.length) warnings.push("No accessible assignments were found on this page.");
-  return { readings, warnings, listFound: true };
+  return { readings, warnings, listFound: true, listComplete: !paged };
 }

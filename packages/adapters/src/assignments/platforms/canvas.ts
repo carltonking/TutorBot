@@ -209,7 +209,13 @@ function readGrades({ document, url, now, timeZone }: PageParserInput, course: C
     const dueAt = envDue ?? lmsDate(dueText, now, timeZone);
     if (!dueAt && /\d/.test(dueText)) unreadable++;
 
-    const scoreText = text(row.querySelector("td.assignment_score"));
+    const scoreCell = row.querySelector("td.assignment_score")?.cloneNode(true) as
+      | Element
+      | undefined;
+    // The grade cell starts with a tooltip and screen reader text before the grade itself.
+    for (const hidden of scoreCell?.querySelectorAll(".tooltip_text, .screenreader-only") ?? [])
+      hidden.remove();
+    const scoreText = text(scoreCell);
     const excused = /^EX\b/.test(scoreText) || submission?.excused === true;
     const parsed = parseScore(scoreText);
     const whole = scoreText.match(/^\s*(\d+(?:\.\d+)?)/);
@@ -299,5 +305,5 @@ export function readCanvas(page: PageParserInput): PageParserResult<AssignmentRe
       ? !!document.querySelector("table#grades_summary")
       : readings.length > 0 ||
         /No assignments in this group/i.test(document.body?.textContent ?? "");
-  return { readings, warnings: warnings.slice(0, 20), listFound };
+  return { readings, warnings: warnings.slice(0, 20), listFound, listComplete: listFound };
 }

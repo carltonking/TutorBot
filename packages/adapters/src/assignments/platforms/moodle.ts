@@ -193,9 +193,12 @@ function readTimeline({ document, url, timeZone }: PageParserInput): Part {
     const link = node.querySelector('a[href*="/mod/"]');
     const found = moduleLink(link?.getAttribute("href"), url);
     const name = text(link);
-    // "X opens" and "X closes" events are not deadlines; only "is due" ones are kept.
+    // "X opens" and "X closes" events are not deadlines; only "is due" ones are kept. Moodle 4
+    // and later put the event in the link's title and the line under it, not the link text.
+    const event = [name, link?.getAttribute("title") ?? "", text(node.querySelector("small.mb-0"))];
     const title = name.replace(/\s+is due$/i, "");
-    if (!found || !name || /\s(?:opens|opened|closes)$/i.test(name)) continue;
+    if (!found || !name || event.some((words) => /\b(?:opens|opened|closes|closed)\b/i.test(words)))
+      continue;
     const words = [...node.querySelectorAll("small, a")].map(text).join(" ");
     const clock = words.match(
       /\b(\d{1,2}):(\d{2})\s*([AaPp])\.?[Mm]\.?|\b([01]?\d|2[0-3]):([0-5]\d)\b/,
@@ -207,7 +210,8 @@ function readTimeline({ document, url, timeZone }: PageParserInput): Part {
       dueAt = hour === undefined ? undefined : zonedWallTime({ ...day, hour, minute }, timeZone);
     }
     if (!dueAt) unreadable++;
-    const course = text(node.querySelector("small.mb-0"));
+    // "Assignment is due · Intro to Biology": the course follows the event words.
+    const course = text(node.querySelector("small.mb-0")).split(" · ").at(-1) ?? "";
     const href = viewLink(link?.getAttribute("href"), url);
     readings.push({
       platform: "moodle",
@@ -268,5 +272,10 @@ export function readMoodle(page: PageParserInput): PageParserResult<AssignmentRe
       : readTimeline(page);
   const warnings = [...part.warnings, ...unreadableDeadlines(part.unreadable)];
   if (!part.readings.length) warnings.push("No assignments were found on this page.");
-  return { readings: part.readings, warnings: warnings.slice(0, 20), listFound: true };
+  return {
+    readings: part.readings,
+    warnings: warnings.slice(0, 20),
+    listFound: true,
+    listComplete: isIndex,
+  };
 }

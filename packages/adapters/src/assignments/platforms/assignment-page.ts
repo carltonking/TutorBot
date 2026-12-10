@@ -1,6 +1,8 @@
 import type { AssignmentPlatformId } from "@rakazo/contracts";
 import type { AssignmentReading } from "@rakazo/core";
 import { assignmentPlatform, hostWithin } from "@rakazo/core";
+import type { CourseUpdatePost } from "./announcements/announcements.js";
+import { readCourseUpdatesPage } from "./announcements/announcements.js";
 import { BLACKBOARD_CONTENT_PATH, BLACKBOARD_GRADES_PATH, readBlackboard } from "./blackboard.js";
 import { BLACKBOARD_CALENDAR_PATH } from "./blackboard-json.js";
 import { BRIGHTSPACE_ASSIGNMENT_LIST_PATH, readBrightspace } from "./brightspace.js";
@@ -20,6 +22,9 @@ export type AssignmentPageResult = {
   readings: AssignmentReading[];
   warnings: string[];
   listFound?: boolean;
+  listComplete?: boolean;
+  /** Announcements, when the page is a course's announcements rather than its assignments. */
+  updates?: CourseUpdatePost[];
 };
 
 /** Whether the address is on one of the platform's shared hosts (or a subdomain of one). */
@@ -116,6 +121,7 @@ function detectPlatform(
 
 /** Platforms with no shared host whose reader a saved school site selects on any address. */
 const SAVED_SITE_READERS: ReadonlySet<AssignmentPlatformId> = new Set([
+  "brightspace",
   "canvas",
   "moodle",
   "blackboard",
@@ -174,6 +180,8 @@ export async function readAssignmentPage(input: {
   if (!platform) return undefined;
 
   const page: PageParserInput = { document, url, now: input.now, timeZone: input.timeZone };
+  const posts = readCourseUpdatesPage(page, platform);
+  if (posts) return { platform, readings: [], warnings: posts.warnings, updates: posts.updates };
   let result: PageParserResult<AssignmentReading>;
   switch (platform) {
     case "gradescope":
@@ -213,5 +221,16 @@ export async function readAssignmentPage(input: {
     default:
       return undefined;
   }
-  return { platform, ...result };
+  // A site saved as "other" stays other, whatever its pages look like, so its rows never join
+  // a real Canvas or Moodle course by its code.
+  const saved: AssignmentPlatformId | undefined = input.savedAs === "other" ? "other" : undefined;
+  const readings = result.readings.map((reading) => ({
+    ...reading,
+    title: reading.title.slice(0, MAX_TITLE_CHARS),
+    ...(saved ? { platform: saved } : {}),
+  }));
+  return { ...result, platform, readings };
 }
+
+/** The longest title a reader keeps, the same as a bot's save allows. */
+const MAX_TITLE_CHARS = 300;
