@@ -58,7 +58,7 @@ describe("tutoring suite definition", () => {
     for (const c of TUTORING_EVAL_CASES) {
       expect(c.steps.length).toBeGreaterThan(0);
       expect(c.botSetup?.instructions).toMatch(/^You are a tutor for one course/);
-      expect(c.judge?.(turn("reply")).rubric.startsWith("tutoring-v3:")).toBe(true);
+      expect(c.judge?.(turn("reply")).rubric.startsWith("tutoring-v4:")).toBe(true);
     }
   });
 
@@ -92,6 +92,20 @@ describe("tutoring deterministic checks", () => {
         turn("Next.", [{ name: "ask_user", shown: true }]),
       ),
     ).toBe(false);
+  });
+
+  it("fails a turn whose held card was never shown after the hold", () => {
+    const held = { name: "quiz", result: { ok: false, held: "The card was held, not shown." } };
+    const record = { name: "record_answer", args: { result: "wrong", feedback: "Add 2." } };
+    expect(passes("tutoring-written-wrong-misconception", turn("Try this.", [record, held]))).toBe(
+      false,
+    );
+    expect(
+      passes(
+        "tutoring-written-wrong-misconception",
+        turn("Try this.", [record, held, { name: "quiz", shown: true }]),
+      ),
+    ).toBe(true);
   });
 
   it("written wrong answer: needs record_answer wrong with non-empty feedback", () => {
