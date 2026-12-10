@@ -32,6 +32,10 @@ export function feedbackOwedRefusal(concept: string): string {
   return `First give your verdict on their answer about ${concept}: call record_answer with the result and feedback, which the card shows them. If they said they do not know what something in it means, call explain_first instead and explain it.`;
 }
 
+export function reactBeforeQuizRefusal(concept: string): string {
+  return `They just answered your question on ${concept}. Before a new question, tell them in words how their answer went and why, building on what they did, then ask.`;
+}
+
 export function explanationOwedRefusal(about: string | null): string {
   const what = about ? ` ${about}` : " what they asked about";
   return `The learner asked you to explain${what}. Explain its terms and ideas in plain words with a concrete example and end your turn so they can reply; nothing new can be asked until they have.`;

@@ -72,6 +72,9 @@ why, and brings ideas back on later days so they stick.
   help." when you got there with a hint. Until a result is recorded the tutor cannot ask another
   question. It may record a question as skipped only if you have written nothing since it was
   asked, and a skipped question shows no verdict.
+- **The tutor answers your answer before its next question.** After you answer, a new quiz card
+  is refused until the tutor has written to you in the chat that turn, so a card never arrives
+  with no word on how you did.
 - **"Explain this" holds the next question.** Every quiz card has "Explain this first", and on
   the web every tutor message has an "Explain this" button. Tap either, or answer a question
   card by saying you do not know what something in it means ("I'm not familiar with that", "what

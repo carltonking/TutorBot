@@ -97,6 +97,20 @@ function threadOf(ctx: RunContext) {
   return ctx.source.conversationThreadId ?? ctx.run.threadId;
 }
 
+/** Words the learner can already see from this turn, before the card. */
+function spokeThisTurn(ctx: RunContext): boolean {
+  const { reply } = ctx.state;
+  return [reply.assembled, reply.currentTextSegment, reply.assistantTurnText].some(
+    (text) => text.trim() !== "",
+  );
+}
+
+/**
+ * Answers this turn recorded, by reply, for the concept the learner should hear about in words
+ * before the next question. A verdict on a question asked in plain text shows on no card at all.
+ */
+const recordedThisTurn = new WeakMap<RunContext["state"]["reply"], string>();
+
 async function signal(ctx: RunContext, shown: { threadId: string; seq: number } | undefined) {
   if (shown) await ctx.deps.events.notify(shown.threadId, shown.seq);
 }
@@ -168,6 +182,10 @@ export const teachingTools: ToolHandlers = {
         purpose === "diagnostic" ? await countBotDiagnosticsSince(prisma, scope, streakSince) : 0,
       teachFirst: learner.teachFirst,
       ...(similar ? { similar: similar.label } : {}),
+      spokeThisTurn: spokeThisTurn(ctx),
+      ...(recordedThisTurn.has(ctx.state.reply)
+        ? { recordedThisTurn: recordedThisTurn.get(ctx.state.reply) }
+        : {}),
     });
     if (refused) return call.finish({ error: refused });
     if (
@@ -235,6 +253,7 @@ export const teachingTools: ToolHandlers = {
         now: at,
       });
       await signal(ctx, settled.shown);
+      if (result !== "skipped") recordedThisTurn.set(ctx.state.reply, awaiting.conceptLabel);
       return call.finish({
         ok: true,
         concept: awaiting.conceptLabel,
@@ -257,6 +276,7 @@ export const teachingTools: ToolHandlers = {
         learner.timeZone,
       ),
     );
+    recordedThisTurn.set(ctx.state.reply, recorded.concept.label);
     return call.finish({
       ok: true,
       concept: recorded.concept.label,
