@@ -2185,6 +2185,9 @@ model Assignment {
   points           Float?
   /// The assignment's own page on its platform.
   url              String?
+  /// The list it was last read on (assignmentListKey), so only a whole read of that list that
+  /// leaves it out reports it gone. Null for a save from no list page.
+  listKey          String?
   firstSeenAt      DateTime         @default(now())
   lastSeenAt       DateTime
   lastSyncedAt     DateTime
@@ -2283,6 +2286,10 @@ model AssignmentSync {
   lastSyncedAt DateTime?
   /// Each site the sync covers and when a run last read it (AssignmentSyncSites).
   sites        Json?
+  /// The lists a run read whole, one page with nothing after it, and when (AssignmentSyncLists).
+  lists        Json?
+  /// When a run's early report was last sent back to read what it left, so a run is sent back once.
+  bouncedAt    DateTime?
   /// The runs a day of the schedule whose cost the student was last told, so it is told once.
   costNotedRuns Int?
   createdAt    DateTime  @default(now())

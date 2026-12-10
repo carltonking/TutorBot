@@ -1,7 +1,7 @@
-import { REMINDER_LEADS } from "@rakazo/core";
+import { REMINDER_LEADS, withoutLinkSecrets } from "@rakazo/core";
 import type { PrismaClient } from "../database/client.js";
 import { JsonColumnMismatchError, reportJsonColumnOnce } from "../database/json-column.js";
-import { storedAssignmentSyncSites } from "./assignment-sync-sites.js";
+import { listsReadSince, storedAssignmentSyncLists } from "./assignment-sync-sites.js";
 import type { AssignmentOwner } from "./assignments.js";
 
 /** What a class update reads and writes; a transaction client in practice. */
@@ -49,6 +49,7 @@ const ASSIGNMENT = {
   platform: true,
   title: true,
   url: true,
+  listKey: true,
   type: true,
   dueAt: true,
   status: true,
@@ -118,27 +119,21 @@ export async function loadClassAudience(db: ClassUpdateDb, owner: AssignmentOwne
 export type ClassAudience = Awaited<ReturnType<typeof loadClassAudience>>;
 
 /**
- * The last finished sync, for telling work gone from a list apart from a site never read: when it
- * started and the platforms it read since. Nothing while a sync is still running or none read.
+ * The last finished sync, for telling work gone from a list apart from a list never read: when it
+ * started and the lists it read whole since. Nothing while a sync is still running or none read.
  */
 async function finishedSyncReads(db: ClassUpdateDb, owner: AssignmentOwner) {
   const row = await db.assignmentSync.findUnique({
     where: { spaceId_userId: owner },
-    select: { id: true, state: true, startedAt: true, sites: true },
+    select: { id: true, state: true, startedAt: true, lists: true },
   });
   if (!row?.startedAt || (row.state !== "done" && row.state !== "partial")) return null;
   try {
-    const startedAt = row.startedAt;
-    const platforms = storedAssignmentSyncSites(row)
-      .filter(
-        (site) =>
-          site.lastSyncedAt !== null && Date.parse(site.lastSyncedAt) >= startedAt.getTime(),
-      )
-      .map((site) => site.platform);
-    return { startedAt, platforms: new Set(platforms) };
+    const lists = listsReadSince(storedAssignmentSyncLists(row), row.startedAt, true);
+    return { startedAt: row.startedAt, lists };
   } catch (error) {
     if (!(error instanceof JsonColumnMismatchError)) throw error;
-    reportJsonColumnOnce("Sync sites unreadable; no work is reported removed", error.row);
+    reportJsonColumnOnce("Sync lists unreadable; no work is reported removed", error.row);
     return null;
   }
 }
@@ -150,8 +145,12 @@ export async function loadClassUpdateState(db: ClassUpdateDb, owner: AssignmentO
     select: { id: true, name: true, code: true, tutorBotId: true, tutorManual: true },
     orderBy: { name: "asc" },
   });
-  const assignments = await db.assignment.findMany({ where: owner, select: ASSIGNMENT });
-  const updates = await db.courseUpdate.findMany({ where: owner, select: COURSE_UPDATE });
+  const assignments = shownLinks(
+    await db.assignment.findMany({ where: owner, select: ASSIGNMENT }),
+  );
+  const updates = shownLinks(
+    await db.courseUpdate.findMany({ where: owner, select: COURSE_UPDATE }),
+  );
   const lastSync = await finishedSyncReads(db, owner);
   return {
     courses,
@@ -241,19 +240,25 @@ export async function markCourseUpdatesTold(
   }
 }
 
+/** Rows whose links show without the session parts a link saved before cleaning may carry. */
+function shownLinks<T extends { url: string | null }>(rows: T[]): T[] {
+  return rows.map((row) => (row.url ? { ...row, url: withoutLinkSecrets(row.url) } : row));
+}
+
 /** One assignment with its course and notice, for a reminder; null when it is not the owner's. */
-export function loadReminderAssignment(
+export async function loadReminderAssignment(
   db: Pick<PrismaClient, "assignment">,
   owner: AssignmentOwner,
   assignmentId: string,
 ) {
-  return db.assignment.findFirst({
+  const row = await db.assignment.findFirst({
     where: { ...owner, id: assignmentId },
     select: {
       ...ASSIGNMENT,
       course: { select: { id: true, name: true, code: true, tutorBotId: true } },
     },
   });
+  return row && shownLinks([row])[0]!;
 }
 
 /**
@@ -264,14 +269,19 @@ export const MISSED_REMINDER_PREFIX = "missed:";
 const MISSED_REMINDER_MARKS = REMINDER_LEADS.map(({ key }) => `${MISSED_REMINDER_PREFIX}${key}`);
 
 /** Reminders that came due late and wait for the student's catch-up message. */
-export function loadMissedReminders(db: Pick<PrismaClient, "assignment">, owner: AssignmentOwner) {
-  return db.assignment.findMany({
-    where: { ...owner, notice: { remindedLeads: { hasSome: MISSED_REMINDER_MARKS } } },
-    select: {
-      ...ASSIGNMENT,
-      course: { select: { id: true, name: true, code: true, tutorBotId: true } },
-    },
-  });
+export async function loadMissedReminders(
+  db: Pick<PrismaClient, "assignment">,
+  owner: AssignmentOwner,
+) {
+  return shownLinks(
+    await db.assignment.findMany({
+      where: { ...owner, notice: { remindedLeads: { hasSome: MISSED_REMINDER_MARKS } } },
+      select: {
+        ...ASSIGNMENT,
+        course: { select: { id: true, name: true, code: true, tutorBotId: true } },
+      },
+    }),
+  );
 }
 
 /** The course a tutor manages for the student, with its assignments and posts, for its turn. */
@@ -302,5 +312,10 @@ export async function loadTutorClass(
       select: { lastSyncedAt: true },
     }),
   ]);
-  return { course, assignments, posts, lastSyncedAt: sync?.lastSyncedAt ?? null };
+  return {
+    course,
+    assignments: shownLinks(assignments),
+    posts: shownLinks(posts),
+    lastSyncedAt: sync?.lastSyncedAt ?? null,
+  };
 }

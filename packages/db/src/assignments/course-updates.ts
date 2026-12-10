@@ -18,6 +18,8 @@ export interface CourseUpdateReading {
   postedAt?: Date;
   /** When the page says it was last edited, so an edit reads as a change. */
   editedAt?: Date;
+  /** The post's text as a reader found it, only to tell an edit when the page gives no edit date. */
+  body?: string;
 }
 
 type CourseUpdateDb = Pick<PrismaClient, "assignmentCourse" | "courseUpdate">;
@@ -29,13 +31,14 @@ export function courseUpdateSourceKey(reading: CourseUpdateReading): string {
   return `title:${reading.kind}:${reading.title.trim().toLowerCase()}`;
 }
 
-/** A digest of the version the page shows, when it says when it was edited; else none. */
+/**
+ * A digest of the version the page shows: by when it says it was edited, else by its text when a
+ * reader read it; else none.
+ */
 function fingerprint(reading: CourseUpdateReading): string | null {
-  if (!reading.editedAt) return null;
-  return createHash("sha256")
-    .update(`${reading.title}\n${reading.editedAt.toISOString()}`)
-    .digest("hex")
-    .slice(0, 32);
+  const version = reading.editedAt?.toISOString() ?? reading.body;
+  if (!version) return null;
+  return createHash("sha256").update(`${reading.title}\n${version}`).digest("hex").slice(0, 32);
 }
 
 /** The student's course the reading names, by code or by name; undefined when none is saved. */
@@ -77,31 +80,39 @@ export async function saveCourseUpdateReadings(
       unknownCourses.add(reading.courseName);
       continue;
     }
+    const version = fingerprint(reading);
     const shown = {
       courseId,
       kind: reading.kind,
       title: reading.title,
       url: reading.url ?? null,
       ...(reading.postedAt ? { postedAt: reading.postedAt } : {}),
-      fingerprint: fingerprint(reading),
       lastSeenAt: now,
     };
+    // A post the bot saved by its link keeps that row once a reader finds it by its id too.
+    const sourceKey =
+      reading.externalId && reading.url
+        ? (
+            (await db.courseUpdate.findFirst({
+              where: { ...owner, platform: reading.platform, sourceKey: `url:${reading.url}` },
+              select: { sourceKey: true },
+            })) ?? { sourceKey: courseUpdateSourceKey(reading) }
+          ).sourceKey
+        : courseUpdateSourceKey(reading);
     await db.courseUpdate.upsert({
       where: {
-        spaceId_userId_platform_sourceKey: {
-          ...owner,
-          platform: reading.platform,
-          sourceKey: courseUpdateSourceKey(reading),
-        },
+        spaceId_userId_platform_sourceKey: { ...owner, platform: reading.platform, sourceKey },
       },
       create: {
         ...owner,
         platform: reading.platform,
-        sourceKey: courseUpdateSourceKey(reading),
+        sourceKey,
         firstSeenAt: now,
+        fingerprint: version,
         ...shown,
       },
-      update: shown,
+      // A save that can't tell the version (the bot's, with no edit date) keeps the one known.
+      update: { ...shown, ...(version ? { fingerprint: version } : {}) },
     });
     saved++;
   }

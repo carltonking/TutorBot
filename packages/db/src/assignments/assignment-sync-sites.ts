@@ -22,6 +22,42 @@ export const AssignmentSyncSites = z.array(
 );
 export type StoredSyncSite = z.infer<typeof AssignmentSyncSites>[number];
 
+/**
+ * `assignment_syncs.lists`: each list page a reader found (by assignmentListKey), when a run last
+ * read it, and whether that read saw the whole list: one page, with no next page after it.
+ */
+export const AssignmentSyncLists = z.array(
+  z.object({ key: z.string(), readAt: z.string().datetime(), complete: z.boolean() }),
+);
+export type StoredSyncList = z.infer<typeof AssignmentSyncLists>[number];
+
+/** A list read this long ago says nothing about the next sync; older entries are dropped. */
+const LIST_READ_KEPT_MS = 30 * 24 * 60 * 60_000;
+
+/** The stored list reads; a row in another shape is refused. */
+export function storedAssignmentSyncLists(row: { id: string; lists: unknown }) {
+  return readJsonColumn(
+    AssignmentSyncLists,
+    row.lists ?? [],
+    { table: "assignment_syncs", column: "lists", id: row.id },
+    "reject",
+  );
+}
+
+/** The lists read since `since`; with `complete`, only those read whole. */
+export function listsReadSince(
+  lists: readonly StoredSyncList[],
+  since: Date | null,
+  complete = false,
+): Set<string> {
+  return new Set(
+    lists
+      .filter((list) => Date.parse(list.readAt) >= (since?.getTime() ?? 0))
+      .filter((list) => !complete || list.complete)
+      .map((list) => list.key),
+  );
+}
+
 /** A site by its host and platform id, as `syncSiteFor` names it. */
 export type AssignmentSiteRef = Pick<StoredSyncSite, "host" | "platform">;
 
@@ -85,33 +121,79 @@ export function sameSyncSite(left: AssignmentSiteRef, right: AssignmentSiteRef):
   );
 }
 
-/** The run read this site: the sync row was claimed first, so it exists. */
+/**
+ * The run read this site, and the list page it read there when a reader found one: the sync row
+ * was claimed first, so it exists.
+ */
 export async function recordAssignmentSiteRead<Tx extends SyncTx>(
   prisma: Transactor<Tx>,
   owner: AssignmentOwner,
   site: AssignmentSiteRef,
   now: Date = new Date(),
+  list?: Pick<StoredSyncList, "key" | "complete">,
 ): Promise<void> {
   await prisma.$transaction(async (tx) => {
     await lockAssignmentSync(tx, owner);
     const row = await tx.assignmentSync.findUnique({
       where: { spaceId_userId: owner },
-      select: { id: true, sites: true },
+      select: { id: true, sites: true, lists: true },
     });
     if (!row) return;
     const sites = storedAssignmentSyncSites(row).filter((entry) => entry.host !== site.host);
     sites.push({ host: site.host, platform: site.platform, lastSyncedAt: now.toISOString() });
-    await tx.assignmentSync.update({ where: { id: row.id }, data: { sites } });
+    if (!list) {
+      await tx.assignmentSync.update({ where: { id: row.id }, data: { sites } });
+      return;
+    }
+    const kept = now.getTime() - LIST_READ_KEPT_MS;
+    const lists = storedAssignmentSyncLists(row).filter(
+      (entry) => entry.key !== list.key && Date.parse(entry.readAt) >= kept,
+    );
+    lists.push({ key: list.key, readAt: now.toISOString(), complete: list.complete });
+    await tx.assignmentSync.update({ where: { id: row.id }, data: { sites, lists } });
   });
+}
+
+/**
+ * The course a page or list address is in, where the address shows it: a "/courses/<id>" path
+ * or a Brightspace "ou" parameter. A list key is an address without its scheme.
+ */
+function courseOfAddress(address: string): string | undefined {
+  const full = URL.canParse(address) ? address : `https://${address}`;
+  if (!URL.canParse(full)) return undefined;
+  const url = new URL(full);
+  const host = url.hostname.replace(/^www\./, "");
+  const path = url.pathname.match(/^\/courses\/(\d+)/)?.[1];
+  if (path) return `${host}/courses/${path}`;
+  const ou = url.searchParams.get("ou");
+  if (url.pathname.startsWith("/d2l/") && ou) return `${host}/ou/${ou}`;
+  return undefined;
 }
 
 type RecentRow = {
   courseId: string;
   platform: string;
   url: string | null;
+  listKey: string | null;
   lastSeenAt: Date;
   course: { name: string };
 };
+
+/**
+ * Whether the run read the row's course list: it saw the row, read the list the row was last on,
+ * or read a list in the row's course (an empty list, or one the row's work has dropped off).
+ */
+function rowListRead(
+  row: RecentRow,
+  since: Date | null,
+  lists: ReadonlySet<string>,
+  courses: ReadonlySet<string>,
+): boolean {
+  if (row.lastSeenAt.getTime() >= (since?.getTime() ?? 0)) return true;
+  if (row.listKey && lists.has(row.listKey)) return true;
+  const course = row.url ? courseOfAddress(row.url) : undefined;
+  return course !== undefined && courses.has(course);
+}
 
 /** Whether a saved assignment came from this site: its platform, and its link on the site. */
 function siteHolds(site: AssignmentSiteRef, row: RecentRow): boolean {
@@ -126,12 +208,23 @@ function siteHolds(site: AssignmentSiteRef, row: RecentRow): boolean {
   );
 }
 
-/** The courses seen on a site lately, each read this run when one of its assignments was. */
-function siteCourses(site: AssignmentSiteRef, rows: readonly RecentRow[], since: Date | null) {
+/**
+ * The courses seen on a site lately, each read this run when one of its assignments was or a list
+ * of it was found (see rowListRead).
+ */
+function siteCourses(
+  site: AssignmentSiteRef,
+  rows: readonly RecentRow[],
+  since: Date | null,
+  lists: ReadonlySet<string>,
+) {
+  const listCourses = new Set(
+    [...lists].map(courseOfAddress).filter((course) => course !== undefined),
+  );
   const courses = new Map<string, SiteCourse>();
   for (const row of rows.filter((candidate) => siteHolds(site, candidate))) {
     const seen = row.lastSeenAt.toISOString();
-    const read = row.lastSeenAt.getTime() >= (since?.getTime() ?? 0);
+    const read = rowListRead(row, since, lists, listCourses);
     const course = courses.get(row.courseId);
     if (!course) {
       courses.set(row.courseId, { name: row.course.name, lastSyncedAt: seen, link: row.url, read });
@@ -164,7 +257,7 @@ export async function assignmentSyncCoverage(
   const [row, rows] = await Promise.all([
     tx.assignmentSync.findUnique({
       where: { spaceId_userId: owner },
-      select: { id: true, sites: true, startedAt: true },
+      select: { id: true, sites: true, lists: true, startedAt: true },
     }),
     tx.assignment.findMany({
       where: { ...owner, lastSeenAt: { gte: new Date(now.getTime() - RECENT_COURSE_MS) } },
@@ -172,6 +265,7 @@ export async function assignmentSyncCoverage(
         courseId: true,
         platform: true,
         url: true,
+        listKey: true,
         lastSeenAt: true,
         course: { select: { name: true } },
       },
@@ -179,9 +273,17 @@ export async function assignmentSyncCoverage(
   ]);
   const stored = row ? storedAssignmentSyncSites(row) : [];
   const since = row?.startedAt ?? null;
+  const lists = listsReadSince(row ? storedAssignmentSyncLists(row) : [], since);
+  // A site whose sign-in opens its courses on another platform (Cengage on WebAssign) is read
+  // when that platform is.
+  const readsFor = (site: AssignmentSiteRef) => (entry: StoredSyncSite) =>
+    sameSyncSite(site, entry) ||
+    (assignmentPlatform(site.platform as AssignmentPlatformId).opensOn ?? []).some((platform) =>
+      samePlatformFamily(platform, entry.platform),
+    );
   const lastRead = (site: AssignmentSiteRef) =>
     stored
-      .filter((entry) => sameSyncSite(site, entry))
+      .filter(readsFor(site))
       .reduce<string | null>(
         (last, entry) =>
           entry.lastSyncedAt && (!last || entry.lastSyncedAt > last) ? entry.lastSyncedAt : last,
@@ -194,7 +296,7 @@ export async function assignmentSyncCoverage(
     if (siteReadSince(entry, since) && !listed.some((seen) => sameSyncSite(seen, entry)))
       listed.push({ host: entry.host, platform: entry.platform });
   const sites = listed.map((site): CoveredSite => {
-    const courses = siteCourses(site, rows, since);
+    const courses = siteCourses(site, rows, since, lists);
     const newestSaved = courses.reduce<string | null>(
       (last, course) =>
         course.lastSyncedAt && (!last || course.lastSyncedAt > last) ? course.lastSyncedAt : last,

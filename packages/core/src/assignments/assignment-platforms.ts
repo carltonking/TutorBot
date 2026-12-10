@@ -15,6 +15,8 @@ export type AssignmentPlatform = {
   name: string;
   /** Hosts the platform serves every school from; a subdomain of one counts too. */
   hosts: readonly string[];
+  /** Platforms its sign-in opens courses on, so reading one of them is reading this site. */
+  opensOn?: readonly AssignmentPlatformId[];
 };
 
 export const ASSIGNMENT_PLATFORMS: readonly AssignmentPlatform[] = [
@@ -32,7 +34,7 @@ export const ASSIGNMENT_PLATFORMS: readonly AssignmentPlatform[] = [
   },
   { id: "webassign", name: "WebAssign", hosts: ["webassign.net"] },
   { id: "mindtap", name: "MindTap", hosts: ["cengage.com"] },
-  { id: "cengage", name: "Cengage", hosts: ["cengage.com"] },
+  { id: "cengage", name: "Cengage", hosts: ["cengage.com"], opensOn: ["webassign"] },
   {
     id: "pearson",
     name: "Pearson",
@@ -69,6 +71,8 @@ export const ASSIGNMENT_PLATFORMS: readonly AssignmentPlatform[] = [
   { id: "achieve", name: "Achieve", hosts: ["achieve.macmillanlearning.com"] },
   { id: "sapling", name: "Sapling Learning", hosts: ["saplinglearning.com"] },
   { id: "perusall", name: "Perusall", hosts: ["perusall.com"] },
+  { id: "prairielearn", name: "PrairieLearn", hosts: ["prairielearn.com", "prairielearn.org"] },
+  { id: "edstem", name: "Ed", hosts: ["edstem.org"] },
   { id: "other", name: "Other", hosts: [] },
 ];
 
@@ -205,7 +209,17 @@ const SECRET_QUERY_PARAMS = new Set([
   "x-amz-security-token",
   "x-goog-signature",
   "x-goog-credential",
+  "googleaccessid",
+  "oauth_signature",
+  "relaystate",
+  "pw",
+  "passwd",
+  "nonce",
+  "session_state",
 ]);
+
+/** A key, secret, signature or sign-in assertion, whatever the name is prefixed with. */
+const SECRET_PARAM_PART = /(?:^|[_-])(?:api[_-]?key|secret|signature|assertion|saml)/i;
 
 /** A session id some servers put in the path itself (";jsessionid=..."). */
 const PATH_SESSION = /;(?:jsessionid|sessionid|sid|phpsessid)=[^/;]*/gi;
@@ -219,20 +233,45 @@ function dropSessionParts(url: URL): boolean {
 }
 
 /**
- * A saved link without the login or session parts it may carry, for links saved before those
- * parts were dropped at save. Everything else in it stays as it was.
+ * Drops session-like parameters from a fragment that carries a query: an app route
+ * ("#/route?x=1"), or parameters a sign-in redirect leaves ("#access_token=..."). Says whether it
+ * dropped any.
+ */
+function dropHashSecrets(url: URL): boolean {
+  const hash = url.hash.slice(1);
+  const queryAt = hash.indexOf("?");
+  const query = queryAt >= 0 ? hash.slice(queryAt + 1) : hash.includes("=") ? hash : undefined;
+  if (query === undefined) return false;
+  const params = new URLSearchParams(query);
+  if (!dropSecretParams(params)) return false;
+  const kept = params.toString();
+  url.hash = queryAt >= 0 ? `${hash.slice(0, queryAt)}${kept ? `?${kept}` : ""}` : kept;
+  return true;
+}
+
+/**
+ * A saved link without the login or session parts it may carry in its path, query or fragment,
+ * for links saved before those parts were dropped at save. Everything else stays as it was.
  */
 export function withoutLinkSecrets(raw: string): string {
   if (!URL.canParse(raw)) return raw;
   const url = new URL(raw);
-  return dropSessionParts(url) ? url.href : raw;
+  const dropped = dropSessionParts(url);
+  return dropHashSecrets(url) || dropped ? url.href : raw;
 }
 
-/** Drops session-like parameters by their whole name ("assessmentId" and "itemKey" stay). */
+/**
+ * Drops session-like parameters by their whole name, or by a part that names a key, secret or
+ * signature ("client_secret", "X-Api-Key"); "assessmentId" and "itemKey" stay.
+ */
 function dropSecretParams(params: URLSearchParams): boolean {
   let dropped = false;
   for (const name of [...params.keys()]) {
-    if (SECRET_QUERY_PARAMS.has(name.toLowerCase()) || /token$/i.test(name)) {
+    if (
+      SECRET_QUERY_PARAMS.has(name.toLowerCase()) ||
+      /token$/i.test(name) ||
+      SECRET_PARAM_PART.test(name)
+    ) {
       params.delete(name);
       dropped = true;
     }
@@ -256,17 +295,29 @@ export function cleanAssignmentLink(
   if (!url || !hostWithin(url.hostname, host)) return undefined;
   let dropped = dropSessionParts(url);
   if (url.hash.startsWith("#/")) {
-    const queryAt = url.hash.indexOf("?");
-    if (queryAt >= 0) {
-      const params = new URLSearchParams(url.hash.slice(queryAt + 1));
-      if (dropSecretParams(params)) dropped = true;
-      const kept = params.toString();
-      url.hash = `${url.hash.slice(0, queryAt)}${kept ? `?${kept}` : ""}`;
-    }
+    if (dropHashSecrets(url)) dropped = true;
   } else {
     url.hash = "";
   }
   return { url: url.href, dropped };
+}
+
+/** Query parameters that pick a page, a sort or a view of a list rather than the list itself. */
+const LIST_VIEW_PARAMS = /^(?:page|per_page|pagesize|page_size|offset|start|limit|sort|order|_)$/i;
+
+/**
+ * The list a page shows, whichever page, sort or view of it: its host, path and the rest of its
+ * query, with session parts and the fragment dropped. Two reads of the same list give the same
+ * key, so an assignment remembers the list it was last read on.
+ */
+export function assignmentListKey(pageUrl: string): string | undefined {
+  if (!URL.canParse(pageUrl)) return undefined;
+  const url = new URL(withoutLinkSecrets(pageUrl));
+  const params = [...url.searchParams].filter(([name]) => !LIST_VIEW_PARAMS.test(name));
+  params.sort(([a, av], [b, bv]) => a.localeCompare(b) || av.localeCompare(bv));
+  const query = new URLSearchParams(params).toString();
+  const path = url.pathname.replace(/\/+$/, "") || "/";
+  return `${url.hostname.toLowerCase().replace(/^www\./, "")}${path}${query ? `?${query}` : ""}`;
 }
 
 /** The address {@link cleanAssignmentLink} keeps. */
@@ -311,6 +362,8 @@ export type AssignmentReading = {
    * part of its address.
    */
   linkShared?: boolean;
+  /** The list page it was read on (assignmentListKey); none for a save from no page. */
+  listKey?: string;
 };
 
 /** A course code as catalogs write it, such as "MATH-UA 122" or "CS 101". */

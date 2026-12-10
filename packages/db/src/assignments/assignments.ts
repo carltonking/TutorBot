@@ -56,6 +56,7 @@ export function assignmentSyncUpdate(
     ...(reading.score !== undefined ? { score: reading.score } : {}),
     ...(reading.points !== undefined ? { points: reading.points } : {}),
     ...(reading.url ? { url: reading.url } : {}),
+    ...(reading.listKey ? { listKey: reading.listKey } : {}),
     lastSeenAt: now,
     lastSyncedAt: now,
   };
@@ -83,6 +84,7 @@ export function assignmentSyncCreate(
     score: reading.score ?? null,
     points: reading.points ?? null,
     url: reading.url ?? null,
+    listKey: reading.listKey ?? null,
     firstSeenAt: now,
     lastSeenAt: now,
     lastSyncedAt: now,

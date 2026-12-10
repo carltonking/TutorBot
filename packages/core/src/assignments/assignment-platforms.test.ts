@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   assignmentCourseKey,
   assignmentDeepLink,
+  assignmentListKey,
   courseCodeIn,
   hostWithin,
   platformForPage,
@@ -81,6 +82,32 @@ describe("deep link source stability", () => {
     ).toBe("https://school.example.edu/a?course=3#top");
     expect(withoutLinkSecrets("https://school.example.edu/a?course=3")).toBe(
       "https://school.example.edu/a?course=3",
+    );
+  });
+
+  it("drops keys, secrets, signatures and sign-in assertions, in the query or the fragment", () => {
+    for (const name of ["api_key", "apikey", "client_secret", "oauth_signature", "SAMLResponse"])
+      expect(withoutLinkSecrets(`https://school.example.edu/a?${name}=S&course=3`)).toBe(
+        "https://school.example.edu/a?course=3",
+      );
+    expect(withoutLinkSecrets("https://school.example.edu/a#/route?access_token=S&x=1")).toBe(
+      "https://school.example.edu/a#/route?x=1",
+    );
+    expect(withoutLinkSecrets("https://school.example.edu/a#access_token=S")).toBe(
+      "https://school.example.edu/a",
+    );
+  });
+
+  it("keys a list by its address, whichever page or sort of it", () => {
+    expect(
+      assignmentListKey(
+        "https://www.lms.example.edu/d2l/lms/dropbox/user/folders_list.d2l?page=2&ou=7&token=S",
+      ),
+    ).toBe(assignmentListKey("https://lms.example.edu/d2l/lms/dropbox/user/folders_list.d2l?ou=7"));
+    expect(
+      assignmentListKey("https://lms.example.edu/d2l/lms/quizzing/user/quizzes_list.d2l?ou=7"),
+    ).not.toBe(
+      assignmentListKey("https://lms.example.edu/d2l/lms/dropbox/user/folders_list.d2l?ou=7"),
     );
   });
 

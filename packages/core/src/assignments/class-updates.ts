@@ -18,6 +18,7 @@ export const CLASS_CHANGE_KINDS = [
   "submitted",
   "renamed",
   "removed",
+  "relisted",
 ] as const;
 export type ClassChangeKind = (typeof CLASS_CHANGE_KINDS)[number];
 
@@ -153,12 +154,13 @@ export function classChange(
     if (assignment.gone || !open) return undefined;
     // A newly added site's old open work is history; only what is still current is news.
     if (!assignment.dueAt || assignment.dueAt > now) return "new";
-    if (assignment.status === "missing") return "new";
+    // First seen already missing: news, but as missing work, never as new work.
+    if (assignment.status === "missing") return "missing";
     return recentlyPastDue(assignment, now) ? "late" : undefined;
   }
   if (assignment.gone) return notice.listed === false ? undefined : "removed";
   // Listed again after the student heard it was removed.
-  if (notice.listed === false) return open ? "new" : undefined;
+  if (notice.listed === false) return open ? "relisted" : undefined;
   if (!assignment.done && assignment.status === "missing" && notice.status !== "missing")
     return "missing";
   if (
@@ -214,6 +216,7 @@ const CHANGE_ORDER: readonly ClassChangeKind[] = [
   "due_removed",
   "due_added",
   "new",
+  "relisted",
   "removed",
   "renamed",
   "submitted",
@@ -307,14 +310,22 @@ export function siteText(text: string): string {
   const line = text
     // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is removed
     .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ")
+    // Direction overrides and isolates can make a title read as something else.
+    .replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "")
     .replace(/\s+/g, " ")
     .trim();
   return line.length > SITE_TEXT_MAX ? `${line.slice(0, SITE_TEXT_MAX - 1)}…` : line;
 }
 
-/** Text from a school site, shown as itself in Markdown on one line. */
+/**
+ * Text from a school site, shown as itself in Markdown on one line. A web address in it stays
+ * plain text, never a link the site chose: "://" and "www." are escaped so nothing autolinks it.
+ */
 export function markdownText(text: string): string {
-  return siteText(text).replace(/([\\`*_[\]<>#|~!])/g, "\\$1");
+  return siteText(text)
+    .replace(/([\\`*_[\]<>#|~!])/g, "\\$1")
+    .replace(/:\/\//g, "\\://")
+    .replace(/\bwww\./gi, (match) => `${match.slice(0, 3)}\\.`);
 }
 
 /** A site's web address when it is one, else null. */
@@ -377,7 +388,7 @@ function changeLine({ kind, assignment, previousTitle }: ClassChange, zone: stri
     case "regraded":
       return `Grade changed: ${title}, ${score}`;
     case "missing":
-      return `Marked missing: ${title}`;
+      return due ? `Marked missing: ${title}, due ${due}` : `Marked missing: ${title}`;
     case "late":
       return due ? `Past due: ${title}, was due ${due}` : `Past due: ${title}`;
     case "submitted":
@@ -386,6 +397,8 @@ function changeLine({ kind, assignment, previousTitle }: ClassChange, zone: stri
       return `Renamed: ${markdownText(previousTitle ?? "")}, now ${title}`;
     case "removed":
       return `No longer listed: ${title}`;
+    case "relisted":
+      return due ? `Listed again: ${title}, due ${due}` : `Listed again: ${title}`;
   }
 }
 

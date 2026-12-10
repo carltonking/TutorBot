@@ -29,6 +29,7 @@ const CHANGE_LABELS: Record<ClassChangeKind, string> = {
   submitted: "submitted",
   renamed: "renamed",
   removed: "no longer listed",
+  relisted: "listed again",
 };
 
 const POST_LABELS: Record<CourseUpdateKind, string> = {
