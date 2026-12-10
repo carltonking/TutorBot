@@ -6,6 +6,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.27] - 2026-12-09
+
+### Added
+
+- The chat column grows with the window, and a tutor's math is drawn at a readable size: equations on their own line are displayed full size, and fractions in a sentence are drawn larger.
+- Course announcements on Canvas, Brightspace and Moodle are read without the model and passed on as class updates.
+- Work that returns to a course list says "Listed again", and first-seen missing work says "Marked missing" with its due date.
+- PrairieLearn and Ed count as homework platforms.
+
+### Changed
+
+- Typing "I'm not familiar with…" into a question card makes the tutor explain before asking anything new, and a tutor cannot ask a question card during a lesson.
+- An answer right only with help shows "Right, with help."
+- A verdict no longer repeats "Correct" or "Not quite", and answered quizzes keep full-contrast text.
+- The sync's cost note uses what your recent runs actually cost.
+
+### Fixed
+
+- Opening TutorBot after a hidden launch at login shows its window.
+- Quiz questions saved by the previous release pass the learner's row policy.
+- "No longer listed" is said only when a course's whole list was read.
+- A course with an empty list, and a Cengage login that opens on WebAssign, count as read.
+- Canvas excused work, Moodle timeline events, empty Sakai sites and Blackboard refusals are read correctly.
+- Sign-in secrets in links (API keys, SAML responses, tokens) are removed, and web addresses in titles are no longer links.
+- Previews, notifications and search show math as plain text instead of LaTeX.
+
 ## [0.17.26] - 2026-12-09
 
 ### Added

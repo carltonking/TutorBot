@@ -83,7 +83,7 @@ Shipped versions 0.17.12 to 0.17.15 for the demo:
 
 ### Dashboard sync · December 8 to 9
 
-Shipped versions 0.17.17 to 0.17.26:
+Shipped versions 0.17.17 to 0.17.27:
 - **Self-updating Dashboard:** it syncs every 2 hours and when opened if a sync is due, signing in with the logins the Counselor saved and asking only when a site needs Duo, a CAPTCHA or a login it doesn't have.
 - **Google and SSO sites:** a site signed in to with Google or the school's SSO is saved by its address only, and the Counselor hands over its browser when it needs the student to sign in.
 - **Sync fixes:** web pages are read directly on a Mac again, the Dashboard fills in where the Counselor reads the screen, slow pages are tried again instead of skipped, announcements that list several assignments are saved separately, and the sync's report names each site as synced, skipped or failed.
