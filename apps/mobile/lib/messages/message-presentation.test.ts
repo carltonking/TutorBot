@@ -12,7 +12,6 @@ import {
   isCenteredAgentEvent,
   messageHasInlineControls,
   messagePresentationSegments,
-  plainMathText,
   quotableMessageSegments,
   threadCardWidth,
 } from "./message-presentation";
@@ -383,15 +382,4 @@ it("takes a quiz's explain-first request out of its answer options", () => {
       ],
     }),
   ).toEqual({ actions: [{ id: "choice-1", label: "Three" }], explainFirst: true });
-});
-
-it("reads formulas as plain symbols", () => {
-  expect(plainMathText("Take $\\frac{1}{2}$ of $x^{2} + y_{n}$")).toBe("Take 1/2 of x² + y_n");
-  expect(plainMathText("$$\\frac{a+b}{c}\\cdot\\sqrt{x}$$")).toBe("(a+b)/c⋅√(x)");
-  expect(plainMathText("$a \\le b \\ne \\pm\\infty \\to \\pi$")).toBe("a ≤ b ≠ ±∞ → π");
-  expect(plainMathText("$\\left(x^{k}\\right)\\,$")).toBe("(x^k)");
-});
-
-it("leaves prices and plain text as written", () => {
-  expect(plainMathText("It costs $5 and $6.")).toBe("It costs $5 and $6.");
 });

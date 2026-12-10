@@ -6,6 +6,7 @@ import {
   escapeSearchWildcards,
   extractLinksFromText,
   matchesSearchQuery,
+  plainMathText,
   snippetAroundMatch,
 } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
@@ -441,12 +442,15 @@ function pushMessageHits(
   for (const block of blocks) {
     if (block.kind !== "text") continue;
     const text = block.text;
+    // A snippet reads formulas as symbols, unless the search was for the formula's own source.
+    const readable = plainMathText(text);
+    const snippetText = matchesSearchQuery(ctx.query, readable) ? readable : text;
     if (matchesSearchQuery(ctx.query, text)) {
       ctx.push({
         kind: "message",
         ...destination,
         title,
-        snippet: snippetAroundMatch(text, ctx.query),
+        snippet: snippetAroundMatch(snippetText, ctx.query),
         messageId: ctx.messageId,
         seq: ctx.seq,
       });
@@ -458,7 +462,7 @@ function pushMessageHits(
           kind: "link",
           ...destination,
           title: url,
-          snippet: snippetAroundMatch(text, ctx.query),
+          snippet: snippetAroundMatch(snippetText, ctx.query),
           messageId: ctx.messageId,
           seq: ctx.seq,
           url,

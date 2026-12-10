@@ -1,7 +1,7 @@
 import { MenuView } from "@expo/ui/community/menu";
 import { useLingui } from "@lingui/react/macro";
 import { BOT_INSTRUCTIONS_MAX_LENGTH, QUIZ_EXPLAIN_FIRST_ACTION_ID } from "@rakazo/contracts";
-import { resolveAskChoice } from "@rakazo/core";
+import { plainMathText, quizVerdictFeedback, resolveAskChoice } from "@rakazo/core";
 import { routineApprovalActionLabel } from "@rakazo/i18n/routine-approval";
 import { typeScale } from "@rakazo/ui-tokens";
 import { useState } from "react";
@@ -19,7 +19,6 @@ import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import type { AskAction } from "../../lib/cards/ask-action-label";
 import { askActionLabel } from "../../lib/cards/ask-action-label";
-import { plainMathText } from "../../lib/messages/message-presentation";
 import { native, useResolvedAppearance } from "../../lib/native/native";
 import { NativeActionButton } from "../native/native-action-button";
 import { NativeSymbol } from "../native/native-symbol";
@@ -82,6 +81,7 @@ export function AskActions({
   const tokens = mobileTokens();
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const feedback = verdict ? plainMathText(quizVerdictFeedback(verdict)) : "";
   const [draft, setDraft] = useState(instructions ?? "");
   const submitting = pendingAction !== null;
   const always = routineUpdate && actions.some((action) => action.id === "always");
@@ -267,10 +267,8 @@ export function AskActions({
                     ? t`Not quite. The answer is ${plainMathText(verdict.answer)}.`
                     : t`Not quite.`}
           </Text>
-          {verdict.explanation ? (
-            <Text style={{ ...typeScale.body, color: tokens.foreground }}>
-              {plainMathText(verdict.explanation)}
-            </Text>
+          {feedback ? (
+            <Text style={{ ...typeScale.body, color: tokens.foreground }}>{feedback}</Text>
           ) : null}
         </View>
       ) : null}

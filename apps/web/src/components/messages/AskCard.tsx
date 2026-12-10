@@ -12,6 +12,7 @@ import {
   isApprovalAskBlock,
   isQuestionAskBlock,
   isSecretAskBlock,
+  quizVerdictFeedback,
   receiptItems,
   resolveAskChoice,
   selectedAskActionLabel,
@@ -186,7 +187,6 @@ function PromptAskCard({
   const [error, setError] = useState<string | null>(null);
   const submitting = pendingAction !== null;
   const answered = block.status === "answered" || acceptedAnswer !== undefined;
-  const answeredQuestion = answered && isQuestionAskBlock(block);
   const displayedAnswer = block.status === "answered" ? block.answer : acceptedAnswer;
   const approvalActions = isApprovalAskBlock(block) ? block.actions : undefined;
   // The import option opens the importer instead of answering, so it has no place once answered.
@@ -304,14 +304,12 @@ function PromptAskCard({
         "w-full min-w-0 px-5 py-4",
         // A question takes its frame's width, so a quiz lines up with the tutor's replies.
         routineUpdate ? "max-w-md" : !isQuestionAskBlock(block) && "max-w-xl",
-        answeredQuestion && !collapsed && "opacity-50 [&_button:disabled]:opacity-100",
       )}
     >
       <div
         className={cn(
           "text-body-lg leading-[1.5] text-foreground",
           routineUpdate && "font-semibold",
-          collapsed && "text-muted-foreground",
         )}
       >
         {block.instructionUpdate ? (
@@ -570,6 +568,7 @@ function QuizVerdict({
 }) {
   const { t } = useLingui();
   const { answer, correct, corrected } = verdict;
+  const feedback = quizVerdictFeedback(verdict);
   const [disputed, setDisputed] = useState(false);
   const [sending, setSending] = useState(false);
   // A corrected verdict is the tutor's own second look, so there is nothing left to dispute.
@@ -604,11 +603,11 @@ function QuizVerdict({
             <Trans>Not quite.</Trans>
           )}
         </span>
-        {verdict.explanation ? (
+        {feedback ? (
           <>
             {" "}
             <span className="text-foreground">
-              <MathText>{verdict.explanation}</MathText>
+              <MathText>{feedback}</MathText>
             </span>
           </>
         ) : null}

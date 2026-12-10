@@ -519,6 +519,31 @@ it("shows the verdict, the right option and why as soon as a quiz pick is judged
   );
 });
 
+it("does not repeat the verdict when the feedback opens with it", async () => {
+  await render({
+    ...quizCard,
+    status: "answered",
+    answer: "choice-1",
+    quizVerdict: { correct: false, answer: "", explanation: "Not quite: count again." },
+  });
+  expect(container.querySelector('[data-testid="quiz-verdict"]')!.textContent).toBe(
+    "Not quite. Count again.",
+  );
+});
+
+it("keeps an answered quiz's question and pick at full contrast", async () => {
+  await render({
+    ...quizCard,
+    status: "answered",
+    answer: "choice-1",
+    quizVerdict: { correct: false, answer: "Four", explanation: "Two plus two is four." },
+  });
+  const card = container.querySelector('[data-testid="question-card"]')!;
+  expect(card.classList.contains("opacity-50")).toBe(false);
+  expect(card.firstElementChild!.classList.contains("text-muted-foreground")).toBe(false);
+  expect(card.firstElementChild!.classList.contains("text-foreground")).toBe(true);
+});
+
 it("announces the verdict as a status", async () => {
   await render({
     ...quizCard,
@@ -1298,19 +1323,18 @@ it("draws a payment's order as a receipt in place of the text detail", async () 
   expect(container.textContent).toContain("Read from the page, not checked");
 });
 
-it("takes a written answer to a plain question and dims it after answering", async () => {
+it("takes a written answer to a plain question and then shows no answer box", async () => {
   const block: AskBlock = { kind: "ask", text: "Which city?", status: "pending" };
   const onAnswer = vi.fn(async () => undefined);
   await render(block, undefined, onAnswer);
-  const card = () => container.querySelector('[data-testid="question-card"]');
   expect(container.querySelectorAll("button")).toHaveLength(1);
-  expect(card()?.classList.contains("opacity-50")).toBe(false);
   await type("Your answer", "Paris");
   await act(async () => button("Send")?.click());
   expect(onAnswer).toHaveBeenCalledWith("Paris");
-  expect(card()?.classList.contains("opacity-50")).toBe(true);
+  expect(container.querySelector('[data-testid="ask-answer"]')?.textContent).toBe("Paris");
+  expect(container.querySelector("input")).toBeNull();
   await render({ ...block, status: "answered", answer: "Paris" }, undefined, undefined, true);
-  expect(card()?.classList.contains("opacity-50")).toBe(true);
+  expect(container.querySelector("input")).toBeNull();
   expect(container.textContent).not.toContain("Paris");
 });
 

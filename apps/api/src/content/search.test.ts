@@ -304,3 +304,29 @@ it("finds text stored beside entries that are not blocks, in a bot chat and in a
     { kind: "message", groupId: "g-1", messageId: "message-2", seq: 4 },
   ]);
 });
+
+it("shows a message's formulas as symbols unless the search was for their source", async () => {
+  const text = "Does $\\sum_{n=1}^\\infty \\frac{1}{n}$ converge?";
+  const snippet = async (query: string) => {
+    const { prisma } = fixture(0);
+    prisma.$queryRaw.mockImplementation(async (sql: Prisma.Sql) =>
+      sql.text.includes('b.id AS "botId"')
+        ? [
+            {
+              id: "message-1",
+              threadId: "thread-1",
+              seq: 3,
+              blocks: [{ kind: "text", text }],
+              botId: "bot-1",
+              botName: "Bot",
+            },
+          ]
+        : [],
+    );
+    const [hit] = await querySpaceSearch(prisma as never, actor, query);
+    return hit?.snippet;
+  };
+
+  expect(await snippet("converge")).toBe("Does Σₙ₌₁^∞ 1/n converge?");
+  expect(await snippet("frac")).toBe(text);
+});

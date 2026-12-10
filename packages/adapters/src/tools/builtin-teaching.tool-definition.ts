@@ -16,7 +16,7 @@ const feedback = {
   minLength: MIN_FEEDBACK_LENGTH,
   maxLength: QUIZ_EXPLANATION_MAX_LENGTH,
   description:
-    "What you tell them about this answer, shown on its card: whether it was right and why, in one or two sentences.",
+    "What you tell them about this answer, shown on its card under the verdict: why it was right or wrong, in one or two sentences. The card already says whether it was right, so do not open by repeating that.",
 } as const;
 
 /** Offered only to a course tutor. */

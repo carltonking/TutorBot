@@ -540,12 +540,24 @@ describe("math in previews", () => {
     expect(plainTextFromMarkdown("Correct. Choosing $u=x$ makes $du = dx$.")).toBe(
       "Correct. Choosing u=x makes du = dx.",
     );
-    expect(plainTextFromMarkdown("Area:\n\n$$\n\\int_0^1 x^2 dx\n$$")).toBe(
-      "Area: \\int_0^1 x^2 dx",
-    );
+    expect(plainTextFromMarkdown("Area:\n\n$$\n\\int_0^1 x^2 dx\n$$")).toBe("Area: ∫₀¹ x² dx");
     expect(plainTextFromMarkdown("Tuition is $5 and $10 more.")).toBe(
       "Tuition is $5 and $10 more.",
     );
     expect(plainTextFromMarkdown("Run `echo $x$`")).toBe("Run echo $x$");
+  });
+
+  it("previews a tutor's math as readable symbols instead of LaTeX", () => {
+    expect(
+      plainTextFromMarkdown(
+        "Does $\\sum_{n=1}^\\infty \\frac{(-1)^{n-1}}{n}$ converge? **Hint:** compare with $\\int_1^\\infty \\frac{dx}{x}$.",
+      ),
+    ).toBe("Does Σₙ₌₁^∞ ((-1)ⁿ⁻¹)/n converge? Hint: compare with ∫₁^∞ dx/x.");
+    expect(
+      plainTextFromMarkdown(
+        "Its definition is\n$z = \\frac{\\lambda_{\\text{obs}} - \\lambda_{\\text{em}}}{\\lambda_{\\text{em}}}$\nwhere \\(a = \\sqrt{2}\\) and \\[\\theta \\approx 30^\\circ\\]",
+      ),
+    ).toBe("Its definition is z = (λ_(obs) - λₑₘ)/λₑₘ where a = √2 and θ ≈ 30°");
+    expect(plainTextFromMarkdown("Costs \\$5 or $x_1$, not \\$6.")).toBe("Costs $5 or x₁, not $6.");
   });
 });

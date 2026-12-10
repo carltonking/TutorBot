@@ -1,4 +1,5 @@
 import { decodeHtmlEntities } from "@rakazo/contracts";
+import { plainMathText } from "./plain-math.js";
 
 const PAYLOAD_MARK = "\uE000";
 /**
@@ -49,6 +50,8 @@ export function plainTextFromMarkdown(
         : `${lineStart}${heading} `,
   );
   text = takeInlineCode(text, stash);
+  // Math reads as plain symbols ("$\frac{1}{2}$" reads "1/2"), held apart from the markdown passes.
+  text = plainMathText(text, stash);
   text = takeEscapes(text, stash);
   // Autolinks may contain stashed escapes; flatten only those literal payloads.
   text = takeLinks(text)
@@ -69,11 +72,7 @@ export function plainTextFromMarkdown(
     .replace(/^\s*(?:\*\*[ \t]*\*\*|\*[ \t]+\*)\s*$/, "")
     .replace(/(\*\*)(?=\S)(.*?\S)\1/g, "$2")
     .replace(/(\*)(?=\S)([^*\n]*[^*\s])\1/g, "$2")
-    .replace(/~~(.*?)~~/g, "$1")
-    // Math previews as its source without delimiters: "$u=x^2$" reads "u=x^2". Inline math
-    // follows Pandoc (no space inside the dollars, no digit after the closer), so "$5 and $10"
-    // stays two amounts.
-    .replace(/\$\$([^$]+)\$\$|\$(?=\S)([^$\n]*?\S)\$(?!\d)/g, "$1$2");
+    .replace(/~~(.*?)~~/g, "$1");
   // Entities decode last, outside stashed code, so `&amp;` in code stays literal.
   // A decoded private-use mark becomes a literal-mark payload, never a token.
   text = text.replace(/[^\uE000]+/g, (part) =>
