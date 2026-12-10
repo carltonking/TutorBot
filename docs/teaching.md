@@ -72,13 +72,14 @@ why, and brings ideas back on later days so they stick.
   help." when you got there with a hint. Until a result is recorded the tutor cannot ask another
   question. It may record a question as skipped only if you have written nothing since it was
   asked, and a skipped question shows no verdict.
-- **The tutor answers your answer before its next question.** After you answer, a new quiz card
-  is refused until the tutor has written to you in the chat that turn, so a card never arrives
-  with no word on how you did.
+- **The tutor writes to you before its next question.** After you answer, a new quiz card is
+  refused until the tutor has written to you in the chat since your answer. The app checks that
+  it wrote, not what it wrote: whether those words say how you did is up to the model, while the
+  verdict itself is on the answer's card.
 - **"Explain this" holds the next question.** Every quiz card has "Explain this first", and on
   the web every tutor message has an "Explain this" button. Tap either, or answer a question
   card by saying you do not know what something in it means ("I'm not familiar with that", "what
-  does this mean?", also in Spanish and French), and the app refuses any new question until the
+  is redshift?", "idk what that is", also in Spanish and French), and the app refuses any new question until the
   tutor has replied and you have written back. The app recognizes only a short list of such
   phrasings; said another way, or in a chat message that is not an answer to a card, it is up to
   the tutor to record the request. A concept you asked about counts as not
@@ -92,7 +93,9 @@ why, and brings ideas back on later days so they stick.
   tutor saves that for all your tutors, and the app then refuses check questions on concepts not
   yet taught.
 - **Practice follows teaching, and checks are limited.** A practice question waits until the
-  tutor has taught the concept or you answered a check question on it correctly. A missed check
+  tutor has marked the concept taught or you answered a check question on it correctly. The tutor
+  can mark a concept taught only in a turn where it has written you an explanation since the last
+  one it marked; whether that explanation teaches well is up to the model. A missed check
   means the tutor has to teach before checking that concept again, there are at most three
   checks per concept, and at most three checks in a row before the tutor teaches something. A
   concept name that differs from an existing one by a letter or two is refused, so renaming
@@ -100,8 +103,10 @@ why, and brings ideas back on later days so they stick.
 - **Graded questions go through the quiz card.** During a lesson the tutor cannot ask anything
   through a question card except a quiz, and cannot ask anything while a verdict or explanation
   is owed. A question written only as plain text in a message is not something the app can tell
-  apart from "Does that make sense?", so whether such a question is graded and recorded depends
-  on the model.
+  apart from "Does that make sense?", so whether such a question is graded depends on the model.
+  When the tutor does grade your answer to one, the result is recorded like a card's, its next
+  question waits until it has written to you, and a dispute can correct it, but no card shows
+  that verdict: you hear it only in the tutor's words.
 - **Spaced review, by calendar day in your time zone.** Each concept has a review date. A correct
   answer on your own on a later calendar day pushes the next review further out: 1, 3, 7, 16,
   then 35 days. A review answered more than a quarter of its gap early does not count, and
