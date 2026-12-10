@@ -3,12 +3,13 @@
  */
 import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { Assignment, AssignmentCourse } from "@rakazo/contracts";
+import type { Assignment, AssignmentCourse, CourseGrade } from "@rakazo/contracts";
 import type { AssignmentTab, CourseSummary, DashboardStats, NextUpReason } from "@rakazo/core";
 import { dueDate, isOverdue, timeLeft } from "@rakazo/core";
 import {
   courseSubtitle,
   nextUpReasonLabel,
+  percentLabel,
   shortDate,
   timeLeftLabel,
 } from "@rakazo/i18n/assignments";
@@ -77,6 +78,7 @@ function CourseCard({ summary, onView }: { summary: CourseSummary; onView: () =>
             </p>
           )}
         </div>
+        {course.grade ? <CourseGradeLine grade={course.grade} /> : null}
         <Button variant="link" className="w-fit px-0" onClick={onView}>
           <Trans>View course assignments</Trans>
         </Button>
@@ -89,6 +91,32 @@ function CourseCard({ summary, onView }: { summary: CourseSummary; onView: () =>
         </span>
       </div>
     </Card>
+  );
+}
+
+/**
+ * "Current grade 91.4%", weighted as the syllabus says, and how much of the course is graded so
+ * far while some of it is not.
+ */
+function CourseGradeLine({ grade }: { grade: CourseGrade }) {
+  const percent = percentLabel(grade.percent, 1);
+  const graded = percentLabel(grade.gradedWeight, 0);
+  return (
+    <div className="text-body-sm" data-testid="course-grade">
+      <p className="flex items-baseline justify-between gap-3">
+        <span className="text-muted-foreground">
+          <Trans>Current grade</Trans>
+        </span>
+        <span className="font-medium tabular-nums text-foreground">
+          {grade.letter ? `${percent} (${grade.letter})` : percent}
+        </span>
+      </p>
+      {grade.gradedWeight < 99.95 ? (
+        <p className="text-caption text-muted-foreground">
+          <Trans>{graded} of the course graded</Trans>
+        </p>
+      ) : null}
+    </div>
   );
 }
 

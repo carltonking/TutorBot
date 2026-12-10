@@ -558,7 +558,7 @@ export const areas = [
         web: ["/app/assignments"],
         mobile: ["assignments", "assignment"],
         mobileGap:
-          "The phone lists assignments, shows one, opens its page, marks it done and starts a sync. Left to the web: editing minutes, priority and notes, the course cards, stat tiles, Next up, calendar and search, the sync on opening, and the link to the Counselor chat. The phone screen keeps to what a student needs on the move.",
+          "The phone lists assignments, shows one, opens its page, marks it done and starts a sync. Left to the web: editing minutes, priority and notes, the course cards with their grades, stat tiles, Next up, calendar and search, the sync on opening, and the link to the Counselor chat. The phone screen keeps to what a student needs on the move.",
         exact: [],
         status: "missing",
       },

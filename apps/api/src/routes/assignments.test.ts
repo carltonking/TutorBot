@@ -114,6 +114,28 @@ describe("assignments routes", () => {
     expect(json.sync).toMatchObject({ state: "never", counselorBotId: "counselor-1" });
   });
 
+  it("gives each course its current grade from the weights its syllabus gives", async () => {
+    const prisma = fakePrisma();
+    prisma.assignmentCourse.findMany.mockResolvedValue([
+      {
+        id: "c-1",
+        name: "Calculus II",
+        code: "MATH-UA 122",
+        term: "Fall 2026",
+        gradeWeights: {
+          source: { title: "Syllabus" },
+          categories: [
+            { label: "Homework", percent: 40, types: ["homework"] },
+            { label: "Exams", percent: 60, types: ["exam"] },
+          ],
+          savedAt: now.toISOString(),
+        },
+      },
+    ]);
+    const { json } = await rpc(prisma, "list", undefined);
+    expect(json.courses[0].grade).toEqual({ percent: 90, gradedWeight: 40, letter: null });
+  });
+
   it("saves only the student's own fields, on their own assignment", async () => {
     const prisma = fakePrisma();
     const { status } = await rpc(prisma, "update", {

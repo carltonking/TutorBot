@@ -283,3 +283,28 @@ it("offers Mark not done on done work and no row button on submitted work", asyn
   expect(document.querySelectorAll('[aria-label="Mark not done"]')).toHaveLength(1);
   expect(document.querySelectorAll('[aria-label="Mark done"]')).toHaveLength(0);
 });
+
+it("shows each course's current grade and how much of it is graded, with no tutor menu", async () => {
+  const course = { code: null, term: null, platforms: [] };
+  assignments.list.mockResolvedValue({
+    ...syncedDashboard([homework]),
+    courses: [
+      {
+        ...course,
+        id: "course-1",
+        name: "Calculus",
+        grade: { percent: 91.43, gradedWeight: 62.2, letter: "A-" },
+      },
+      { ...course, id: "course-2", name: "Physics", grade: null },
+    ],
+  } satisfies AssignmentDashboard);
+  await render(<AssignmentsPage />);
+
+  const [calculus, physics] = document.querySelectorAll('[data-testid="course-card"]');
+  expect(calculus?.querySelector('[data-testid="course-grade"]')?.textContent).toBe(
+    "Current grade91.4% (A-)62% of the course graded",
+  );
+  // Without syllabus weights there is no grade to show, rather than one made up.
+  expect(physics?.textContent).not.toContain("Current grade");
+  expect(calculus?.querySelector('[role="combobox"]')).toBeNull();
+});

@@ -13,7 +13,7 @@ export function storedGradeWeights(row: {
   id: string;
   gradeWeights: unknown;
 }): CourseGradeWeights | null {
-  if (row.gradeWeights === null) return null;
+  if (row.gradeWeights == null) return null;
   return readJsonColumn(
     CourseGradeWeightsSchema.nullable(),
     row.gradeWeights,

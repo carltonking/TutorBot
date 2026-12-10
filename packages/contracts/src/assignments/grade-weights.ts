@@ -43,14 +43,3 @@ export const CourseGradeWeightsSchema = z.object({
   savedAt: IsoDate,
 });
 export type CourseGradeWeights = z.infer<typeof CourseGradeWeightsSchema>;
-
-/** The student's current grade in a course, weighted as its syllabus says. */
-export const CourseGradeSchema = z.object({
-  /** The weighted average of the categories with graded work, out of 100. */
-  percent: z.number(),
-  /** How much of the course's weight has graded work, out of 100. */
-  gradedWeight: z.number(),
-  /** The letter for the percent, when the syllabus gives a scale. */
-  letter: z.string().nullable(),
-});
-export type CourseGrade = z.infer<typeof CourseGradeSchema>;

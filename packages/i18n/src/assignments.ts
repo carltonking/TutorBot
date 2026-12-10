@@ -148,6 +148,15 @@ export function fullDateTime(date: Date): string {
   return date.toLocaleString(locale(), { dateStyle: "full", timeStyle: "short" });
 }
 
+/** A percent out of 100 in the active language, such as "91.4%" with one decimal. */
+export function percentLabel(value: number, decimals: number): string {
+  return (value / 100).toLocaleString(locale(), {
+    style: "percent",
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
+}
+
 /** "December 2026" */
 export function monthYear(date: Date): string {
   return date.toLocaleDateString(locale(), { month: "long", year: "numeric" });

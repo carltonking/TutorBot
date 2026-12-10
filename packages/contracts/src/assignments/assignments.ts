@@ -109,6 +109,17 @@ export const AssignmentSchema = z.object({
 });
 export type Assignment = z.infer<typeof AssignmentSchema>;
 
+/** The student's current grade in a course, weighted as its syllabus says. */
+export const CourseGradeSchema = z.object({
+  /** The weighted average of the categories with graded work, out of 100. */
+  percent: z.number(),
+  /** How much of the course's weight has graded work, out of 100. */
+  gradedWeight: z.number(),
+  /** The letter for the percent, when the syllabus gives a scale. */
+  letter: z.string().nullable(),
+});
+export type CourseGrade = z.infer<typeof CourseGradeSchema>;
+
 export const AssignmentCourseSchema = z.object({
   id: Id,
   name: z.string(),
@@ -117,6 +128,8 @@ export const AssignmentCourseSchema = z.object({
   /** The term, such as "Fall 2026", when a platform shows one. */
   term: z.string().nullable(),
   platforms: z.array(z.object({ id: AssignmentPlatformId, name: z.string() })),
+  /** Null without syllabus weights or before any weighted work is graded. */
+  grade: CourseGradeSchema.nullable().optional(),
 });
 export type AssignmentCourse = z.infer<typeof AssignmentCourseSchema>;
 

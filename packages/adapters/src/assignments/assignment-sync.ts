@@ -28,6 +28,7 @@ import {
   assignmentSyncDailyCost,
   assignmentSyncGradeWeightsPrompt,
   assignmentSyncScheduleCostPrompt,
+  courseGrade,
   isOneShotRoutineCron,
   nextCronDate,
   syncSiteFor,
@@ -42,6 +43,7 @@ import {
   lockAssignmentSync,
   readJsonColumn,
   siteReadSince,
+  storedGradeWeights,
 } from "@rakazo/db";
 import {
   savedSchoolSite,
@@ -551,17 +553,20 @@ export function assignmentView(row: AssignmentRow): Assignment {
   };
 }
 
-/** A course card: its platforms are the ones its assignments came from. */
+/**
+ * A course card: its platforms are the ones its assignments came from, and its grade is weighted
+ * as its syllabus says.
+ */
 export function courseView(row: CourseRow, assignments: readonly Assignment[]): AssignmentCourse {
-  const platforms = [
-    ...new Set(assignments.filter((a) => a.courseId === row.id).map((a) => a.platform)),
-  ];
+  const work = assignments.filter((a) => a.courseId === row.id);
+  const platforms = [...new Set(work.map((a) => a.platform))];
   return {
     id: row.id,
     name: row.name,
     code: row.code,
     term: row.term,
     platforms: platforms.map((id) => ({ id, name: assignmentPlatformName(id) })),
+    grade: courseGrade(storedGradeWeights(row), work),
   };
 }
 
