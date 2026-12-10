@@ -2,6 +2,7 @@ import { COLLEGE_COUNSELOR_SPAWN_KEY } from "@rakazo/contracts";
 import {
   ASSIGNMENT_SYNC_ROUTINE_NAME,
   ASSIGNMENT_SYNC_ROUTINE_PROMPT,
+  assignmentSyncCostRisePrompt,
   assignmentSyncScheduleCostPrompt,
 } from "@rakazo/core";
 import { describe, expect, it, vi } from "vitest";
@@ -9,8 +10,15 @@ import { createRunExecutor } from "../runs/executor/executor.js";
 
 /** The Counselor's sync routine, due now, still holding a prompt an earlier release stored. */
 function scheduledSync(
-  sync: { state: string; runId: string | null; costNotedRuns?: number } | null = null,
+  sync: {
+    state: string;
+    runId: string | null;
+    costNotedRuns?: number;
+    costNotedUsd?: number | null;
+  } | null = null,
   crons = ["0 */2 * * *"],
+  /** The model cost each of the routine's completed runs recorded. */
+  runCosts: number[] = [],
 ) {
   const scheduledAt = new Date(Date.now() - 1_000);
   const routine = {
@@ -47,9 +55,16 @@ function scheduledSync(
       findFirst: vi.fn(async ({ where }: { where: { id?: string } }) =>
         where.id === "sync-now-run" ? { status: "running" } : null,
       ),
-      findMany: vi.fn(async () => []),
+      findMany: vi.fn(async ({ where }: { where: { status?: unknown } }) =>
+        where.status === "completed" ? runCosts.map((_, index) => ({ id: `done-${index}` })) : [],
+      ),
       findUnique: vi.fn(async () => null),
       create: vi.fn(async () => ({ id: "scheduled-run", taskId: "task-1" })),
+    },
+    usageRecord: {
+      findMany: vi.fn(async () =>
+        runCosts.map((costUsd, index) => ({ runId: `done-${index}`, costUsd })),
+      ),
     },
     task: { create: vi.fn(async () => ({ id: "task-1" })) },
     assignmentSync: {
@@ -117,7 +132,58 @@ describe("a scheduled assignment sync", () => {
       }),
     });
     expect(tx.assignmentSync.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({ update: { costNotedRuns: 48 } }),
+      expect.objectContaining({
+        update: { costNotedRuns: 48, costNotedUsd: expect.closeTo(48 * 0.23, 6) },
+      }),
+    );
+  });
+
+  it("tells the student again, with the figure they heard, once runs cost half as much again", async () => {
+    // Told about $5.52 a day; the last runs cost $1.07, $1.28 and $1.44.
+    const { wake, tx } = scheduledSync(
+      { state: "done", runId: null, costNotedRuns: 48, costNotedUsd: 5.52 },
+      ["*/30 * * * *"],
+      [1.07, 1.28, 1.44],
+    );
+    await wake();
+    expect(tx.task.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        prompt: ASSIGNMENT_SYNC_ROUTINE_PROMPT + assignmentSyncCostRisePrompt(48, 1.28, 5.52),
+      }),
+    });
+    expect(tx.assignmentSync.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        update: { costNotedRuns: 48, costNotedUsd: expect.closeTo(48 * 1.28, 6) },
+      }),
+    );
+  });
+
+  it("compares a schedule noted before figures were kept with the estimate the Counselor quotes", async () => {
+    const { wake, tx } = scheduledSync(
+      { state: "done", runId: null, costNotedRuns: 48, costNotedUsd: null },
+      ["*/30 * * * *"],
+      [1.28],
+    );
+    await wake();
+    expect(tx.task.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        prompt: ASSIGNMENT_SYNC_ROUTINE_PROMPT + assignmentSyncCostRisePrompt(48, 1.28, 48 * 0.23),
+      }),
+    });
+  });
+
+  it("says nothing when the measured cost is under half as much again as the figure heard", async () => {
+    const { wake, tx } = scheduledSync(
+      { state: "done", runId: null, costNotedRuns: 48, costNotedUsd: 10 },
+      ["*/30 * * * *"],
+      [0.3],
+    );
+    await wake();
+    expect(tx.task.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ prompt: ASSIGNMENT_SYNC_ROUTINE_PROMPT }),
+    });
+    expect(tx.assignmentSync.upsert).not.toHaveBeenCalledWith(
+      expect.objectContaining({ update: expect.objectContaining({ costNotedRuns: 48 }) }),
     );
   });
 

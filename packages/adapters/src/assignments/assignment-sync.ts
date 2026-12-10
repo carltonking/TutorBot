@@ -23,6 +23,7 @@ import {
   ASSIGNMENT_SYNC_ROUTINE_PROMPT,
   ASSIGNMENT_SYNC_RUN_COST_USD,
   assignmentPlatformName,
+  assignmentSyncCostRisePrompt,
   assignmentSyncDailyCost,
   assignmentSyncScheduleCostPrompt,
   isOneShotRoutineCron,
@@ -175,25 +176,44 @@ export async function measuredSyncRunCost(
 }
 
 /**
- * Records that the student heard what this schedule costs, so neither the schedule tool nor a
- * scheduled run tells them again until it changes.
+ * Records what the student heard this schedule costs a day, so neither the schedule tool nor a
+ * scheduled run tells them again until the schedule changes or the cost rises well above it.
  */
 export async function noteAssignmentSyncCost(
   prisma: Pick<PrismaClient, "assignmentSync">,
   owner: AssignmentOwner,
   runsPerDay: number,
+  dailyUsd: number,
 ): Promise<void> {
+  const noted = { costNotedRuns: runsPerDay, costNotedUsd: dailyUsd };
   await prisma.assignmentSync.upsert({
     where: { spaceId_userId: owner },
-    create: { ...owner, costNotedRuns: runsPerDay },
-    update: { costNotedRuns: runsPerDay },
+    create: { ...owner, ...noted },
+    update: noted,
   });
+}
+
+/** How many times the figure the student heard the measured daily cost must reach to be told again. */
+export const SYNC_COST_RISE_RETOLD = 1.5;
+
+/**
+ * The daily cost the student last heard for this schedule: the figure noted with it, or, for a
+ * schedule noted without one or never noted, the estimate the Counselor quotes for it.
+ */
+function toldDailyCost(
+  row: { costNotedRuns: number | null; costNotedUsd: number | null } | null,
+  runsPerDay: number,
+): number {
+  return row?.costNotedRuns === runsPerDay && row.costNotedUsd != null
+    ? row.costNotedUsd
+    : runsPerDay * ASSIGNMENT_SYNC_RUN_COST_USD;
 }
 
 /**
  * What a scheduled sync run adds to its task once: the daily cost of a schedule that runs more
  * often than the default and whose cost the student has not heard, such as one set before the
- * schedule tool gave costs. Empty otherwise.
+ * schedule tool gave costs; or the cost again once the measured runs cost half as much again as
+ * the figure the student last heard. Empty otherwise.
  */
 export async function assignmentSyncCostReminder(
   tx: Pick<PrismaClient, "assignmentSync" | "run" | "usageRecord">,
@@ -202,10 +222,17 @@ export async function assignmentSyncCostReminder(
   from = new Date(),
 ): Promise<string> {
   const runs = cronRunsPerDay(routine.crons, routine.timezone, from);
-  if (runs <= ASSIGNMENT_SYNC_DEFAULT_RUNS_PER_DAY) return "";
-  if ((await getAssignmentSync(tx, owner))?.costNotedRuns === runs) return "";
-  await noteAssignmentSyncCost(tx, owner, runs);
-  return assignmentSyncScheduleCostPrompt(runs, await measuredSyncRunCost(tx, routine.id));
+  if (!runs) return "";
+  const row = await getAssignmentSync(tx, owner);
+  const unheard = runs > ASSIGNMENT_SYNC_DEFAULT_RUNS_PER_DAY && row?.costNotedRuns !== runs;
+  const runCost = await measuredSyncRunCost(tx, routine.id);
+  const told = toldDailyCost(row, runs);
+  const daily = runs * runCost;
+  if (!unheard && daily < told * SYNC_COST_RISE_RETOLD) return "";
+  await noteAssignmentSyncCost(tx, owner, runs, daily);
+  return unheard
+    ? assignmentSyncScheduleCostPrompt(runs, runCost)
+    : assignmentSyncCostRisePrompt(runs, runCost, told);
 }
 
 /**

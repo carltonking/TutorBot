@@ -265,12 +265,16 @@ describe("the assignment sync's schedule", () => {
   const saved = { ok: true as const, routineId: "routine-1", name: ASSIGNMENT_SYNC_ROUTINE_NAME };
 
   it("states the daily cost from the sync's recorded runs when it runs more often", async () => {
-    const { ctx, findFirst, upsert } = counselor(COLLEGE_COUNSELOR_SPAWN_KEY, ["*/30 * * * *"], [
-      { runId: "run-1", costUsd: 0.222 },
-      { runId: "run-2", costUsd: 0.1 },
-      { runId: "run-2", costUsd: 0.077 },
-      { runId: "run-3", costUsd: 0.302 },
-    ]);
+    const { ctx, findFirst, upsert } = counselor(
+      COLLEGE_COUNSELOR_SPAWN_KEY,
+      ["*/30 * * * *"],
+      [
+        { runId: "run-1", costUsd: 0.222 },
+        { runId: "run-2", costUsd: 0.1 },
+        { runId: "run-2", costUsd: 0.077 },
+        { runId: "run-3", costUsd: 0.302 },
+      ],
+    );
     // The median run, $0.222, not the constant.
     expect(await withSyncCost(ctx, saved)).toEqual({
       ...saved,
@@ -278,8 +282,12 @@ describe("the assignment sync's schedule", () => {
         "about 48 times a day, about $10.66 of model usage a day (every 2 hours is about $2.66)",
       ),
     });
-    // Heard now, so the next scheduled run does not tell it again.
-    expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ update: { costNotedRuns: 48 } }));
+    // Heard now, figure and all, so the next scheduled run tells it again only if it rises.
+    expect(upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        update: { costNotedRuns: 48, costNotedUsd: expect.closeTo(48 * 0.222, 6) },
+      }),
+    );
     expect(findFirst).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: "routine-1", botId: "counselor-1", active: true } }),
     );

@@ -35,3 +35,19 @@ export function assignmentSyncScheduleCostPrompt(
 ): string {
   return `\n\nThis schedule runs the sync about ${runsPerDay} times a day, about ${assignmentSyncDailyCost(runsPerDay, runCostUsd)} of model usage a day (every 2 hours is about ${assignmentSyncDailyCost(ASSIGNMENT_SYNC_DEFAULT_RUNS_PER_DAY, runCostUsd)}). The learner hasn't been told: tell them once in this chat, and offer to change it to every 2 hours.`;
 }
+
+/**
+ * Added once to a scheduled sync run's task when the sync's measured daily cost has risen well
+ * above the figure the learner was last told.
+ */
+export function assignmentSyncCostRisePrompt(
+  runsPerDay: number,
+  runCostUsd: number,
+  toldDailyUsd: number,
+): string {
+  const slower =
+    runsPerDay > ASSIGNMENT_SYNC_DEFAULT_RUNS_PER_DAY
+      ? `, and offer to change it to every 2 hours (about ${assignmentSyncDailyCost(ASSIGNMENT_SYNC_DEFAULT_RUNS_PER_DAY, runCostUsd)} a day)`
+      : "";
+  return `\n\nThe sync now costs about $${runCostUsd.toFixed(2)} of model usage a run, about ${assignmentSyncDailyCost(runsPerDay, runCostUsd)} a day at ${runsPerDay} runs a day, up from the $${toldDailyUsd.toFixed(2)} a day the learner was last told. Tell them once in this chat${slower}.`;
+}

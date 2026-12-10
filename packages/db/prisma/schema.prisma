@@ -2295,6 +2295,8 @@ model AssignmentSync {
   bouncedAt    DateTime?
   /// The runs a day of the schedule whose cost the student was last told, so it is told once.
   costNotedRuns Int?
+  /// The daily cost in dollars the student was last told for that schedule, so a rise is told again.
+  costNotedUsd Float?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 

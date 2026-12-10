@@ -355,18 +355,16 @@ export async function withSyncCost<T extends object>(ctx: RunContext, result: T)
     select: { crons: true, timezone: true, spaceId: true, userId: true },
   });
   if (!routine || !assignmentSyncCostNote(routine.crons, routine.timezone)) return result;
-  const costNote = assignmentSyncCostNote(
-    routine.crons,
-    routine.timezone,
-    new Date(),
-    await measuredSyncRunCost(ctx.deps.prisma, saved.routineId),
-  );
+  const runCost = await measuredSyncRunCost(ctx.deps.prisma, saved.routineId);
+  const costNote = assignmentSyncCostNote(routine.crons, routine.timezone, new Date(), runCost);
   if (!costNote) return result;
-  // Heard here, so the next scheduled run doesn't tell it again.
+  // Heard here, so the next scheduled run doesn't tell it again unless the cost rises.
+  const runs = cronRunsPerDay(routine.crons, routine.timezone, new Date());
   await noteAssignmentSyncCost(
     ctx.deps.prisma,
     { spaceId: routine.spaceId, userId: routine.userId },
-    cronRunsPerDay(routine.crons, routine.timezone, new Date()),
+    runs,
+    runs * runCost,
   );
   return { ...result, costNote };
 }
