@@ -154,7 +154,9 @@ function readQuizzes(rows: string, extra = "", source = quizUrl) {
 
 describe("readBrightspace quizzes list", () => {
   it("reads each quiz as a quiz with its id, due date, score and a clean link", () => {
-    const result = readQuizzes(quizRow("11") + quizRow("12", "Due on Oct 20, 2026 9:00 AM", "8 / 10"));
+    const result = readQuizzes(
+      quizRow("11") + quizRow("12", "Due on Oct 20, 2026 9:00 AM", "8 / 10"),
+    );
     expect(result.listFound).toBe(true);
     expect(result.listComplete).toBe(true);
     expect(result.readings).toHaveLength(2);

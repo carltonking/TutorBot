@@ -95,9 +95,7 @@ export function unreadSiteHints(
 ): string[] {
   return sites.flatMap((site) => {
     const read = siteReadSince(site, since);
-    const courses = site.courses
-      .filter((course) => !read || !course.read)
-      .map(courseHint);
+    const courses = site.courses.filter((course) => !read || !course.read).map(courseHint);
     if (read && !courses.length) return [];
     const parts = [`${site.host}:`];
     if (!read) {
