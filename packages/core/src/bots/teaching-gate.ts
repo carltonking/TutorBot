@@ -197,12 +197,16 @@ const EXPLANATION_REQUEST_MAX_LENGTH = 160;
  */
 const EXPLANATION_REQUESTS = [
   /\b(don'?t|do not|dont)\s+(really\s+)?know\s+what\b/,
+  /\b(idk|dunno)\s+what\b/,
   /\bnot\s+(really\s+)?familiar\s+with\b/,
   /\bnever\s+(heard|seen)\s+(of|that|this|the)\b/,
-  /\bno\s+idea\s+what\b/,
+  /\bno\s+(idea|clue)\s+what\b/,
+  /\bnot\s+sure\s+what\s+(you\s+mean|(that|this|it)\s+(is|means)|.{1,40}\bmeans?\b)/,
   /\bwhat\s+(does|do|is|are)\b.*\bmean\b/,
-  /\b(don'?t|do not|dont)\s+understand\s+(what|the\s+question)\b/,
-  /^(please\s+)?((can|could)\s+you\s+)?explain\b/,
+  // A bare "what is X?" about a word, not a worked value such as "what is 6x?".
+  /^((so|um+|uh+|wait|sorry)[,.]?\s+)?what('?s|\s+is|\s+are)\s+[^.!?\d$=^]{1,60}\?+$/,
+  /\b(don'?t|do not|dont)\s+(get|understand)\s+(what|the\s+question)\b/,
+  /^((sorry|um+|uh+|hmm+)[,.]?\s+)?(please\s+|pls\s+|plz\s+)?((can|could)\s+(you|u)\s+(please\s+|pls\s+)?)?explain\b/,
   /\bno\s+se\s+(que|lo\s+que)\s+(significa|es|son|quiere)\b/,
   /\bque\s+(significa|quiere\s+decir)\b/,
   /\bno\s+(lo\s+|la\s+)?conozco\b/,

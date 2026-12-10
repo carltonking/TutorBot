@@ -173,6 +173,13 @@ describe("asksForExplanation", () => {
       "Can you explain eigenvalues first?",
       "No sé qué significa la derivada",
       "Je ne sais pas ce que veut dire ce mot",
+      "what is redshift?",
+      "what's a scale factor?",
+      "idk what that is",
+      "no clue what that means",
+      "not sure what omega means",
+      "can u explain",
+      "I don't get what you mean by comoving",
     ]) {
       expect(asksForExplanation(answer), answer).toBe(true);
     }
@@ -183,6 +190,9 @@ describe("asksForExplanation", () => {
       "I think it is 3x^2 because the power comes down",
       "I don't know",
       "I'd explain it as the slope of the tangent line",
+      "Not sure what the answer is, but I'd say 6(2x + 1)^2",
+      "what is 6(2x + 1)^2?",
+      "idk, maybe the light stretches?",
       `I am not familiar with this proof style, but ${"here is my attempt. ".repeat(10)}`,
     ]) {
       expect(asksForExplanation(answer), answer).toBe(false);
