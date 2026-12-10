@@ -346,9 +346,9 @@ function sakaiAnnouncementsHint(page: PageParserInput): CourseUpdatesRead | unde
 /**
  * Reads the announcements of a loaded page: the Canvas, Brightspace and Sakai JSON a signed-in
  * browser shows for their documented addresses, and Moodle's news forum page. Undefined when the
- * page is not one of those for this platform. Blackboard and Schoology have none: their
- * announcement APIs need an OAuth token that a signed-in browser tab does not send, and neither
- * publishes its pages' markup.
+ * page is not one of those for this platform. Blackboard, Schoology and Google Classroom have none:
+ * their announcement APIs need an OAuth token (OAuth 1.0 for Schoology) that a signed-in browser
+ * tab does not send, and none publishes its pages' markup, so a reader would be a guess.
  */
 export function readCourseUpdatesPage(
   page: PageParserInput,
