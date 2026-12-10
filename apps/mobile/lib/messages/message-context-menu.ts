@@ -7,6 +7,7 @@ export const messageMenuSymbols = [
   "select",
   "selectMessages",
   "unread",
+  "explain",
 ] as const;
 
 export type MessageMenuSymbol = (typeof messageMenuSymbols)[number];
@@ -44,6 +45,7 @@ export function buildMessageContextMenu({
     select: boolean;
     selectMessages?: boolean;
     unread?: boolean;
+    explain?: boolean;
   };
 }): MessageMenuEntry[] {
   const secondary: MessageMenuEntry[] = [
@@ -55,6 +57,7 @@ export function buildMessageContextMenu({
   return [
     ...(include.reply !== false ? [entry("reply", labels.reply)] : []),
     ...(include.unread ? [entry("unread", labels.unread)] : []),
+    ...(include.explain ? [entry("explain", labels.explain)] : []),
     entry("copy", labels.copy),
     ...(include.react
       ? [

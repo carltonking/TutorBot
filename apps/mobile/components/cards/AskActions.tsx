@@ -53,6 +53,7 @@ export function AskActions({
   selectedAnswer,
   verdict,
   onAnswer,
+  onDispute,
   accessibilityActions,
   onAccessibilityAction,
 }: {
@@ -74,6 +75,8 @@ export function AskActions({
     helped?: true;
   };
   onAnswer: (answer: string) => Promise<void>;
+  /** Sends the learner's "I think I was right"; offered under a wrong verdict. */
+  onDispute?: (text: string) => Promise<void>;
   accessibilityActions?: ViewProps["accessibilityActions"];
   onAccessibilityAction?: ViewProps["onAccessibilityAction"];
 }) {
@@ -81,6 +84,7 @@ export function AskActions({
   const tokens = mobileTokens();
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [disputed, setDisputed] = useState(false);
   const feedback = verdict ? plainMathText(quizVerdictFeedback(verdict)) : "";
   const [draft, setDraft] = useState(instructions ?? "");
   const submitting = pendingAction !== null;
@@ -105,6 +109,22 @@ export function AskActions({
       await onAnswer(answer);
     } catch (error) {
       Alert.alert(t`Could not submit answer`, errorText(error, t`Please try again.`));
+    } finally {
+      setPendingAction(null);
+    }
+  }
+
+  // A corrected verdict is the tutor's own second look, so there is nothing left to dispute.
+  const canDispute = Boolean(onDispute) && verdict && !verdict.correct && !verdict.corrected;
+
+  async function dispute() {
+    if (!onDispute || submitting) return;
+    setPendingAction("dispute");
+    try {
+      await onDispute(t`I think I was right`);
+      setDisputed(true);
+    } catch (error) {
+      Alert.alert(t`Failed to send message`, errorText(error, t`Please try again.`));
     } finally {
       setPendingAction(null);
     }
@@ -271,6 +291,18 @@ export function AskActions({
             <Text style={{ ...typeScale.body, color: tokens.foreground }}>{feedback}</Text>
           ) : null}
         </View>
+      ) : null}
+      {canDispute && !disputed ? (
+        <NativeActionButton
+          accessibilityActions={accessibilityActions}
+          onAccessibilityAction={onAccessibilityAction}
+          label={t`I think I was right`}
+          prominence="secondary"
+          fill={false}
+          busy={pendingAction === "dispute"}
+          disabled={submitting}
+          onPress={() => void dispute()}
+        />
       ) : null}
     </View>
   );

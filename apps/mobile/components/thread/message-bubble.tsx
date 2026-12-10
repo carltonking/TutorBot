@@ -261,6 +261,7 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
   separateAnswers,
   canDismiss,
   onAnswer,
+  onDispute,
   onOpenComputer,
   onChoiceDismissed,
   onPreviewFile,
@@ -293,6 +294,8 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
     dismiss?: boolean,
     remember?: false,
   ) => Promise<void>;
+  /** Sends the learner's "I think I was right" as a reply to a wrong quiz verdict. */
+  onDispute?: (message: MobileMessage, text: string) => Promise<void>;
   onOpenBot: (botId: string, name: string) => void;
   onOpenComputer: (botId: string, name: string) => void;
   onChoiceDismissed?: (question: string) => void;
@@ -543,6 +546,7 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
                   approval={false}
                   disabled={answered}
                   selectedAnswer={answered ? askBlock.answer : undefined}
+                  onDispute={onDispute ? (text) => onDispute(message, text) : undefined}
                   accessibilityActions={actionProps.accessibilityActions}
                   onAccessibilityAction={actionProps.onAccessibilityAction}
                   onAnswer={(answer) => onAnswer(message, answer)}

@@ -39,8 +39,8 @@ vi.mock("../../lib/appearance/appearance", () => ({ mobileTokens: () => ({}) }))
 vi.mock("../../lib/native/native", () => ({ native: {} }));
 vi.mock("../native/native-symbol", () => ({ NativeSymbol: () => null }));
 vi.mock("../native/native-action-button", () => ({
-  NativeActionButton: ({ label }: { label: string }) =>
-    createElement("button", { type: "button" }, label),
+  NativeActionButton: ({ label, onPress }: { label: string; onPress?: () => void }) =>
+    createElement("button", { type: "button", onClick: onPress }, label),
 }));
 
 import { AskActions } from "./AskActions";
@@ -105,4 +105,45 @@ it("lists a question's options as rows and marks the chosen one", async () => {
     ),
   );
   expect(rows().map((row) => row.getAttribute("aria-pressed"))).toEqual(["false", "true"]);
+});
+
+it("offers to dispute a wrong verdict once, and not a right or corrected one", async () => {
+  const onDispute = vi.fn(async () => undefined);
+  const actions = [{ id: "a", label: "A" }];
+  const show = (verdict: { correct: boolean; answer: string; explanation: string }) =>
+    act(async () =>
+      root.render(
+        <AskActions
+          actions={actions}
+          approval={false}
+          disabled
+          verdict={verdict}
+          onAnswer={async () => undefined}
+          onDispute={onDispute}
+        />,
+      ),
+    );
+  const dispute = () =>
+    [...container.querySelectorAll("button")].find((b) => b.textContent === "I think I was right");
+
+  await show({ correct: true, answer: "A", explanation: "Yes." });
+  expect(dispute()).toBeUndefined();
+  await act(async () =>
+    root.render(
+      <AskActions
+        actions={actions}
+        approval={false}
+        disabled
+        verdict={{ correct: false, answer: "B", explanation: "No.", corrected: true }}
+        onAnswer={async () => undefined}
+        onDispute={onDispute}
+      />,
+    ),
+  );
+  expect(dispute()).toBeUndefined();
+
+  await show({ correct: false, answer: "B", explanation: "No." });
+  await act(async () => dispute()?.click());
+  expect(onDispute).toHaveBeenCalledWith("I think I was right");
+  expect(dispute()).toBeUndefined();
 });

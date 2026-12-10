@@ -480,6 +480,7 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
     speak,
     react: composer.react,
     markUnread: markUnreadFrom,
+    sendReply: composer.sendReply,
     answer: composer.answer,
     openBot,
     openComputer,

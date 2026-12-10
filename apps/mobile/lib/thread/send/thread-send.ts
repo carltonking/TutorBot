@@ -346,6 +346,28 @@ export function useThreadSend({
     }
   }
 
+  /** Sends a short message that replies to one in the chat, as "Explain this" and the dispute do. */
+  async function sendReply(
+    message: MobileMessage,
+    text: string,
+    options?: { explainFirst?: true },
+  ) {
+    if (readOnly) return;
+    const targetBotId = botId;
+    const targetGroupId = groupId;
+    if (!targetBotId && !targetGroupId) return;
+    await rpc("threads/send", {
+      ...(targetGroupId ? { groupId: targetGroupId } : { botId: targetBotId! }),
+      clientNonce: newClientId(),
+      text,
+      replyToMessageId: message.id,
+      ...(options?.explainFirst ? { explainFirst: true as const } : {}),
+    });
+    markCaughtUp();
+    // The message is saved; a failed refresh is caught up by live events.
+    if (isCurrentTarget(targetBotId, targetGroupId)) await refresh().catch(() => {});
+  }
+
   return {
     composerRef,
     replyTarget,
@@ -360,6 +382,7 @@ export function useThreadSend({
     retry,
     answer,
     react,
+    sendReply,
     runSlashAction,
   };
 }

@@ -11,6 +11,7 @@ import type { ChildBotBlock, PeerExchange } from "@rakazo/core";
 import {
   canMarkMessageUnread,
   copyableMessageText,
+  hasCourseTutorInstructions,
   isFeedbackReceiptMessage,
   isPeerReceiptBlocks,
   liveMessageComposing,
@@ -20,10 +21,11 @@ import {
 import * as Clipboard from "expo-clipboard";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GestureResponderEvent, LayoutChangeEvent } from "react-native";
-import { Platform, Pressable, View } from "react-native";
+import { Alert, Platform, Pressable, View } from "react-native";
 import Animated, { useReducedMotion, ZoomIn } from "react-native-reanimated";
 import type { MobileBot, MobileMessage, MobileSnapshot } from "../../lib/api/mobile-types";
 import { blockText } from "../../lib/api/mobile-types";
+import { errorText } from "../../lib/api/user-error";
 import type { ImageArtifactPreviewTarget } from "../../lib/artifacts/artifact-gallery";
 import type { MobileArtifactTarget } from "../../lib/artifacts/artifact-open";
 import { useUiLocale } from "../../lib/i18n/i18n";
@@ -65,6 +67,12 @@ export type MessageRowActions = {
   speak: (message: MobileMessage) => void;
   react: (message: MobileMessage, reaction: MessageReaction) => Promise<boolean>;
   markUnread: (message: MobileMessage) => void;
+  /** Replies to a message with a short text; `explainFirst` holds the tutor's next question. */
+  sendReply: (
+    message: MobileMessage,
+    text: string,
+    options?: { explainFirst?: true },
+  ) => Promise<void>;
   answer: (
     message: MobileMessage,
     answer: string,
@@ -217,7 +225,20 @@ export const MessageRow = memo(function MessageRow({
     const includeSelectMessages = canSelectMessage(message);
     // Any sent message can be marked unread; the next open starts New at the first reply from it.
     const includeUnread = !readOnly && !markedUnread && canMarkMessageUnread(message);
+    // Only a course tutor holds its next question for an explanation, as on the web.
+    const speaker =
+      message.role === "bot" ? bots.find((bot) => bot.id === message.botId) : undefined;
+    const includeExplain =
+      !readOnly &&
+      !message.id.startsWith("progress:") &&
+      messageText.trim().length > 0 &&
+      hasCourseTutorInstructions(speaker?.instructions);
     const reply = () => actions.reply(message);
+    const explain = () => {
+      void actions.sendReply(message, t`Explain this`, { explainFirst: true }).catch((error) => {
+        Alert.alert(t`Failed to send message`, errorText(error, t`Try again.`));
+      });
+    };
     const quote = () => actions.quote(message);
     const speakMessage = () => actions.speak(message);
     const select = () =>
@@ -241,6 +262,7 @@ export const MessageRow = memo(function MessageRow({
     const menuActions = [
       ...(!readOnly ? [{ name: "reply", text: t`Reply`, onPress: reply }] : []),
       ...(includeUnread ? [{ name: "unread", text: t`Mark as unread`, onPress: markUnread }] : []),
+      ...(includeExplain ? [{ name: "explain", text: t`Explain this`, onPress: explain }] : []),
       ...(includeQuote ? [{ name: "quote", text: t`Quote`, onPress: quote }] : []),
       ...(includeReact
         ? [
@@ -280,6 +302,7 @@ export const MessageRow = memo(function MessageRow({
         select: t`Select text`,
         selectMessages: t`Select messages`,
         unread: t`Mark as unread`,
+        explain: t`Explain this`,
       },
       reactions: MESSAGE_REACTIONS,
       include: {
@@ -290,6 +313,7 @@ export const MessageRow = memo(function MessageRow({
         select: includeSelect,
         selectMessages: includeSelectMessages,
         unread: includeUnread,
+        explain: includeExplain,
       },
     });
     const openSheet = (event: GestureResponderEvent) =>
@@ -317,6 +341,16 @@ export const MessageRow = memo(function MessageRow({
                     text: t`Mark as unread`,
                     icon: "mail-unread-outline" as const,
                     onPress: markUnread,
+                  },
+                ]
+              : []),
+            ...(includeExplain
+              ? [
+                  {
+                    name: "explain",
+                    text: t`Explain this`,
+                    icon: "help-circle-outline" as const,
+                    onPress: explain,
                   },
                 ]
               : []),
@@ -395,6 +429,7 @@ export const MessageRow = memo(function MessageRow({
         if (id === "select") select();
         if (id === "selectMessages") selectMessages();
         if (id === "unread") markUnread();
+        if (id === "explain") explain();
       },
       actionProps: {
         onLongPress: Platform.OS === "ios" ? undefined : openSheet,
@@ -413,6 +448,7 @@ export const MessageRow = memo(function MessageRow({
     markedUnread,
     readOnly,
     onCall,
+    bots,
     colorScheme,
     t,
     locale,
@@ -508,6 +544,7 @@ export const MessageRow = memo(function MessageRow({
                 separateAnswers={separateAnswers}
                 canDismiss={canDismiss}
                 onAnswer={actions.answer}
+                onDispute={readOnly ? undefined : actions.sendReply}
                 onOpenBot={actions.openBot}
                 onOpenComputer={actions.openComputer}
                 onChoiceDismissed={onChoiceDismissed}

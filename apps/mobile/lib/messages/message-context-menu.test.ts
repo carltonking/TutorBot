@@ -11,6 +11,7 @@ const labels: Record<MessageMenuSymbol, string> = {
   select: "Select text",
   selectMessages: "Select messages",
   unread: "Mark as unread",
+  explain: "Explain this",
 };
 
 const reactions = ["👍", "👎", "❤️", "😂", "🎉", "😮"] as const;
@@ -116,5 +117,14 @@ describe("message context menu", () => {
   it("reads a reaction id back out of a menu event", () => {
     expect(messageMenuReaction("reaction:🎉")).toBe("🎉");
     expect(messageMenuReaction("reply")).toBeNull();
+  });
+
+  it("puts Explain this after reply only where the tutor can hold its next question", () => {
+    const menu = buildMessageContextMenu({
+      labels,
+      reactions,
+      include: { quote: false, react: false, speak: false, select: false, explain: true },
+    });
+    expect(ids(menu)).toEqual(["reply", "explain", "copy"]);
   });
 });
