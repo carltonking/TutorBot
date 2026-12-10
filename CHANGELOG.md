@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.30] - 2026-12-10
+
+### Changed
+
+- When a tutor's question card is held back, the tutor is asked once more to teach first or comment on your answer, and then show the card, instead of asking the question in the chat.
+- A question card holds only the question, and when the tutor grades a reply you wrote in the chat, the card shows that answer.
+- Brightspace quiz lists are read and counted when deciding whether a course was read.
+
+### Fixed
+
+- Link settings named like a password are removed from saved links, and WebAssign list addresses stay the same between syncs.
+- A cost note a failed sync recorded as told is cleared, and the cost note now counts as told only when a sync posts to you.
+
 ## [0.17.29] - 2026-12-10
 
 ### Changed
