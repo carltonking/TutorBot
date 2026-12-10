@@ -1,19 +1,19 @@
 import { QUIZ_EXPLANATION_MAX_LENGTH } from "@rakazo/contracts";
 
 export function practiceBeforeTeachingRefusal(concept: string): string {
-  return `Practice on ${concept} comes after you teach it and call mark_taught, or after the learner answers a diagnostic on it correctly.`;
+  return `Practice on ${concept} comes after it is taught or they answer a diagnostic on it correctly. Teach it in words now and call mark_taught, then ask.`;
 }
 
 export function diagnosticLimitRefusal(concept: string): string {
-  return `Stop probing ${concept}: teach it.`;
+  return `Stop probing ${concept}. Teach it in words now and call mark_taught, then ask a practice question.`;
 }
 
 export function diagnosticStreakRefusal(): string {
-  return "Stop probing: teach the concept they need next and call mark_taught before another diagnostic.";
+  return "Stop probing. Teach the concept they need next in words and call mark_taught, then ask a practice question on it.";
 }
 
 export function missedCheckRefusal(concept: string): string {
-  return `They already missed a question on ${concept}: teach it and call mark_taught instead of checking again.`;
+  return `They already missed a question on ${concept}. Teach it in words now and call mark_taught, then ask a practice question.`;
 }
 
 export function teachFirstRefusal(concept: string): string {
@@ -25,40 +25,41 @@ export function notTaughtRefusal(concept: string): string {
 }
 
 export function similarConceptRefusal(existing: string): string {
-  return `Use the concept name you already use for this idea: "${existing}".`;
+  return `You already have a concept for this idea. Call quiz again with concept "${existing}".`;
 }
 
 export function answerUnrecordedRefusal(concept: string): string {
-  return `Your question on ${concept} has no recorded result. If they answered it, call record_answer with the result and your feedback; if they did not, call record_answer with skipped.`;
+  return `Your question on ${concept} has no recorded result. Call record_answer now: with the result and your feedback if they answered it, or with skipped if they did not. Then ask again.`;
 }
 
 export function feedbackOwedRefusal(concept: string): string {
-  return `First give your verdict on their answer about ${concept}: call record_answer with the result and feedback, which the card shows them. If they said they do not know what something in it means, call explain_first instead and explain it.`;
+  return `Their answer about ${concept} has no verdict yet. If they said they do not know what something in it means, call explain_first and explain it; otherwise call record_answer now with the result and feedback, which the card shows them.`;
 }
 
 export function reactBeforeQuizRefusal(concept: string): string {
-  return `They just answered your question on ${concept}. Before a new question, tell them in words how their answer went and why, building on what they did, then ask.`;
+  return `They answered your question on ${concept} and have not heard from you since. Tell them in words how their answer went and why, building on what they did, then call quiz again.`;
 }
 
 export function explanationOwedRefusal(about: string | null): string {
   const what = about ? ` ${about}` : " what they asked about";
-  return `The learner asked you to explain${what}. Explain its terms and ideas in plain words with a concrete example and end your turn so they can reply; nothing new can be asked until they have.`;
+  return `The learner asked you to explain${what}, and nothing new can be asked until they reply to your explanation. Explain its terms and ideas in plain words with a concrete example, then end your turn.`;
 }
 
 export const LESSON_ASK_REFUSAL =
   "During a lesson, ask a question about the course with quiz so it is judged and recorded. To ask anything else, such as what to do next, write it in your reply.";
 
-export const CORRECT_OPTION_WITHOUT_OPTIONS = "correct_option is only for a question with options.";
+export const CORRECT_OPTION_WITHOUT_OPTIONS =
+  "correct_option is only for a question with options. Remove it, or add the options.";
 
 export const CORRECT_OPTION_NOT_AN_OPTION =
   "Set correct_option to exactly one of the options, copied as written.";
 
 export const QUIZ_EXPLANATION_MISSING = `Give explanation: one or two sentences, under ${QUIZ_EXPLANATION_MAX_LENGTH} characters, on why the correct option is right.`;
 
-export const FEEDBACK_MISSING = `Give feedback: whether it was right and why, in one or two sentences under ${QUIZ_EXPLANATION_MAX_LENGTH} characters. The card shows it to them.`;
+export const FEEDBACK_MISSING = `The card shows them your feedback. Call record_answer again with feedback that says whether it was right and why, in one or two sentences under ${QUIZ_EXPLANATION_MAX_LENGTH} characters.`;
 
 export const ANSWERED_NOT_SKIPPED =
-  "They answered this question: record how they did, or call explain_first if they asked what something in it means.";
+  "They answered this question, so it cannot be skipped. Call record_answer with how they did, or call explain_first if they asked what something in it means.";
 
 /** Returned when record_answer records an answer to a question that had no card. */
 export const ANSWER_OFF_CARD_NOTE =

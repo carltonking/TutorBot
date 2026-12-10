@@ -10,6 +10,7 @@ import {
   recordAnswerRefusal,
   similarConcept,
 } from "./teaching-gate.js";
+import { diagnosticLimitRefusal } from "./teaching-gate.prompt.js";
 
 describe("conceptKey", () => {
   it("makes spelling, case and punctuation variants one concept", () => {
@@ -70,12 +71,14 @@ describe("quizRefusal", () => {
       expect(quizRefusal({ ...base, purpose: "diagnostic", probeCount })).toBeUndefined();
     }
     expect(quizRefusal({ ...base, purpose: "diagnostic", probeCount: MAX_DIAGNOSTIC_PROBES })).toBe(
-      "Stop probing Limits: teach it.",
+      diagnosticLimitRefusal("Limits"),
     );
   });
 
   it("refuses another diagnostic once the learner missed one on the concept", () => {
-    expect(quizRefusal({ ...base, purpose: "diagnostic", missed: true })).toContain("teach it");
+    expect(quizRefusal({ ...base, purpose: "diagnostic", missed: true })).toContain(
+      "missed a question",
+    );
   });
 
   it("refuses diagnostics in a row on any concepts until something is taught", () => {
