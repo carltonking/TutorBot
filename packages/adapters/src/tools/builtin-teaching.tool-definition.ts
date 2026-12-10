@@ -24,7 +24,7 @@ export const teachingTools: ConnectorTool[] = [
   {
     name: QUIZ_TOOL,
     description:
-      'Ask the learner one graded question on a concept and wait for the answer. diagnostic: before you teach it, to find what they know. practice: once it is taught or they answered a diagnostic on it correctly. Omit `options` for a written answer. With 2-4 `options` (buttons), also give `correct_option` and `explanation`: the card tells the learner at once whether their pick was right and why, and records it. Every card adds a typed answer row and an "Explain this first" option. Refused until their last answer has your verdict and anything they asked you to explain is explained. Write math as LaTeX: $...$, or $$ on its own lines.',
+      'Ask the learner one graded question on a concept and wait for the answer. diagnostic: before you teach it, to find what they know. practice: once it is taught or they answered a diagnostic on it correctly. Omit `options` for a written answer. With 2-4 `options` (buttons), also give `correct_option` and `explanation`: the card tells the learner at once whether their pick was right and why, and records it. Every card adds a typed answer row and an "Explain this first" option. Held back, with what to do first, until you have written to them about their last answer and explained anything they asked about. Write math as LaTeX: $...$, or $$ on its own lines.',
     inputSchema: {
       type: "object",
       properties: {

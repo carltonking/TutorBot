@@ -811,7 +811,7 @@ export interface AgentRunRequest {
     route?: ConnectorRoute,
     observer?: AgentToolExecutionObserver,
   ) => Promise<unknown>;
-  /** Why an ask_user card may not be shown now, read as a tool error; undefined shows it. */
+  /** Why an ask_user card is held back now, read as a held result; undefined shows it. */
   askRefusal?: (args: Record<string, unknown>) => Promise<string | undefined>;
   /**
    * Finds tools, apps and services this run does not list, for find_tool: by words, or by the

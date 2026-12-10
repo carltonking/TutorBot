@@ -7,6 +7,7 @@ const fakeAgentState = vi.hoisted(() => ({
   detail: undefined as string | undefined,
   toolName: "ask_user",
   extra: {} as Record<string, unknown>,
+  result: undefined as unknown,
   tools: [] as Array<{
     name: string;
     prepareArguments?: (args: unknown) => Record<string, unknown>;
@@ -37,7 +38,7 @@ vi.mock("@earendil-works/pi-agent-core", () => ({
         ...fakeAgentState.extra,
       };
       const args = askUser.prepareArguments?.(raw) ?? raw;
-      await askUser.execute("call-choice-1", args);
+      fakeAgentState.result = await askUser.execute("call-choice-1", args);
     }
 
     async waitForIdle() {}
@@ -213,5 +214,19 @@ describe("Pi choice asks", () => {
     // The call itself, with its key, stays in the run's server-side tool history.
     const shown = events.filter((event) => event.type !== "tool");
     expect(JSON.stringify(shown)).not.toContain("Adding two and two");
+  });
+
+  it("shows no card for a quiz the gate holds back, and hands the hold to the model", async () => {
+    fakeAgentState.toolName = "quiz";
+    fakeAgentState.options = ["Three", "Four"];
+    fakeAgentState.extra = { concept: "Sums", purpose: "practice", correct_option: "Four" };
+    const held = { ok: false, held: "Write to them about their answer first." };
+    const request = { ...runRequest, tools: teachingTools, executeTool: async () => held };
+    const events: AgentRuntimeEvent[] = [];
+
+    for await (const event of new PiAgentRuntime().run(request, runContext)) events.push(event);
+
+    expect(events.some((event) => event.type === "ask")).toBe(false);
+    expect(fakeAgentState.result).toMatchObject({ details: held });
   });
 });

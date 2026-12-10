@@ -113,7 +113,7 @@ postgres("a course tutor's teaching tools (PostgreSQL)", () => {
           args,
           executionId: `call-${name}`,
           finish: async (result: unknown) => result,
-        } as never) as Promise<{ ok?: true; error?: string }>;
+        } as never) as Promise<{ ok?: boolean; error?: string; held?: string }>;
       return { ctx, call };
     };
     return { scope, post, answered, attempt };
@@ -141,12 +141,12 @@ postgres("a course tutor's teaching tools (PostgreSQL)", () => {
       await expect(call("quiz", practice)).resolves.toEqual({ ok: true });
     });
 
-    it("refuses the next card while the learner has heard nothing about their answer", async () => {
+    it("holds the next card while the learner has heard nothing about their answer", async () => {
       const t = await tutor();
       await t.answered("judged", new Date());
       const { call } = t.attempt();
-      const refused = await call("quiz", practice);
-      expect(refused.error).toContain(CONCEPT.label);
+      const held = await call("quiz", practice);
+      expect(held.held).toContain(CONCEPT.label);
     });
 
     it("asks for words after a written card answer too, and tells the tutor what to write", async () => {
@@ -161,7 +161,9 @@ postgres("a course tutor's teaching tools (PostgreSQL)", () => {
         feedback: "The inner derivative, 2, is missing.",
       });
       expect(recorded).toMatchObject({ ok: true, note: CARD_FEEDBACK_NOTE });
-      expect((await call("quiz", practice)).error).toContain(CONCEPT.label);
+      // A hold is a normal result, never an error the tutor could pass on as a broken card.
+      const held = await call("quiz", practice);
+      expect(held).toEqual({ ok: false, held: expect.stringContaining(CONCEPT.label) });
     });
 
     it("lets a later turn quiz at once when the tutor already replied to the answer", async () => {
@@ -210,8 +212,8 @@ postgres("a course tutor's teaching tools (PostgreSQL)", () => {
       await expect(call("explain_first", { about: "the chain rule" })).resolves.toMatchObject({
         ok: true,
       });
-      const refused = await call("quiz", practice);
-      expect(refused.error).toContain("explain the chain rule");
+      const held = await call("quiz", practice);
+      expect(held.held).toContain("explain the chain rule");
     });
   });
 
@@ -254,8 +256,8 @@ postgres("a course tutor's teaching tools (PostgreSQL)", () => {
       const recorded = await t.attempt().call("record_answer", wrong);
       expect(recorded).toMatchObject({ ok: true, note: expect.stringContaining("No card") });
       // A resumed attempt still owes the words.
-      const refused = await t.attempt().call("quiz", practice);
-      expect(refused.error).toContain(CONCEPT.label);
+      const held = await t.attempt().call("quiz", practice);
+      expect(held.held).toContain(CONCEPT.label);
     });
 
     it("keeps the verdict as an answered question, so a dispute can correct it", async () => {
@@ -282,8 +284,8 @@ postgres("a course tutor's teaching tools (PostgreSQL)", () => {
       });
       const { call } = t.attempt(200);
       await call("record_answer", wrong);
-      const refused = await call("quiz", practice);
-      expect(refused.error).toContain("Limits");
+      const held = await call("quiz", practice);
+      expect(held.held).toContain("Limits");
     });
   });
 });

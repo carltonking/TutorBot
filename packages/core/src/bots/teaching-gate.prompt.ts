@@ -40,7 +40,15 @@ export const CARD_FEEDBACK_NOTE =
   "Their card now shows your verdict and feedback. Before any new question, write a sentence or two in the chat that builds on it, such as what the next problem will test. Do not repeat the feedback or say where it is shown.";
 
 export function reactBeforeQuizRefusal(concept: string): string {
-  return `They answered your question on ${concept} and have not heard from you in the chat since; feedback on a card does not count. Speak to them directly about their answer: what was right, what to fix and why, building on what they did. Do not mention this rule. Then call quiz again.`;
+  return `They answered your question on ${concept} and have not heard from you in the chat since; feedback on a card does not count. Write to them now about their answer: what was right, what to fix and why, building on what they did. Do not mention this rule. Then call quiz again.`;
+}
+
+/**
+ * Leads the reason a lesson rule holds a question card back. The hold is a normal result, so the
+ * tutor follows it instead of telling the learner a card is broken.
+ */
+export function questionHeld(reason: string): string {
+  return `The card was held, not shown. Nothing is broken, so never tell them a card failed or would not load. ${reason}`;
 }
 
 export function explanationOwedRefusal(about: string | null): string {

@@ -11,6 +11,7 @@ import {
   MIN_TEACHING_LENGTH,
   notTaughtRefusal,
   openQuestionSince,
+  questionHeld,
   quizAnswerKeyError,
   quizRefusal,
   recordAnswerRefusal,
@@ -51,7 +52,7 @@ import {
 import type { RunContext } from "../assembly/run-context.js";
 import { argsError } from "../turn/tool-args.js";
 import { refusal } from "../turn/tool-refusal.js";
-import type { ToolHandlers } from "./run-tool-gate.js";
+import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 
 const Concept = z.string().trim().min(1).max(80);
 const Feedback = z.string().trim().max(400);
@@ -124,19 +125,25 @@ async function unansweredConcept(
 /** How much the tutor had written in this attempt when it last marked a concept taught. */
 const writtenAtLastTaught = new WeakMap<RunContext["state"]["reply"], number>();
 
+/** A question a lesson rule holds back: a normal result for the tutor to act on, not a failure. */
+function hold(call: ToolCall, reason: string) {
+  return call.finish({ ok: false, held: questionHeld(reason) });
+}
+
 async function signal(ctx: RunContext, shown: { threadId: string; seq: number } | undefined) {
   if (shown) await ctx.deps.events.notify(shown.threadId, shown.seq);
 }
 
 /**
- * The reason a course tutor's ask_user card must wait, or undefined. Other bots ask freely.
+ * Why a course tutor's ask_user card is held back, or undefined. Other bots ask freely.
  * Nothing new is asked while a verdict or explanation is owed, and during a lesson questions go
  * through quiz.
  */
 export async function askUserRefusalFor(ctx: RunContext): Promise<string | undefined> {
   if (!hasCourseTutorInstructions(ctx.bot.instructions ?? undefined)) return undefined;
   const debt = await loadTeachingDebt(ctx.deps.prisma, conceptScope(ctx), now(ctx));
-  return askUserRefusal({ debt, inLesson: Boolean(debt.latest) });
+  const refused = askUserRefusal({ debt, inLesson: Boolean(debt.latest) });
+  return refused && questionHeld(refused);
 }
 
 export const teachingTools: ToolHandlers = {
@@ -202,12 +209,12 @@ export const teachingTools: ToolHandlers = {
       ...(similar ? { similar: similar.label } : {}),
       ...(unanswered ? { unanswered } : {}),
     });
-    if (refused) return call.finish({ error: refused });
+    if (refused) return hold(call, refused);
     if (
       purpose === "diagnostic" &&
       !(await claimBotConceptProbe(prisma, scope, { key, label }, MAX_DIAGNOSTIC_PROBES))
     ) {
-      return call.finish({ error: diagnosticLimitRefusal(label) });
+      return hold(call, diagnosticLimitRefusal(label));
     }
     await askBotQuizQuestion(prisma, scope, {
       runId: ctx.runId,

@@ -590,17 +590,22 @@ function toAgentTool(
                 const askRefused =
                   tool.name === "ask_user" ? await host.request.askRefusal?.(args) : undefined;
                 if (askRefused) {
-                  const refused = { error: askRefused };
+                  const refused = { ok: false, held: askRefused };
                   return {
                     content: [{ type: "text", text: JSON.stringify(refused) }],
                     details: refused,
                   };
                 }
                 if (tool.name === QUIZ_TOOL && host.request.executeTool) {
-                  // The gate runs first: a refused question is a result the model reads, not a pause.
+                  // The gate runs first: a refused or held question is a result the model reads,
+                  // not a pause.
                   const gate = await host.request.executeTool(tool.name, args, executionId);
                   if (isAgentToolExecutionResult(gate)) return gate;
-                  if (gate && typeof gate === "object" && "error" in gate) {
+                  if (
+                    gate &&
+                    typeof gate === "object" &&
+                    ("error" in gate || (gate as { ok?: unknown }).ok === false)
+                  ) {
                     return {
                       content: [
                         {
