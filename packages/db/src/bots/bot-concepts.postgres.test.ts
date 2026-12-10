@@ -23,6 +23,7 @@ import {
   correctQuizVerdict,
   countBotDiagnosticsSince,
   latestBotQuizQuestion,
+  learnerWroteSince,
   recordQuizResult,
   settleQuizAnswerInTransaction,
 } from "./bot-quiz-questions.js";
@@ -292,6 +293,51 @@ describePostgres("course tutor teaching records (PostgreSQL)", () => {
     expect(await owedBotExplanation(prisma, t.scope.botId, since)).toBeDefined();
     await t.post("user", [{ kind: "text", text: "Got it" }], later(2));
     expect(await owedBotExplanation(prisma, t.scope.botId, since)).toBeUndefined();
+  });
+
+  it("owes an explanation when the typed answer says they do not know what it means", async () => {
+    const t = await tutor();
+    const message = await askedCard(t, "Is a tax like a toll road?");
+    const outcome = await prisma.$transaction((tx) =>
+      settleQuizAnswerInTransaction(tx, {
+        scope: t.scope,
+        runId: "run-Is a tax like a toll road?",
+        userId,
+        threadId: t.threadId,
+        messageId: message.id,
+        askText: "Is a tax like a toll road?",
+        answer: "im not familiar with that analogy",
+        now,
+      }),
+    );
+    expect(outcome?.verdict).toBeUndefined();
+    expect((await latestBotQuizQuestion(prisma, t.scope, new Date(0)))?.state).toBe("explain");
+    expect(await owedBotExplanation(prisma, t.scope.botId, openQuestionSince(now))).toEqual({
+      about: "Sums",
+    });
+  });
+
+  it("sees the learner write in the chat after a question, so it is not skipped", async () => {
+    const t = await tutor();
+    await askedCard(t, "What is 5 + 5?");
+    const asked = await latestBotQuizQuestion(prisma, t.scope, new Date(0));
+    expect(await learnerWroteSince(prisma, t.threadId, asked!.createdAt)).toBe(false);
+    await t.post("user", [{ kind: "text", text: "ten" }], new Date());
+    expect(await learnerWroteSince(prisma, t.threadId, asked!.createdAt)).toBe(true);
+  });
+
+  it("says an answer right only with help is right with help", async () => {
+    const t = await tutor();
+    const message = await askedCard(t, "What is 3 + 3?");
+    await settle(t, message.id, "What is 3 + 3?");
+    const question = await latestBotQuizQuestion(prisma, t.scope, new Date(0));
+    await recordQuizResult(prisma, question!, {
+      result: "helped",
+      feedback: "Yes, six, once we counted on together.",
+      timeZone: "UTC",
+      now,
+    });
+    expect(await verdictOn(message.id)).toMatchObject({ correct: true, helped: true });
   });
 
   it("holds an explanation only for a course tutor's chat", async () => {

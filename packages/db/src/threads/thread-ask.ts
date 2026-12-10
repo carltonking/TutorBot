@@ -531,7 +531,7 @@ async function commitAnswerRunInput(
             threadId: input.threadId,
             messageId: message.id,
             askText: pendingAsk.text,
-            ...(selectedChoice ? { choice: selectedChoice } : {}),
+            ...(selectedChoice ? { choice: selectedChoice } : { answer: input.answer }),
           });
     const answered = selectedChoice
       ? `Selected choice ${selectedChoice.id}: ${resumeLabel}`
@@ -716,7 +716,8 @@ export async function retireWaitingQuestionInTransaction(
     },
   });
   if (retired.count !== 1) return false;
-  // A tutor's question answered this way waits for the tutor to judge the typed answer.
+  // A tutor's question answered this way waits for the tutor to judge the typed answer, or to
+  // explain what the learner said they do not know.
   for (const ask of retiredAskTexts) {
     await settleQuizAnswerInTransaction(tx, {
       scope: { spaceId: input.spaceId, botId: input.botId },
@@ -725,6 +726,7 @@ export async function retireWaitingQuestionInTransaction(
       threadId: input.threadId,
       messageId: ask.messageId,
       askText: ask.text,
+      answer,
     });
   }
   await tx.externalEffect.deleteMany({

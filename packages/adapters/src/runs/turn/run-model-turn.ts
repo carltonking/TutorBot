@@ -436,7 +436,7 @@ function modelTurnRequest(
       ? undefined
       : (name, args, executionId, route, observer) =>
           applyTool(ctx, name, args, executionId, route, observer),
-    askRefusal: scripted ? undefined : (args) => askUserRefusalFor(ctx, args),
+    askRefusal: scripted ? undefined : () => askUserRefusalFor(ctx),
     searchTools: scripted ? undefined : (request) => searchRunTools(ctx, request),
     resolveModel: scripted
       ? undefined

@@ -1,6 +1,6 @@
 import type { ConnectorTool } from "@rakazo/adapter-kit";
 import { QUIZ_EXPLANATION_MAX_LENGTH, TEACHING_TOOL_NAMES } from "@rakazo/contracts";
-import { ANSWER_RESULTS, MAX_MISCONCEPTION_LENGTH } from "@rakazo/core";
+import { ANSWER_RESULTS, MAX_MISCONCEPTION_LENGTH, MIN_FEEDBACK_LENGTH } from "@rakazo/core";
 
 export const QUIZ_TOOL = "quiz";
 export const MARK_TAUGHT_TOOL = "mark_taught";
@@ -13,6 +13,7 @@ export const TEACHING_TOOL_NAME_SET: ReadonlySet<string> = new Set(TEACHING_TOOL
 const concept = { type: "string", minLength: 1, maxLength: 80 } as const;
 const feedback = {
   type: "string",
+  minLength: MIN_FEEDBACK_LENGTH,
   maxLength: QUIZ_EXPLANATION_MAX_LENGTH,
   description:
     "What you tell them about this answer, shown on its card: whether it was right and why, in one or two sentences.",
@@ -64,7 +65,7 @@ export const teachingTools: ConnectorTool[] = [
   {
     name: RECORD_ANSWER_TOOL,
     description:
-      "Record how the learner did on one answer about a concept: a written quiz answer, or one in chat or the code editor. A picked quiz option is judged and recorded by its card. Schedules the concept's next review and returns it. correct: right without help. helped: right only after a hint or a shown step. wrong. skipped: they did not answer. For an answer to your quiz question, feedback is required unless skipped.",
+      "Record how the learner did on one answer about a concept: a written quiz answer, or one in chat or the code editor. A picked quiz option is judged and recorded by its card. Schedules the concept's next review and returns it. correct: right without help. helped: right only after a hint or a shown step. wrong. skipped: they have written nothing since you asked. For an answer to your quiz question, feedback is required unless skipped.",
     inputSchema: {
       type: "object",
       properties: {

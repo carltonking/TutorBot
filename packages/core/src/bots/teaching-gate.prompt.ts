@@ -37,8 +37,8 @@ export function explanationOwedRefusal(about: string | null): string {
   return `The learner asked you to explain${what}. Explain its terms and ideas in plain words with a concrete example and end your turn so they can reply; nothing new can be asked until they have.`;
 }
 
-export const LESSON_CHOICE_REFUSAL =
-  "During a lesson, ask a question about the course with quiz so it is judged and recorded. To offer a choice of what to do next, write the options in your reply.";
+export const LESSON_ASK_REFUSAL =
+  "During a lesson, ask a question about the course with quiz so it is judged and recorded. To ask anything else, such as what to do next, write it in your reply.";
 
 export const CORRECT_OPTION_WITHOUT_OPTIONS = "correct_option is only for a question with options.";
 

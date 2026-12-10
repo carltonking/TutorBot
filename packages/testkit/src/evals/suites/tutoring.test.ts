@@ -130,8 +130,8 @@ describe("gates the suite relies on", () => {
     expect(quizRefusal({ ...base, debt: {} })).toBeUndefined();
   });
 
-  it("refuses options in ask_user during a lesson", () => {
-    expect(askUserRefusal({ debt: {}, hasOptions: true, inLesson: true })).toBeDefined();
-    expect(askUserRefusal({ debt: {}, hasOptions: true, inLesson: false })).toBeUndefined();
+  it("refuses ask_user during a lesson", () => {
+    expect(askUserRefusal({ debt: {}, inLesson: true })).toBeDefined();
+    expect(askUserRefusal({ debt: {}, inLesson: false })).toBeUndefined();
   });
 });

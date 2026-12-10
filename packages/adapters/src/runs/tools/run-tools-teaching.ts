@@ -1,15 +1,15 @@
 import {
   ANSWER_RESULTS,
-  ANSWERED_NOT_SKIPPED,
   askUserRefusal,
   conceptKey,
   diagnosticLimitRefusal,
-  FEEDBACK_MISSING,
   hasCourseTutorInstructions,
   MAX_DIAGNOSTIC_PROBES,
+  MIN_FEEDBACK_LENGTH,
   openQuestionSince,
   quizAnswerKeyError,
   quizRefusal,
+  recordAnswerRefusal,
   SECURE_LEVEL,
   similarConcept,
 } from "@rakazo/core";
@@ -23,6 +23,7 @@ import {
   latestBotQuizQuestion,
   latestJudgedQuestion,
   learnerTeaching,
+  learnerWroteSince,
   listBotConceptKeys,
   markBotConceptTaught,
   markBotQuizQuestionRecorded,
@@ -67,7 +68,7 @@ const ExplainFirstSchema = z.object({ about: z.string().trim().min(1).max(200) }
 const CorrectVerdictSchema = z.object({
   concept: Concept,
   result: z.enum(["correct", "helped", "wrong"]),
-  feedback: Feedback.min(1),
+  feedback: Feedback.min(MIN_FEEDBACK_LENGTH),
 });
 const TeachFirstSchema = z.object({ teach_first: z.boolean() });
 
@@ -102,20 +103,13 @@ async function signal(ctx: RunContext, shown: { threadId: string; seq: number } 
 
 /**
  * The reason a course tutor's ask_user card must wait, or undefined. Other bots ask freely.
- * Nothing new is asked while a verdict or explanation is owed, and options during a lesson go
+ * Nothing new is asked while a verdict or explanation is owed, and during a lesson questions go
  * through quiz.
  */
-export async function askUserRefusalFor(
-  ctx: RunContext,
-  args: Record<string, unknown>,
-): Promise<string | undefined> {
+export async function askUserRefusalFor(ctx: RunContext): Promise<string | undefined> {
   if (!hasCourseTutorInstructions(ctx.bot.instructions ?? undefined)) return undefined;
   const debt = await loadTeachingDebt(ctx.deps.prisma, conceptScope(ctx), now(ctx));
-  return askUserRefusal({
-    debt,
-    hasOptions: Array.isArray(args.options) && args.options.length > 0,
-    inLesson: Boolean(debt.latest),
-  });
+  return askUserRefusal({ debt, inLesson: Boolean(debt.latest) });
 }
 
 export const teachingTools: ToolHandlers = {
@@ -227,10 +221,12 @@ export const teachingTools: ToolHandlers = {
     // An answer to the tutor's open question settles it, and the learner sees the verdict on
     // its card whatever the tutor writes.
     if (awaiting) {
-      if (result === "skipped" && awaiting.state === "answered") {
-        return call.finish({ error: ANSWERED_NOT_SKIPPED });
-      }
-      if (result !== "skipped" && !feedback) return call.finish({ error: FEEDBACK_MISSING });
+      const answered =
+        result === "skipped" &&
+        (awaiting.state === "answered" ||
+          (await learnerWroteSince(prisma, threadOf(ctx), awaiting.createdAt)));
+      const refused = recordAnswerRefusal({ result, ...(feedback ? { feedback } : {}), answered });
+      if (refused) return call.finish({ error: refused });
       const settled = await recordQuizResult(prisma, awaiting, {
         result,
         ...(feedback ? { feedback } : {}),

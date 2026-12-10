@@ -67,7 +67,13 @@ export function AskActions({
   disabled?: boolean;
   selectedAnswer?: string;
   /** A tutor's quiz card's verdict on the pick, from the server. */
-  verdict?: { correct: boolean; answer: string; explanation: string; corrected?: true };
+  verdict?: {
+    correct: boolean;
+    answer: string;
+    explanation: string;
+    corrected?: true;
+    helped?: true;
+  };
   onAnswer: (answer: string) => Promise<void>;
   accessibilityActions?: ViewProps["accessibilityActions"];
   onAccessibilityAction?: ViewProps["onAccessibilityAction"];
@@ -253,11 +259,13 @@ export function AskActions({
           >
             {verdict.corrected
               ? t`Corrected.`
-              : verdict.correct
-                ? t`Correct.`
-                : verdict.answer
-                  ? t`Not quite. The answer is ${plainMathText(verdict.answer)}.`
-                  : t`Not quite.`}
+              : verdict.helped
+                ? t`Right, with help.`
+                : verdict.correct
+                  ? t`Correct.`
+                  : verdict.answer
+                    ? t`Not quite. The answer is ${plainMathText(verdict.answer)}.`
+                    : t`Not quite.`}
           </Text>
           {verdict.explanation ? (
             <Text style={{ ...typeScale.body, color: tokens.foreground }}>

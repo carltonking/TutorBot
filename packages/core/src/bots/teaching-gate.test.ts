@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  asksForExplanation,
   askUserRefusal,
   conceptKey,
   MAX_DIAGNOSTIC_PROBES,
   MAX_DIAGNOSTIC_STREAK,
   quizAnswerKeyError,
   quizRefusal,
+  recordAnswerRefusal,
   similarConcept,
 } from "./teaching-gate.js";
 
@@ -135,13 +137,52 @@ describe("askUserRefusal", () => {
   const owed = { explanation: { about: null } };
 
   it("refuses any card while something is owed", () => {
-    expect(askUserRefusal({ debt: owed, hasOptions: false, inLesson: false })).toBeDefined();
+    expect(askUserRefusal({ debt: owed, inLesson: false })).toBeDefined();
   });
 
-  it("refuses options during a lesson but allows a written question and setup outside one", () => {
-    expect(askUserRefusal({ debt: {}, hasOptions: true, inLesson: true })).toContain("quiz");
-    expect(askUserRefusal({ debt: {}, hasOptions: false, inLesson: true })).toBeUndefined();
-    expect(askUserRefusal({ debt: {}, hasOptions: true, inLesson: false })).toBeUndefined();
+  it("refuses every card during a lesson, written ones too, and allows setup outside one", () => {
+    expect(askUserRefusal({ debt: {}, inLesson: true })).toContain("quiz");
+    expect(askUserRefusal({ debt: {}, inLesson: false })).toBeUndefined();
+  });
+});
+
+describe("recordAnswerRefusal", () => {
+  it("lets a question be skipped only while the learner has not answered or written since", () => {
+    expect(recordAnswerRefusal({ result: "skipped", answered: true })).toContain("answered");
+    expect(recordAnswerRefusal({ result: "skipped", answered: false })).toBeUndefined();
+  });
+
+  it("needs feedback long enough to say whether it was right and why", () => {
+    expect(recordAnswerRefusal({ result: "wrong", feedback: "No.", answered: true })).toBeDefined();
+    const feedback = "Not quite: the power comes down first.";
+    expect(recordAnswerRefusal({ result: "wrong", feedback, answered: true })).toBeUndefined();
+  });
+});
+
+describe("asksForExplanation", () => {
+  it("hears a learner who does not know what a term means, in English, Spanish and French", () => {
+    for (const answer of [
+      "im not familiar with that analogy",
+      "I don’t know what a derivative is",
+      "what does marginal cost mean?",
+      "never heard of the chain rule",
+      "Can you explain eigenvalues first?",
+      "No sé qué significa la derivada",
+      "Je ne sais pas ce que veut dire ce mot",
+    ]) {
+      expect(asksForExplanation(answer), answer).toBe(true);
+    }
+  });
+
+  it("leaves real attempts, a plain don't know and long answers to the tutor's verdict", () => {
+    for (const answer of [
+      "I think it is 3x^2 because the power comes down",
+      "I don't know",
+      "I'd explain it as the slope of the tangent line",
+      `I am not familiar with this proof style, but ${"here is my attempt. ".repeat(10)}`,
+    ]) {
+      expect(asksForExplanation(answer), answer).toBe(false);
+    }
   });
 });
 

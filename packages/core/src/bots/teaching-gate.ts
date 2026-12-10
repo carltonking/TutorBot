@@ -1,19 +1,22 @@
 import { QUIZ_EXPLANATION_MAX_LENGTH } from "@rakazo/contracts";
 import {
+  ANSWERED_NOT_SKIPPED,
   answerUnrecordedRefusal,
   CORRECT_OPTION_NOT_AN_OPTION,
   CORRECT_OPTION_WITHOUT_OPTIONS,
   diagnosticLimitRefusal,
   diagnosticStreakRefusal,
   explanationOwedRefusal,
+  FEEDBACK_MISSING,
   feedbackOwedRefusal,
-  LESSON_CHOICE_REFUSAL,
+  LESSON_ASK_REFUSAL,
   missedCheckRefusal,
   practiceBeforeTeachingRefusal,
   QUIZ_EXPLANATION_MISSING,
   similarConceptRefusal,
   teachFirstRefusal,
 } from "./teaching-gate.prompt.js";
+import type { AnswerResult } from "./teaching-progress.js";
 
 export const MAX_DIAGNOSTIC_PROBES = 3;
 /** Diagnostic questions in a row, on any concepts, before the tutor must teach something. */
@@ -148,19 +151,79 @@ export function quizRefusal(input: {
 
 /**
  * The reason a course tutor's ask_user card must wait, or undefined. Nothing new is asked while
- * a verdict or an explanation is owed, and during a lesson a question with options goes through
- * quiz, where it is judged and recorded, never ask_user.
+ * a verdict or an explanation is owed, and during a lesson every question goes through quiz,
+ * where it is judged and recorded, never ask_user: a card the learner answers in words would
+ * otherwise be graded with no record.
  */
 export function askUserRefusal(input: {
   debt: TeachingDebt;
-  hasOptions: boolean;
   /** The tutor asked a graded question recently. */
   inLesson: boolean;
 }): string | undefined {
-  return (
-    owedBeforeAsking(input.debt) ??
-    (input.hasOptions && input.inLesson ? LESSON_CHOICE_REFUSAL : undefined)
-  );
+  return owedBeforeAsking(input.debt) ?? (input.inLesson ? LESSON_ASK_REFUSAL : undefined);
+}
+
+/** The shortest feedback that can say whether an answer was right and why. */
+export const MIN_FEEDBACK_LENGTH = 15;
+
+/**
+ * Why the tutor's result for its open question is refused, or undefined. A question the learner
+ * answered, on its card or by writing anything in the chat since, cannot be skipped; any other
+ * result needs feedback long enough to say whether it was right and why, which the card shows.
+ */
+export function recordAnswerRefusal(input: {
+  result: AnswerResult;
+  feedback?: string;
+  /** The learner answered it, or wrote anything in the chat since it was asked. */
+  answered: boolean;
+}): string | undefined {
+  if (input.result === "skipped") return input.answered ? ANSWERED_NOT_SKIPPED : undefined;
+  return (input.feedback?.trim().length ?? 0) < MIN_FEEDBACK_LENGTH ? FEEDBACK_MISSING : undefined;
+}
+
+/** A typed answer longer than this is an attempt, even when it mentions not knowing a term. */
+const EXPLANATION_REQUEST_MAX_LENGTH = 160;
+
+/**
+ * Ways of saying "I don't know what this means" in English, Spanish and French, matched after
+ * accents are removed. Deliberately short: anything else waits for the tutor's verdict.
+ */
+const EXPLANATION_REQUESTS = [
+  /\b(don'?t|do not|dont)\s+(really\s+)?know\s+what\b/,
+  /\bnot\s+(really\s+)?familiar\s+with\b/,
+  /\bnever\s+(heard|seen)\s+(of|that|this|the)\b/,
+  /\bno\s+idea\s+what\b/,
+  /\bwhat\s+(does|do|is|are)\b.*\bmean\b/,
+  /\b(don'?t|do not|dont)\s+understand\s+(what|the\s+question)\b/,
+  /^(please\s+)?((can|could)\s+you\s+)?explain\b/,
+  /\bno\s+se\s+(que|lo\s+que)\s+(significa|es|son|quiere)\b/,
+  /\bque\s+(significa|quiere\s+decir)\b/,
+  /\bno\s+(lo\s+|la\s+)?conozco\b/,
+  /\bnunca\s+(he|habia)\s+oido\b/,
+  /\b(puedes|podrias)\s+explicar/,
+  /^explica(me)?\b/,
+  /\bje\s+ne\s+sais\s+pas\s+ce\s+que\b/,
+  /\bje\s+ne\s+connais\s+pas\b/,
+  /\bjamais\s+entendu\b/,
+  /\b(que|ca)\s+veut\s+dire\b/,
+  /\b(peux-tu|pouvez-vous|tu\s+peux)\s+(m'|me\s+)?expliquer\b/,
+  /^explique/,
+];
+
+/**
+ * Whether a typed answer to a tutor's question says the learner does not know what something in
+ * it means. It is then handled like the card's explain-first option: the tutor owes an
+ * explanation before it may ask anything new, whatever it decides to record.
+ */
+export function asksForExplanation(answer: string): boolean {
+  const text = answer
+    .trim()
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/\p{M}+/gu, "")
+    .replace(/[\u2018\u2019]/g, "'");
+  if (!text || text.length > EXPLANATION_REQUEST_MAX_LENGTH) return false;
+  return EXPLANATION_REQUESTS.some((pattern) => pattern.test(text));
 }
 
 /**

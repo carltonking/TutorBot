@@ -591,6 +591,8 @@ function QuizVerdict({
         <span className="font-medium text-foreground">
           {corrected ? (
             <Trans>Corrected.</Trans>
+          ) : verdict.helped ? (
+            <Trans>Right, with help.</Trans>
           ) : correct ? (
             <Trans>Correct.</Trans>
           ) : answer ? (

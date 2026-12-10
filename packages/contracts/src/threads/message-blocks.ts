@@ -193,6 +193,8 @@ export const MessageBlock = z.discriminatedUnion("kind", [
         explanation: z.string().max(QUIZ_EXPLANATION_MAX_LENGTH),
         /** The tutor corrected an earlier verdict on this answer, and its record with it. */
         corrected: z.literal(true).optional(),
+        /** Right only with the tutor's help; `correct` stays true for older clients. */
+        helped: z.literal(true).optional(),
       })
       .optional(),
     /** Composer message that durably records this answer; absent on older or card-only replies. */

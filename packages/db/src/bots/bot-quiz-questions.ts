@@ -1,7 +1,12 @@
 import type { MessageBlock } from "@rakazo/contracts";
 import { QUIZ_EXPLAIN_FIRST_ACTION_ID, QUIZ_EXPLANATION_MAX_LENGTH } from "@rakazo/contracts";
 import type { AnswerResult, ConceptReview, QuizPurpose, QuizQuestionState } from "@rakazo/core";
-import { QUIZ_EXPLAIN_FIRST_NOTE, quizVerdictNote, reviewAfterAnswer } from "@rakazo/core";
+import {
+  asksForExplanation,
+  QUIZ_EXPLAIN_FIRST_NOTE,
+  quizVerdictNote,
+  reviewAfterAnswer,
+} from "@rakazo/core";
 import { z } from "zod";
 import type { Prisma, PrismaClient } from "../database/client.js";
 import { readJsonColumn } from "../database/json-column.js";
@@ -106,6 +111,15 @@ export function countBotDiagnosticsSince(
   });
 }
 
+/** Whether the learner wrote in the thread after `since`, as when they answered a question there. */
+export async function learnerWroteSince(prisma: PrismaClient, threadId: string, since: Date) {
+  const written = await prisma.message.findFirst({
+    where: { threadId, role: "user", createdAt: { gt: since } },
+    select: { id: true },
+  });
+  return written !== null;
+}
+
 /** Notes that the tutor acknowledged a result the card already recorded. */
 export function markBotQuizQuestionRecorded(prisma: PrismaClient, id: string, now = new Date()) {
   return prisma.botQuizQuestion.update({ where: { id }, data: { recordedAt: now } });
@@ -121,9 +135,9 @@ export interface QuizAnswerOutcome {
 /**
  * Settles the learner's answer to a tutor's question inside the transaction that answers its
  * card. A picked option is judged against the answer key and recorded for spaced review, with no
- * model involved; asking for an explanation first leaves the concept untaught and owes an
- * explanation; a typed answer waits for the tutor's verdict. Undefined when the card is not a
- * tutor's open question.
+ * model involved; asking for an explanation first, on the card or in words, leaves the concept
+ * untaught and owes an explanation; any other typed answer waits for the tutor's verdict.
+ * Undefined when the card is not a tutor's open question.
  */
 export async function settleQuizAnswerInTransaction(
   tx: Prisma.TransactionClient,
@@ -137,6 +151,8 @@ export async function settleQuizAnswerInTransaction(
     askText: string;
     /** The option picked, when the answer was one of the card's options. */
     choice?: { id: string; label: string };
+    /** What the learner typed, when they did not pick an option. */
+    answer?: string;
     now?: Date;
   },
 ): Promise<QuizAnswerOutcome | undefined> {
@@ -152,7 +168,10 @@ export async function settleQuizAnswerInTransaction(
       where: { id: question.id },
       data: { state, answeredAt: now, askMessageId: input.messageId, ...data },
     });
-  if (input.choice?.id === QUIZ_EXPLAIN_FIRST_ACTION_ID) {
+  const explainFirst = input.choice
+    ? input.choice.id === QUIZ_EXPLAIN_FIRST_ACTION_ID
+    : asksForExplanation(input.answer ?? "");
+  if (explainFirst) {
     await settle("explain");
     await tx.botConcept.updateMany({
       where: { botId: input.scope.botId, key: concept.key },
@@ -235,6 +254,7 @@ function verdictFor(result: AnswerResult, feedback: string): QuizVerdict {
     correct: result !== "wrong",
     answer: "",
     explanation: feedback.trim().slice(0, QUIZ_EXPLANATION_MAX_LENGTH),
+    ...(result === "helped" ? { helped: true as const } : {}),
   };
 }
 
