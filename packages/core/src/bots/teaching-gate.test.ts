@@ -183,6 +183,9 @@ describe("asksForExplanation", () => {
       "not sure what omega means",
       "can u explain",
       "I don't get what you mean by comoving",
+      "never learned that",
+      "we haven't covered that yet",
+      "whats that",
     ]) {
       expect(asksForExplanation(answer), answer).toBe(true);
     }
@@ -196,6 +199,7 @@ describe("asksForExplanation", () => {
       "Not sure what the answer is, but I'd say 6(2x + 1)^2",
       "what is 6(2x + 1)^2?",
       "idk, maybe the light stretches?",
+      "what's left is the inner derivative times the outer one",
       `I am not familiar with this proof style, but ${"here is my attempt. ".repeat(10)}`,
     ]) {
       expect(asksForExplanation(answer), answer).toBe(false);

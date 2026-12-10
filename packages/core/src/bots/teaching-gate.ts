@@ -199,12 +199,14 @@ const EXPLANATION_REQUESTS = [
   /\b(don'?t|do not|dont)\s+(really\s+)?know\s+what\b/,
   /\b(idk|dunno)\s+what\b/,
   /\bnot\s+(really\s+)?familiar\s+with\b/,
-  /\bnever\s+(heard|seen)\s+(of|that|this|the)\b/,
+  /\bnever\s+(heard|seen|learned|learnt|covered|studied)\s+(of|that|this|the|it|about)\b/,
+  /\b(haven'?t|have\s+not|didn'?t|did\s+not)\s+(learned|learnt|learn|covered|cover|studied|study)\s+(that|this|it|the|those|these)\b/,
   /\bno\s+(idea|clue)\s+what\b/,
   /\bnot\s+sure\s+what\s+(you\s+mean|(that|this|it)\s+(is|means)|.{1,40}\bmeans?\b)/,
   /\bwhat\s+(does|do|is|are)\b.*\bmean\b/,
-  // A bare "what is X?" about a word, not a worked value such as "what is 6x?".
-  /^((so|um+|uh+|wait|sorry)[,.]?\s+)?what('?s|\s+is|\s+are)\s+[^.!?\d$=^]{1,60}\?+$/,
+  // A bare "what is X?" about a word, not a worked value such as "what is 6x?". Without the
+  // question mark only a short one: a longer "what's left is ..." is an attempt.
+  /^((so|um+|uh+|wait|sorry)[,.]?\s+)?what('?s|\s+is|\s+are)\s+([^.!?\d$=^]{1,60}\?+|[^.!?\d$=^,]{1,30})$/,
   /\b(don'?t|do not|dont)\s+(get|understand)\s+(what|the\s+question)\b/,
   /^((sorry|um+|uh+|hmm+)[,.]?\s+)?(please\s+|pls\s+|plz\s+)?((can|could)\s+(you|u)\s+(please\s+|pls\s+)?)?explain\b/,
   /\bno\s+se\s+(que|lo\s+que)\s+(significa|es|son|quiere)\b/,
