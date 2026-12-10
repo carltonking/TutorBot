@@ -20,9 +20,9 @@ Given a course's own materials, a TutorBot tutor teaches the concept the way the
 
 - **It remembers the course.** Materials are uploaded once per tutor, reviewed automatically, and searched every time. Nothing gets pasted again.
 - **It teaches from your professor's material, not the web.** Every claim is cited to the page or slide it came from.
-- **It teaches instead of answering, and code enforces it.** A tutor can't ask for practice on a concept it hasn't taught or the student hasn't yet answered correctly, and it can't ask a new question until it has replied to the student's last answer. A multiple-choice pick is judged on its card, so that verdict doesn't depend on the model. A plain chat can only be asked nicely.
+- **It teaches instead of answering, and code enforces it.** A tutor can't ask for practice on a concept it hasn't taught or the student hasn't yet answered correctly, and it can't ask a new question until it has recorded a verdict on the student's last quiz answer, or explained what the student asked about. A multiple-choice pick is judged on its card, so that verdict doesn't depend on the model. A plain chat can only be asked nicely.
 - **It remembers you.** Teaching preferences you give any tutor are shared with every tutor, including future ones.
-- **It's always on.** The Counselor watches deadlines, the calendar and school email, and tells you when to study.
+- **It's always on.** The Counselor watches deadlines, the calendar and school email, and tells you when to study. In the desktop app, **Settings > Notifications > Open at login** keeps reminders and class updates coming with the window closed.
 - **One specialist per course,** managed by one advisor, instead of one general assistant.
 
 ## 5. Where a person checks the AI

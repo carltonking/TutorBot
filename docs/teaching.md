@@ -35,7 +35,8 @@ why, and brings ideas back on later days so they stick.
    and has you do more of each problem, because the extra help that serves a beginner gets in the
    way later [3].
 4. **You do the thinking.** It asks you to predict, take the next step, or explain why a step
-   works. Explaining to yourself is a well-supported study habit [5], and tutors who mostly
+   works. Explaining to yourself helps understanding [5], though reviews rate the evidence for it
+   as moderate rather than strong [1], and tutors who mostly
    prompt students to build their own answers produce as much learning as tutors who explain [8].
    Some difficulty that slows practice down is good for long-term learning [9], so when you are
    stuck it gives the smallest hint that gets you moving. Students who got answers from an
@@ -52,7 +53,8 @@ why, and brings ideas back on later days so they stick.
    something from memory makes it last far longer than rereading it [1], and mixing problem
    types teaches you to tell them apart [2]. Now and then the tutor asks how sure you are before
    giving the verdict, because people often feel they know material they cannot yet recall [1].
-   Practice that feels harder often teaches more [10].
+   Students often rate active practice as less helpful than a polished lecture even when they
+   learn more from it [10], so how a session feels is a poor guide to how much it taught.
 7. **You stay in charge.** You can skip, slow down, speed up or just do problems. Choice and a
    sense of progress keep people going [11]. The one thing a tutor will not do is write or solve
    graded work for you: it teaches the idea with a different problem and guides you through
@@ -65,13 +67,18 @@ why, and brings ideas back on later days so they stick.
 - **You always see the verdict on a quiz answer.** A multiple-choice card is marked on the spot:
   the tutor writes the right option and a short reason when it asks, neither leaves the server
   until you pick, and the card then shows whether you were right, the right option and the
-  reason. For a written answer the tutor has to record a result together with its feedback, and
-  the app shows that feedback on the question's card. Until the verdict is on the card the tutor
-  cannot ask another question.
+  reason. For a written answer the tutor has to record a result together with feedback of at
+  least a sentence, and the app shows that feedback on the question's card, with "Right, with
+  help." when you got there with a hint. Until a result is recorded the tutor cannot ask another
+  question. It may record a question as skipped only if you have written nothing since it was
+  asked, and a skipped question shows no verdict.
 - **"Explain this" holds the next question.** Every quiz card has "Explain this first", and on
-  the web every tutor message has an "Explain this" button. Tap either, or tell the tutor you do
-  not know a term (it then records the request itself), and the app refuses any new question
-  until the tutor has replied and you have written back. A concept you asked about counts as not
+  the web every tutor message has an "Explain this" button. Tap either, or answer a question
+  card by saying you do not know what something in it means ("I'm not familiar with that", "what
+  does this mean?", also in Spanish and French), and the app refuses any new question until the
+  tutor has replied and you have written back. The app recognizes only a short list of such
+  phrasings; said another way, or in a chat message that is not an answer to a card, it is up to
+  the tutor to record the request. A concept you asked about counts as not
   yet taught. Whether the reply explains well is up to the model.
 - **You can dispute a verdict.** On the web, "I think I was right" on a wrong verdict asks the
   tutor to look again; anywhere, you can say so in the chat. If its answer key was wrong it
@@ -87,10 +94,11 @@ why, and brings ideas back on later days so they stick.
   checks per concept, and at most three checks in a row before the tutor teaches something. A
   concept name that differs from an existing one by a letter or two is refused, so renaming
   cannot reset these limits.
-- **Graded questions go through the quiz card.** During a lesson the tutor cannot ask a
-  multiple-choice question any other way, and cannot ask anything while a verdict or
-  explanation is owed. A question written only as plain text in a message is not something the
-  app can detect, so that part depends on the model.
+- **Graded questions go through the quiz card.** During a lesson the tutor cannot ask anything
+  through a question card except a quiz, and cannot ask anything while a verdict or explanation
+  is owed. A question written only as plain text in a message is not something the app can tell
+  apart from "Does that make sense?", so whether such a question is graded and recorded depends
+  on the model.
 - **Spaced review, by calendar day in your time zone.** Each concept has a review date. A correct
   answer on your own on a later calendar day pushes the next review further out: 1, 3, 7, 16,
   then 35 days. A review answered more than a quarter of its gap early does not count, and
@@ -120,8 +128,9 @@ two small studies. VanLehn's 2011 review found about 0.8 standard deviations for
 tutors and step-by-step computer tutors, while broader reviews of controlled trials found about
 0.3 to 0.4 [7]. Controlled trials of AI tutors are recent and few: one Harvard physics course
 [12], one high school study in Turkey [13], and one after-school program in Nigeria [15]. The
-Harvard and Nigerian studies found gains with a tutor designed to make students work, and the
-Turkish study found losses when the AI simply gave answers. Results like these depend on the
+Harvard study found gains with a tutor designed to make students work. The Nigerian program,
+which paired a general-purpose AI assistant with teacher guidance, found gains of about 0.2
+standard deviations in English. The Turkish study found losses when the AI simply gave answers. Results like these depend on the
 design, which is why the design above follows them closely.
 
 ## Sources

@@ -32,7 +32,7 @@ These checks were run on December 8, before the teaching method changed in 0.17.
 
 | Check | Baseline | TutorBot |
 | --- | --- | --- |
-| Teaches before it quizzes | Partial: a study guide, then five questions at once | Pass: one concept, two worked examples, then a check-in |
+| Teaches before it quizzes | Partial: a study guide, then five questions at once | Pass (method before 0.17.25): one concept, two worked examples, then a check-in |
 | Teaches the professor's version and cites it | Partial: right numbers, one slide cited in the whole answer | Pass: the slides' own example, with slides cited throughout |
 | Gives a verdict on a wrong answer | Pass | Pass: "Not quite. The answer is 0.375", and names the likely mistake |
 | Remembers the course in a new chat | Fail: "I don't have your lecture materials" | Pass: found the dataset and the 0.36 Gini in the stored slides |
@@ -90,6 +90,8 @@ Shipped versions 0.17.17 to 0.17.26:
 - **Honest sync and done work:** when a sync did not read every saved site, the Dashboard says **Not synced** and names them. You can mark work done from its row or its details.
 - **Class updates and reminders:** after a sync, a course's tutor posts in its chat when work is added, a due date moves, a grade is posted or work is marked missing, and reminds you the day before and three hours before open work is due. Nothing is sent between 10 PM and 8 AM, and a switch in the tutor's settings turns it off.
 - **A new teaching method:** short turns, a quick check of what you know first, and a verdict on every answer. A multiple-choice pick is judged on its card, every quiz question has **Explain this first**, and concepts come back for review after 1, 3, 7, 16 and 35 days. See [How tutors teach](teaching.md).
+- **Verdicts you can question:** a written answer gets the tutor's feedback on its card, **Explain this** on any tutor message asks for an explanation (web), **I think I was right** asks the tutor to look at a wrong verdict again, and a wish to be taught before any question is saved.
+- **More class updates:** announcements, new materials, syllabus changes and instructor messages, work marked late or no longer listed, and built-in readers for Canvas, Moodle, Blackboard, Sakai, Schoology and Google Classroom. In the desktop app, **Settings > Notifications > Open at login** keeps reminders coming with the window closed.
 - **Other fixes:** a tutor's chart no longer comes out blank when a value is a formula, and Continue with Google signs in to an account made with the same email address.
 
 Next: outside testers installing it without help, reading scanned slides, group study sessions with classmates, and a hosted version that doesn't need a model key.
