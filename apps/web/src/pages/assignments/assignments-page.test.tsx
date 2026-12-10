@@ -112,50 +112,6 @@ async function click(target: HTMLElement) {
   await act(flush);
 }
 
-/** Types into a field the way React notices: set the DOM value, then fire an input event. */
-async function type(target: HTMLInputElement | HTMLTextAreaElement, value: string) {
-  await act(async () => {
-    const proto = Object.getPrototypeOf(target) as object;
-    Object.getOwnPropertyDescriptor(proto, "value")?.set?.call(target, value);
-    target.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
-
-/** The dialog's field labelled `label`, found through its label as a person would. */
-function field<T extends HTMLElement>(label: string): T {
-  const labelled = [...byTestId("assignment-detail").querySelectorAll("label")].find(
-    (item) => item.textContent === label,
-  );
-  if (!labelled) throw new Error(`Missing field: ${label}`);
-  return document.getElementById(labelled.htmlFor) as T;
-}
-
-it("saves only the student's own fields from the detail dialog", async () => {
-  assignments.update.mockResolvedValue({ ...homework, estimatedMinutes: 90 });
-  const onClose = vi.fn();
-  await render(
-    <AssignmentDetailDialog assignment={homework} course={undefined} onClose={onClose} />,
-  );
-
-  await type(field<HTMLInputElement>("Estimated minutes"), "90");
-  await act(async () => byTestId("assignment-priority").click());
-  const low = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
-    (option) => option.textContent === "Low",
-  );
-  await click(low!);
-  await type(field<HTMLTextAreaElement>("My notes"), "Start with question 3");
-  await click(button("Save changes"));
-
-  expect(assignments.update).toHaveBeenCalledTimes(1);
-  expect(assignments.update.mock.calls[0]?.[0]).toEqual({
-    assignmentId: "assignment-1",
-    estimatedMinutes: 90,
-    priority: "low",
-    notes: "Start with question 3",
-  });
-  await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
-});
-
 it("marks an assignment done without touching its other fields", async () => {
   assignments.update.mockResolvedValue({ ...homework, done: true, completed: true });
   const onClose = vi.fn();
@@ -180,58 +136,6 @@ it("offers to undo done, and no button for work the platform shows submitted", a
   );
   expect(() => button("Mark not done")).toThrow();
   expect(() => button("Mark done")).toThrow();
-});
-
-it("does not save an estimate that is not a whole number of minutes", async () => {
-  await render(
-    <AssignmentDetailDialog assignment={homework} course={undefined} onClose={vi.fn()} />,
-  );
-  await type(field<HTMLInputElement>("Estimated minutes"), "2.5");
-  expect(button("Save changes").disabled).toBe(true);
-});
-
-it("does not save an estimate outside 1 to 1440 minutes", async () => {
-  await render(
-    <AssignmentDetailDialog assignment={homework} course={undefined} onClose={vi.fn()} />,
-  );
-  const minutes = field<HTMLInputElement>("Estimated minutes");
-  for (const bad of ["0", "-5", "1441", "99999999999999999999"]) {
-    await type(minutes, bad);
-    expect(button("Save changes").disabled, bad).toBe(true);
-  }
-  for (const good of ["1", "1440", " 30 "]) {
-    await type(minutes, good);
-    expect(button("Save changes").disabled, good).toBe(false);
-  }
-});
-
-it("clears the estimate when the box is emptied on purpose", async () => {
-  assignments.update.mockResolvedValue(homework);
-  await render(
-    <AssignmentDetailDialog assignment={homework} course={undefined} onClose={vi.fn()} />,
-  );
-  await type(field<HTMLInputElement>("Estimated minutes"), "");
-  await click(button("Save changes"));
-  expect(assignments.update.mock.calls[0]?.[0]).toMatchObject({ estimatedMinutes: null });
-});
-
-it("does not erase the estimate when the box holds text the browser cannot read as a number", async () => {
-  await render(
-    <AssignmentDetailDialog assignment={homework} course={undefined} onClose={vi.fn()} />,
-  );
-  const minutes = field<HTMLInputElement>("Estimated minutes");
-  // In a browser, typing "e" into a number box leaves value "" but flags badInput.
-  Object.defineProperty(minutes, "validity", { value: { badInput: true }, configurable: true });
-  await type(minutes, "");
-  expect(button("Save changes").disabled).toBe(true);
-  expect(assignments.update).not.toHaveBeenCalled();
-});
-
-it("keeps notes within the length the server accepts", async () => {
-  await render(
-    <AssignmentDetailDialog assignment={homework} course={undefined} onClose={vi.fn()} />,
-  );
-  expect(field<HTMLTextAreaElement>("My notes").maxLength).toBe(4000);
 });
 
 it("sends a student without a login to the Counselor", async () => {

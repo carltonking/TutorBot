@@ -14,7 +14,7 @@ import {
 } from "@rakazo/i18n/assignments";
 import { Badge, Button, Card, OptionSelect, SectionHeading, toast } from "@rakazo/ui-web";
 import { ArrowRight, CalendarDays, Check, CircleAlert, Clock3 } from "lucide-react";
-import type { ComponentType, ReactNode } from "react";
+import type { ComponentType } from "react";
 import { useId } from "react";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
 import { errorText } from "../../lib/query/user-error";
@@ -265,12 +265,6 @@ export function NextUpCard({
         <h3 className="truncate text-heading3 font-medium text-foreground">{assignment.title}</h3>
         <p className="text-body-sm text-muted-foreground">{nextUpReasonLabel(reason)}</p>
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          {assignment.estimatedMinutes ? (
-            <MetaPill>
-              <Clock3 aria-hidden="true" className="size-3.5" />
-              <Trans>{assignment.estimatedMinutes} min estimated</Trans>
-            </MetaPill>
-          ) : null}
           <Badge variant={overdue ? "destructive" : "secondary"}>
             {timeLeftLabel(timeLeft(assignment, now))}
           </Badge>
@@ -285,13 +279,5 @@ export function NextUpCard({
         <ArrowRight className="rtl:rotate-180" />
       </Button>
     </Card>
-  );
-}
-
-function MetaPill({ children }: { children: ReactNode }) {
-  return (
-    <span className="inline-flex items-center gap-1 text-caption text-muted-foreground">
-      {children}
-    </span>
   );
 }
