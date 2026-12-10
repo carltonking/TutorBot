@@ -51,6 +51,15 @@ describe("readAssignmentPage", () => {
     expect(home?.warnings.length).toBeGreaterThan(0);
   });
 
+  it("reads a Brightspace quizzes list on any https school host", async () => {
+    const html = `<a class="d2l-navigation-s-link" href="/d2l/home/5">Sample course</a><table summary="List of quizzes for this course"><tr><th scope="row"><a href="/d2l/lms/quizzing/user/quiz_summary.d2l?qi=3&ou=5">Quiz A</a><div class="d2l-dates-text">Due on Oct 15, 2026 11:59 PM</div></th></tr></table>`;
+    const url = "https://learn.example-college.edu/d2l/lms/quizzing/user/quizzes_list.d2l?ou=5";
+    const result = await readAssignmentPage({ ...base, html, url });
+    expect(result?.platform).toBe("brightspace");
+    expect(result?.listFound).toBe(true);
+    expect(result?.readings[0]).toMatchObject({ externalId: "quiz:3", type: "quiz" });
+  });
+
   // Hostile pages are refused before jsdom reads them: jsdom alone took about 8 seconds on 5,000
   // nested tags and 7 seconds on 20 MB of text. An empty list with a warning means it never did.
   it("refuses a deeply nested page quickly, with a warning", async () => {

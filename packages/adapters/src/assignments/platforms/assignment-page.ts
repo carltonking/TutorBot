@@ -5,7 +5,11 @@ import type { CourseUpdatePost } from "./announcements/announcements.js";
 import { readCourseUpdatesPage } from "./announcements/announcements.js";
 import { BLACKBOARD_CONTENT_PATH, BLACKBOARD_GRADES_PATH, readBlackboard } from "./blackboard.js";
 import { BLACKBOARD_CALENDAR_PATH } from "./blackboard-json.js";
-import { BRIGHTSPACE_ASSIGNMENT_LIST_PATH, readBrightspace } from "./brightspace.js";
+import {
+  BRIGHTSPACE_ASSIGNMENT_LIST_PATH,
+  BRIGHTSPACE_QUIZ_LIST_PATH,
+  readBrightspace,
+} from "./brightspace.js";
 import { readCanvas } from "./canvas.js";
 import { readCengage } from "./cengage.js";
 import { readGoogleClassroom } from "./google-classroom.js";
@@ -90,7 +94,9 @@ function detectPlatform(
   // counts too.
   if (
     onPlatformHost(url, "brightspace") ||
-    (url.protocol === "https:" && BRIGHTSPACE_ASSIGNMENT_LIST_PATH.test(url.pathname))
+    (url.protocol === "https:" &&
+      (BRIGHTSPACE_ASSIGNMENT_LIST_PATH.test(url.pathname) ||
+        BRIGHTSPACE_QUIZ_LIST_PATH.test(url.pathname)))
   ) {
     return "brightspace";
   }

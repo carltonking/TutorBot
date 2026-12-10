@@ -70,7 +70,14 @@ export type SiteCourse = {
   lastSyncedAt: string | null;
   /** The newest saved link of its assignments on the site, to find the course by. */
   link: string | null;
+  /** Whether this run read all the course's lists: its assignments, and its quizzes if it has any. */
   read: boolean;
+  /** The course's assignments were read (a quizzes list read says nothing of them). */
+  assignmentsRead: boolean;
+  /** The course's quizzes list was read, or no quizzes were saved for it. */
+  quizzesRead: boolean;
+  /** The newest saved link of the course's quizzes, to find its quizzes list by. */
+  quizLink: string | null;
 };
 
 /** A site as this run covered it, with the courses seen on it lately. */
@@ -154,6 +161,15 @@ export async function recordAssignmentSiteRead<Tx extends SyncTx>(
   });
 }
 
+/** Brightspace keeps quizzes on a list of their own, apart from the assignments. */
+const QUIZ_PATH = "/d2l/lms/quizzing/";
+
+/** Whether an address (a link, or a list key without its scheme) is a Brightspace quizzes page. */
+function isQuizAddress(address: string): boolean {
+  const full = URL.canParse(address) ? address : `https://${address}`;
+  return URL.canParse(full) && new URL(full).pathname.startsWith(QUIZ_PATH);
+}
+
 /**
  * The course a page or list address is in, where the address shows it: a "/courses/<id>" path
  * or a Brightspace "ou" parameter. A list key is an address without its scheme.
@@ -188,11 +204,18 @@ function rowListRead(
   since: Date | null,
   lists: ReadonlySet<string>,
   courses: ReadonlySet<string>,
+  quizCourses: ReadonlySet<string>,
 ): boolean {
   if (row.lastSeenAt.getTime() >= (since?.getTime() ?? 0)) return true;
   if (row.listKey && lists.has(row.listKey)) return true;
   const course = row.url ? courseOfAddress(row.url) : undefined;
-  return course !== undefined && courses.has(course);
+  // A quiz is on the course's quizzes list, which only a read of that list covers.
+  return course !== undefined && (rowIsQuiz(row) ? quizCourses : courses).has(course);
+}
+
+/** Whether the row is a Brightspace quiz, by its link or the list it was last read on. */
+function rowIsQuiz(row: RecentRow): boolean {
+  return (!!row.url && isQuizAddress(row.url)) || (!!row.listKey && isQuizAddress(row.listKey));
 }
 
 /** Whether a saved assignment came from this site: its platform, and its link on the site. */
@@ -218,23 +241,57 @@ function siteCourses(
   since: Date | null,
   lists: ReadonlySet<string>,
 ) {
-  const listCourses = new Set(
-    [...lists].map(courseOfAddress).filter((course) => course !== undefined),
-  );
-  const courses = new Map<string, SiteCourse>();
+  const coursesOf = (keys: string[]) =>
+    new Set(keys.map(courseOfAddress).filter((course) => course !== undefined));
+  const listCourses = coursesOf([...lists].filter((key) => !isQuizAddress(key)));
+  const quizCourses = coursesOf([...lists].filter(isQuizAddress));
+  // Per course: whether each kind of list has a saved row, and whether a row of that kind was read.
+  const courses = new Map<
+    string,
+    { course: SiteCourse; work: boolean; workRead: boolean; quizzes: boolean; quizzesRead: boolean }
+  >();
   for (const row of rows.filter((candidate) => siteHolds(site, candidate))) {
     const seen = row.lastSeenAt.toISOString();
-    const read = rowListRead(row, since, lists, listCourses);
-    const course = courses.get(row.courseId);
-    if (!course) {
-      courses.set(row.courseId, { name: row.course.name, lastSyncedAt: seen, link: row.url, read });
-      continue;
+    const read = rowListRead(row, since, lists, listCourses, quizCourses);
+    const quiz = rowIsQuiz(row);
+    let entry = courses.get(row.courseId);
+    if (!entry) {
+      entry = {
+        course: {
+          name: row.course.name,
+          lastSyncedAt: seen,
+          link: quiz ? null : row.url,
+          read: false,
+          assignmentsRead: false,
+          quizzesRead: false,
+          quizLink: null,
+        },
+        work: false,
+        workRead: false,
+        quizzes: false,
+        quizzesRead: false,
+      };
+      courses.set(row.courseId, entry);
     }
-    course.read ||= read;
-    if (row.url && (!course.link || (course.lastSyncedAt ?? "") < seen)) course.link = row.url;
+    const { course } = entry;
+    if (quiz) {
+      entry.quizzes = true;
+      entry.quizzesRead ||= read;
+      if (row.url && (!course.quizLink || (course.lastSyncedAt ?? "") < seen))
+        course.quizLink = row.url;
+    } else {
+      entry.work = true;
+      entry.workRead ||= read;
+      if (row.url && (!course.link || (course.lastSyncedAt ?? "") < seen)) course.link = row.url;
+    }
     if ((course.lastSyncedAt ?? "") < seen) course.lastSyncedAt = seen;
   }
-  return [...courses.values()];
+  return [...courses.values()].map(({ course, work, workRead, quizzes, quizzesRead }) => {
+    course.assignmentsRead = !work || workRead;
+    course.quizzesRead = !quizzes || quizzesRead;
+    course.read = course.assignmentsRead && course.quizzesRead;
+    return course;
+  });
 }
 
 /**

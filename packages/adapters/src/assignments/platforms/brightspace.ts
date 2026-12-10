@@ -15,6 +15,9 @@ import {
 export const BRIGHTSPACE_ASSIGNMENT_LIST_PATH =
   /^\/d2l\/lms\/dropbox\/(?:user\/folders_list|dropbox)\.d2l$/;
 
+/** The d2l page that lists a course's quizzes: a list of its own, not part of the assignments. */
+export const BRIGHTSPACE_QUIZ_LIST_PATH = /^\/d2l\/lms\/quizzing\/user\/quizzes_list\.d2l$/;
+
 /** A dates cell's "Due on ..." part, wherever it sits ("Starts ... Due on ... Ends ..."). */
 const DUE_PART = /\bDue\b.*$/i;
 
@@ -32,9 +35,15 @@ function courseListUrl(origin: string, courseId: string): string {
   return `${origin}/d2l/lms/dropbox/user/folders_list.d2l?ou=${courseId}`;
 }
 
+/** A course's quizzes list on the school's Brightspace, by the course id. */
+function courseQuizListUrl(origin: string, courseId: string): string {
+  return `${origin}/d2l/lms/quizzing/user/quizzes_list.d2l?ou=${courseId}`;
+}
+
 /**
  * Where a page that is not a list (home, a course's home, the course list) sends the bot next:
- * the assignment list of each course the page links to, or how to make one from a course's id.
+ * the assignment and quizzes lists of each course the page links to, or how to make them from a
+ * course's id.
  */
 function courseListsHint(document: Document, url: URL): string {
   const ids = new Set<string>();
@@ -45,14 +54,16 @@ function courseListsHint(document: Document, url: URL): string {
     if (id) ids.add(id);
   }
   if (!ids.size)
-    return `A course's assignment list is ${courseListUrl(url.origin, "<course id>")}, with the id from its /d2l/home/<course id> address.`;
+    return `A course's assignment list is ${courseListUrl(url.origin, "<course id>")} and its quizzes list is ${courseQuizListUrl(url.origin, "<course id>")}, with the id from its /d2l/home/<course id> address.`;
   const lists = [...ids].slice(0, 20).map((id) => courseListUrl(url.origin, id));
-  return `Assignment lists of the courses this page links to: ${lists.join(" ")}`;
+  const quizzes = [...ids].slice(0, 20).map((id) => courseQuizListUrl(url.origin, id));
+  return `Assignment lists of the courses this page links to: ${lists.join(" ")} Their quizzes lists: ${quizzes.join(" ")}`;
 }
 
 /**
  * Reads a Brightspace course "Assignments" list: a table with one row per assignment (title
- * link, "Due on" text, submission state and score). Home, grades and submission pages are
+ * link, "Due on" text, submission state and score), or the course's "Quizzes" list, which is laid
+ * out the same way with quizzes in place of assignments. Home, grades and submission pages are
  * refused because they show only part of the coursework.
  */
 export function readBrightspace({
@@ -65,17 +76,22 @@ export function readBrightspace({
 
   // The course id is the "ou" parameter; every link we trust must carry the same one.
   const ou = url.searchParams.get("ou");
-  const table = document.querySelector('table[summary="List of assignments for this course"]');
+  const quizzes = BRIGHTSPACE_QUIZ_LIST_PATH.test(url.pathname);
+  const table = document.querySelector(
+    quizzes
+      ? 'table[summary="List of quizzes for this course"]'
+      : 'table[summary="List of assignments for this course"]',
+  );
   if (
     url.protocol !== "https:" ||
     !/^\d+$/.test(ou ?? "") ||
-    !BRIGHTSPACE_ASSIGNMENT_LIST_PATH.test(url.pathname) ||
+    !(quizzes || BRIGHTSPACE_ASSIGNMENT_LIST_PATH.test(url.pathname)) ||
     !table
   ) {
     return {
       readings,
       warnings: [
-        "Open your Brightspace course, then Assignments. Home, Grades, Quizzes, and submission pages are not assignment lists.",
+        "Open your Brightspace course, then Assignments or Quizzes. Home, Grades, and submission pages are not assignment lists.",
         courseListsHint(document, url),
       ],
     };
@@ -108,10 +124,13 @@ export function readBrightspace({
     // A category header spans the table and names a group of assignments, not one.
     if (!header || header.hasAttribute("colspan")) continue;
 
-    // Open assignments have a submit link; closed ones show a plain title.
-    const link = header.querySelector('a[href*="folder_submit_files.d2l"]');
-    // The assignment id is the "db" parameter of any link in the row.
-    const idLink = link ?? row.querySelector('a[href*="db="]');
+    // Open assignments have a submit link; closed ones show a plain title. A quiz's own link
+    // carries its "qi" id.
+    const link = header.querySelector(
+      quizzes ? 'a[href*="qi="]' : 'a[href*="folder_submit_files.d2l"]',
+    );
+    // The assignment id is the "db" parameter (a quiz's, "qi") of any link in the row.
+    const idLink = link ?? row.querySelector(quizzes ? 'a[href*="qi="]' : 'a[href*="db="]');
     const name = link ?? header.querySelector(".d2l-foldername");
     // Without a folder name or an assignment link, the row is not an assignment.
     if (!name && !idLink) continue;
@@ -122,7 +141,7 @@ export function readBrightspace({
     }
 
     const target = idLink ? new URL(idLink.getAttribute("href") ?? "", url) : undefined;
-    const id = target?.searchParams.get("db") ?? undefined;
+    const id = target?.searchParams.get(quizzes ? "qi" : "db") ?? undefined;
     // Skip rows linking to another site, another course, or without a numeric id.
     if (
       target &&
@@ -166,10 +185,10 @@ export function readBrightspace({
       : undefined;
     readings.push({
       platform: "brightspace",
-      ...(id ? { externalId: `assignment:${id}` } : {}),
+      ...(id ? { externalId: `${quizzes ? "quiz" : "assignment"}:${id}` } : {}),
       ...course,
       title,
-      type: assignmentTypeFromTitle(title),
+      type: quizzes ? "quiz" : assignmentTypeFromTitle(title),
       ...(dueAt ? { dueAt } : noDueDate ? { dueAt: null } : {}),
       status,
       ...(score !== undefined ? { score } : {}),
@@ -181,7 +200,9 @@ export function readBrightspace({
   warnings.push(...unreadableDeadlines(unreadableDates));
   if (skipped) warnings.push(`${skipped} unavailable assignment rows were skipped.`);
   // The pager is there even for a list that fits on one page.
-  const pager = document.querySelector('select[name^="gridFolders_sl_pg"]');
+  const pager = document.querySelector(
+    quizzes ? 'select[name*="_sl_pg"]' : 'select[name^="gridFolders_sl_pg"]',
+  );
   const paged = !!pager && pager.querySelectorAll("option").length > 1;
   if (paged) {
     warnings.push(

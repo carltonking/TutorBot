@@ -89,7 +89,7 @@ describe("readBrightspace", () => {
     ).window;
     const result = readBrightspace({ document, url: home, now, timeZone: "UTC" });
     expect(result.warnings[1]).toBe(
-      "Assignment lists of the courses this page links to: https://school.brightspace.com/d2l/lms/dropbox/user/folders_list.d2l?ou=100",
+      "Assignment lists of the courses this page links to: https://school.brightspace.com/d2l/lms/dropbox/user/folders_list.d2l?ou=100 Their quizzes lists: https://school.brightspace.com/d2l/lms/quizzing/user/quizzes_list.d2l?ou=100",
     );
     expect(result.listFound).toBeUndefined();
   });
@@ -134,6 +134,66 @@ describe("readBrightspace", () => {
   it("never reads a category header as an assignment", () => {
     const category = '<tr><th scope="row" colspan="4"><strong>Weekly debriefs</strong></th></tr>';
     expect(read(category + row("1")).readings.map((reading) => reading.title)).toEqual(["Task 1"]);
+  });
+});
+
+const quizUrl = new URL(
+  "https://school.brightspace.com/d2l/lms/quizzing/user/quizzes_list.d2l?ou=100&isprv=0",
+);
+
+// Synthetic rows with the structure of a Brightspace quizzes list.
+function quizRow(id: string, date = "Due on Oct 15, 2026 11:59 PM", score = "") {
+  return `<tr><th scope="row"><a class="d2l-link" href="/d2l/lms/quizzing/user/quiz_summary.d2l?qi=${id}&ou=100&session=secret">Quiz ${id}</a><div class="d2l-dates-text"><strong>${date}</strong></div></th><td><div class="d2l-grades-score">${score}</div></td></tr>`;
+}
+
+function readQuizzes(rows: string, extra = "", source = quizUrl) {
+  const page = `<a class="d2l-navigation-s-link" href="/d2l/home/100">Sample course</a><table summary="List of quizzes for this course"><tbody><tr><th scope="col">Quiz</th></tr>${rows}</tbody></table>${extra}`;
+  const { document } = new JSDOM(page, { url: source.href }).window;
+  return readBrightspace({ document, url: source, now, timeZone: "America/New_York" });
+}
+
+describe("readBrightspace quizzes list", () => {
+  it("reads each quiz as a quiz with its id, due date, score and a clean link", () => {
+    const result = readQuizzes(quizRow("11") + quizRow("12", "Due on Oct 20, 2026 9:00 AM", "8 / 10"));
+    expect(result.listFound).toBe(true);
+    expect(result.listComplete).toBe(true);
+    expect(result.readings).toHaveLength(2);
+    expect(result.readings[0]).toMatchObject({
+      platform: "brightspace",
+      courseName: "Sample course",
+      externalId: "quiz:11",
+      type: "quiz",
+      dueAt: "2026-10-16T03:59:00.000Z",
+      url: "https://school.brightspace.com/d2l/lms/quizzing/user/quiz_summary.d2l?qi=11&ou=100",
+    });
+    expect(result.readings[1]).toMatchObject({ status: "graded", score: 8, points: 10 });
+  });
+
+  it("skips other courses and other sites, and deduplicates ids", () => {
+    const other = quizRow("13").replaceAll("ou=100", "ou=200");
+    const elsewhere = quizRow("14").replace('href="/d2l', 'href="https://evil.test/d2l');
+    expect(readQuizzes(quizRow("11") + quizRow("11") + other + elsewhere).readings).toHaveLength(1);
+  });
+
+  it("says a list with a pager is not whole, and an empty one has no quizzes", () => {
+    const paged = readQuizzes(
+      quizRow("11"),
+      '<select name="gridQuizzes_sl_pgS0"><option>1</option><option>2</option></select>',
+    );
+    expect(paged.listComplete).toBe(false);
+    const empty = readQuizzes("");
+    expect(empty.listFound).toBe(true);
+    expect(empty.warnings).toContain("No accessible assignments were found on this page.");
+  });
+
+  it("does not read the assignments table on the quizzes page", () => {
+    const { document } = new JSDOM(
+      `<a class="d2l-navigation-s-link" href="/d2l/home/100">Sample course</a><table summary="List of assignments for this course">${row("1")}</table>`,
+      { url: quizUrl.href },
+    ).window;
+    const result = readBrightspace({ document, url: quizUrl, now, timeZone: "UTC" });
+    expect(result.readings).toEqual([]);
+    expect(result.listFound).toBeUndefined();
   });
 });
 

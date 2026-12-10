@@ -422,6 +422,60 @@ describe("ending a sync", () => {
     });
   });
 
+  it("sends a done back while a course's quizzes list was not read, then accepts it once it is", async () => {
+    const { deps, prisma } = syncingDeps();
+    const origin = "https://lms.example.edu";
+    const lastWeek = new Date(Date.now() - 7 * 24 * 60 * 60_000);
+    prisma.assignment.findMany.mockImplementation(async (args: { where: object }) =>
+      "lastSeenAt" in args.where
+        ? [
+            {
+              courseId: "c5",
+              platform: "brightspace",
+              url: `${origin}/d2l/lms/dropbox/user/folder_submit_files.d2l?db=9&ou=5`,
+              listKey: null,
+              lastSeenAt: lastWeek,
+              course: { name: "Urban Environment" },
+            },
+            {
+              courseId: "c5",
+              platform: "brightspace",
+              url: `${origin}/d2l/lms/quizzing/user/quizzes_list.d2l?ou=5`,
+              listKey: null,
+              lastSeenAt: lastWeek,
+              course: { name: "Urban Environment" },
+            },
+          ]
+        : [],
+    );
+    const nav = '<a class="d2l-navigation-s-link" href="/d2l/home/5">Urban Environment</a>';
+    const assignments = `${nav}<table summary="List of assignments for this course"></table>`;
+    const quizzes = `${nav}<table summary="List of quizzes for this course"></table>`;
+    await syncAssignmentsFromHtml(
+      deps,
+      run,
+      { url: `${origin}/d2l/lms/dropbox/user/folders_list.d2l?ou=5`, html: assignments },
+      "UTC",
+    );
+    // The assignments list alone leaves the course's quizzes unread, and the hint names the list.
+    expect(await reportAssignmentSync(deps, run, { outcome: "done" })).toEqual({
+      error: SITES_LEFT,
+      left: [
+        `lms.example.edu: Courses not read this run: Urban Environment (quizzes: ${origin}/d2l/lms/quizzing/user/quizzes_list.d2l?ou=5).`,
+      ],
+    });
+    await syncAssignmentsFromHtml(
+      deps,
+      run,
+      { url: `${origin}/d2l/lms/quizzing/user/quizzes_list.d2l?ou=5`, html: quizzes },
+      "UTC",
+    );
+    expect(await reportAssignmentSync(deps, run, { outcome: "done" })).toEqual({
+      ok: true,
+      state: "done",
+    });
+  });
+
   it("does not count a sign-in page as reading its site, and names the saved login to fill", async () => {
     const { deps, row } = syncingDeps([
       { platform: "other", url: "https://www.gradescope.com", name: "gradescope_login" },

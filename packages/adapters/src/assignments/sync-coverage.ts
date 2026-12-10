@@ -1,6 +1,6 @@
 import { BotSecretAuth } from "@rakazo/contracts";
 import { hostWithin, syncSiteFor } from "@rakazo/core";
-import type { AssignmentOwner, CoveredSite, PrismaClient } from "@rakazo/db";
+import type { AssignmentOwner, CoveredSite, PrismaClient, SiteCourse } from "@rakazo/db";
 import { siteReadSince } from "@rakazo/db";
 import { vaultFields } from "../secrets/vault/vault-access.js";
 import type { SavedSchoolSite } from "./assignment-sync.js";
@@ -62,6 +62,27 @@ export function courseListLink(link: string): string {
   return link;
 }
 
+/** A course's quizzes list, from one of its quizzes' links on the Brightspace "ou" course id. */
+export function courseQuizListLink(link: string): string {
+  if (!URL.canParse(link)) return link;
+  const url = new URL(link);
+  const ou = url.searchParams.get("ou");
+  return ou && /^\d+$/.test(ou)
+    ? `${url.origin}/d2l/lms/quizzing/user/quizzes_list.d2l?ou=${ou}`
+    : link;
+}
+
+/** Where to find a course not read: its assignment list and, when unread, its quizzes list. */
+function courseHint(course: SiteCourse): string {
+  const places: string[] = [];
+  // Only the quizzes list is named when the assignments were read and only the quizzes were not.
+  if (course.link && !(course.assignmentsRead && !course.quizzesRead))
+    places.push(courseListLink(course.link));
+  if (!course.quizzesRead && course.quizLink)
+    places.push(`quizzes: ${courseQuizListLink(course.quizLink)}`);
+  return places.length ? `${course.name} (${places.join("; ")})` : course.name;
+}
+
 /**
  * Where to go for each site this run did not read whole: the saved site's address and login to
  * fill for a site not read at all, and the courses seen on it lately that the run did not reach,
@@ -76,9 +97,7 @@ export function unreadSiteHints(
     const read = siteReadSince(site, since);
     const courses = site.courses
       .filter((course) => !read || !course.read)
-      .map((course) =>
-        course.link ? `${course.name} (${courseListLink(course.link)})` : course.name,
-      );
+      .map(courseHint);
     if (read && !courses.length) return [];
     const parts = [`${site.host}:`];
     if (!read) {
