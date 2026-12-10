@@ -287,6 +287,49 @@ describePostgres("course tutor teaching records (PostgreSQL)", () => {
     expect(await getBotConcept(prisma, t.scope, "sums")).toMatchObject({ level: 0 });
   });
 
+  it("shows the answer the verdict judged on a card whose own answer was a remark", async () => {
+    const t = await tutor();
+    const asked = "What is 3 + 3?";
+    const remark = await t.post("user", [{ kind: "text", text: "Wait, is this about sums?" }]);
+    await askBotQuizQuestion(prisma, t.scope, {
+      runId: `run-${asked}`,
+      userId,
+      purpose: "practice",
+      concept: { key: "sums", label: "Sums" },
+      question: asked,
+    });
+    const message = await t.post(
+      "bot",
+      [
+        {
+          kind: "ask",
+          text: asked,
+          actions: [{ id: QUIZ_EXPLAIN_FIRST_ACTION_ID, label: "Explain this first" }],
+          status: "answered",
+          answer: "Wait, is this about sums?",
+          answerMessageId: remark.id,
+        },
+      ],
+      now,
+      `run-${asked}`,
+    );
+    await settle(t, message.id, asked);
+    const question = await latestBotQuizQuestion(prisma, t.scope, new Date(0));
+    await recordQuizResult(prisma, question!, {
+      userId,
+      result: "correct",
+      feedback: "Right: three and three more make six.",
+      answer: "6",
+      timeZone: "UTC",
+      now,
+    });
+    const stored = await prisma.message.findUniqueOrThrow({ where: { id: message.id } });
+    expect(storedMessageBlocks(stored)[0]).toMatchObject({
+      answer: "6",
+      quizVerdict: { correct: true },
+    });
+  });
+
   it("puts the verdict on a card still waiting when the answer came in chat", async () => {
     const t = await tutor();
     const message = await askedCard(t, "What is 3 + 3?");

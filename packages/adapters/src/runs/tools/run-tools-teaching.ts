@@ -73,6 +73,7 @@ const RecordAnswerSchema = z.object({
   concept: Concept,
   result: z.enum(ANSWER_RESULTS),
   feedback: Feedback.optional(),
+  answer: z.string().trim().min(1).max(800).optional(),
   misconception: z.string().optional(),
 });
 const ExplainFirstSchema = z.object({ about: z.string().trim().min(1).max(200) });
@@ -280,7 +281,7 @@ export const teachingTools: ToolHandlers = {
     if (unoffered) return unoffered;
     const parsed = RecordAnswerSchema.safeParse(call.args);
     if (!parsed.success) return call.finish({ error: argsError(parsed.error) });
-    const { concept: label, result, feedback, misconception } = parsed.data;
+    const { concept: label, result, feedback, answer: judged, misconception } = parsed.data;
     const key = conceptKey(label);
     if (!key) return call.finish({ error: "Name the concept in words." });
     const { prisma } = ctx.deps;
@@ -320,6 +321,7 @@ export const teachingTools: ToolHandlers = {
         userId: scope.userId,
         result,
         ...(feedback ? { feedback } : {}),
+        ...(judged ? { answer: judged } : {}),
         ...(misconception ? { misconception } : {}),
         timeZone: learner.timeZone,
         now: at,

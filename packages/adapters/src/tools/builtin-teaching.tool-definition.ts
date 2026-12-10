@@ -78,6 +78,12 @@ export const teachingTools: ConnectorTool[] = [
         concept,
         result: { type: "string", enum: [...ANSWER_RESULTS] },
         feedback,
+        answer: {
+          type: "string",
+          maxLength: 800,
+          description:
+            "The answer you judged, as they wrote it, when it is not what they typed on the card (a remark there, then the answer in the chat). The card then shows it under your verdict.",
+        },
         misconception: {
           type: "string",
           maxLength: MAX_MISCONCEPTION_LENGTH,

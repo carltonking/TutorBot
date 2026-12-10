@@ -235,6 +235,11 @@ async function showVerdictInTransaction(
   tx: Prisma.TransactionClient,
   question: QuizQuestionRow,
   verdict: QuizVerdict,
+  /**
+   * The answer the verdict judged, shown in place of a card answer that was not one. Only where
+   * that card answer is also the learner's own chat message, so replacing it loses nothing.
+   */
+  answer?: string,
 ): Promise<{ threadId: string; seq: number } | undefined> {
   const messages = await tx.message.findMany({
     where: question.askMessageId
@@ -245,7 +250,11 @@ async function showVerdictInTransaction(
   for (const message of messages) {
     const changed = changeMessageBlocks(message, (block) =>
       block.kind === "ask" && block.text === question.question && isQuizAsk(block)
-        ? { ...block, quizVerdict: verdict }
+        ? {
+            ...block,
+            quizVerdict: verdict,
+            ...(answer && block.status === "answered" && block.answerMessageId ? { answer } : {}),
+          }
         : block,
     );
     if (!changed) continue;
@@ -283,6 +292,8 @@ export function recordQuizResult(
     userId: string;
     result: AnswerResult;
     feedback?: string;
+    /** The answer judged, when the learner's answer on the card was not it. */
+    answer?: string;
     misconception?: string;
     timeZone: string;
     now: Date;
@@ -318,7 +329,12 @@ export function recordQuizResult(
     const shown =
       input.result === "skipped" || !input.feedback?.trim()
         ? undefined
-        : await showVerdictInTransaction(tx, settled, verdictFor(input.result, input.feedback));
+        : await showVerdictInTransaction(
+            tx,
+            settled,
+            verdictFor(input.result, input.feedback),
+            input.answer?.trim(),
+          );
     return { concept: recorded?.concept, shown };
   });
 }
