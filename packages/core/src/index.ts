@@ -18,6 +18,7 @@ export * from "./assignments/assignment-platforms.js";
 export * from "./assignments/assignment-url.js";
 export * from "./assignments/class-reminders.js";
 export * from "./assignments/class-updates.js";
+export * from "./assignments/course-grade.js";
 export * from "./assignments/course-tutors.js";
 export * from "./avatars/avatar-clips.js";
 export * from "./avatars/avatar-life.js";

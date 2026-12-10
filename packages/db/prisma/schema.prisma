@@ -2155,6 +2155,9 @@ model AssignmentCourse {
   tutorBot    Bot?         @relation(fields: [tutorBotId], references: [id], onDelete: SetNull)
   /// Written by the Dashboard's former tutor picker and no longer read.
   tutorManual Boolean      @default(false)
+  /// How the syllabus weighs the grade and where it was read (CourseGradeWeightsSchema); null
+  /// until a sync reads the syllabus.
+  gradeWeights Json?
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
   assignments Assignment[]

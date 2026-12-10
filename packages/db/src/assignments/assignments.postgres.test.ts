@@ -11,6 +11,11 @@ import {
   startAssignmentSync,
   updateAssignmentStudentFields,
 } from "./assignments.js";
+import {
+  coursesWithoutGradeWeights,
+  saveCourseGradeWeights,
+  storedGradeWeights,
+} from "./grade-weights.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 const describePostgres = process.env.VERIFY_DATABASE && databaseUrl ? describe : describe.skip;
@@ -130,5 +135,27 @@ describePostgres("assignments (PostgreSQL)", () => {
         missed: [{ name: "CS 101 Intro to Programming", lastSyncedAt: lastWeek.toISOString() }],
       },
     ]);
+  });
+
+  it("keeps a course's grade weights and asks only for the courses still without them", async () => {
+    const student = owner();
+    await saveAssignmentReadings(prisma, student, readings(2));
+    const [calculus] = await prisma.assignmentCourse.findMany({
+      where: { ...student, name: "MATH 122 Calculus" },
+    });
+    const weights = {
+      source: { title: "Syllabus", url: "https://school.example/syllabus" },
+      categories: [{ label: "Homework", percent: 100, types: ["homework" as const] }],
+      savedAt: "2026-12-01T00:00:00.000Z",
+    };
+    expect(await saveCourseGradeWeights(prisma, owner(), calculus!.id, weights)).toBe(false);
+    expect(await coursesWithoutGradeWeights(prisma, student)).toHaveLength(2);
+    expect(await saveCourseGradeWeights(prisma, student, calculus!.id, weights)).toBe(true);
+
+    expect(await coursesWithoutGradeWeights(prisma, student)).toEqual([
+      "CS 101 Intro to Programming",
+    ]);
+    const row = await prisma.assignmentCourse.findUniqueOrThrow({ where: { id: calculus!.id } });
+    expect(storedGradeWeights(row)).toEqual(weights);
   });
 });

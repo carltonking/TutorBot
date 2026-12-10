@@ -115,7 +115,7 @@ export function assignmentsForTab(
  * each letter from its accent mark (NFD) lets the marks be removed; either way of writing an
  * accented letter gives the same result.
  */
-function searchable(text: string): string {
+export function searchable(text: string): string {
   return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 }
 

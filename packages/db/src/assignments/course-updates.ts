@@ -42,10 +42,10 @@ function fingerprint(reading: CourseUpdateReading): string | null {
 }
 
 /** The student's course the reading names, by code or by name; undefined when none is saved. */
-async function savedCourse(
-  db: CourseUpdateDb,
+export async function savedCourse(
+  db: Pick<PrismaClient, "assignmentCourse">,
   owner: AssignmentOwner,
-  reading: CourseUpdateReading,
+  reading: Pick<CourseUpdateReading, "courseName" | "courseCode">,
 ): Promise<string | undefined> {
   const keys = [
     ...new Set([assignmentCourseKey(reading), assignmentCourseNameKey(reading.courseName)]),
