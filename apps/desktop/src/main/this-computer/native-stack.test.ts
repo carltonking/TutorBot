@@ -252,6 +252,48 @@ describe("NativeStackController", () => {
     }
   });
 
+  describe("when this version's computer image is not published yet", () => {
+    const notPublished = async (url: string) =>
+      url.includes("/manifests/") ? new Response("", { status: 404 }) : Response.json({ token: "t" });
+
+    it("runs the last tag that pulled here, and says so", async () => {
+      await mkdir(stackDir, { recursive: true });
+      await writeFile(path.join(stackDir, ".computer-image-tag"), "v0.9.0");
+      const { deps, byName, runs } = harness({ fetch: notPublished });
+      const controller = new NativeStackController(deps);
+      expect((await controller.start()).phase).toBe("ready");
+      await controller.stop();
+      const image = "ghcr.io/carltonking/tutorbot/computer:v0.9.0";
+      expect(byName("apps/api/dist/index.js")[0]?.env.LOCAL_VM_COMPUTER_IMAGE).toBe(image);
+      expect(runs.at(-1)?.args.at(-1)).toBe(image);
+    });
+
+    it("keeps this version's tag when no earlier one is known", async () => {
+      const { deps, byName } = harness({ fetch: notPublished });
+      const controller = new NativeStackController(deps);
+      expect((await controller.start()).phase).toBe("ready");
+      await controller.stop();
+      expect(byName("apps/api/dist/index.js")[0]?.env.LOCAL_VM_COMPUTER_IMAGE).toBe(
+        "ghcr.io/carltonking/tutorbot/computer:v1.0.0",
+      );
+    });
+
+    it("keeps this version's tag when the registry cannot be reached", async () => {
+      await mkdir(stackDir, { recursive: true });
+      await writeFile(path.join(stackDir, ".computer-image-tag"), "v0.9.0");
+      const { deps, byName } = harness({
+        fetch: async (url) => {
+          if (url.includes("ghcr.io")) throw new Error("offline");
+          return new Response("{}");
+        },
+      });
+      const controller = new NativeStackController(deps);
+      expect((await controller.start()).phase).toBe("ready");
+      await controller.stop();
+      expect(byName("apps/api/dist/index.js")[0]?.env.LOCAL_VM_COMPUTER_IMAGE).toMatch(/:v1.0.0$/);
+    });
+  });
+
   it("gives the API and worker the release's settings, over the .env's, and its email copy", async () => {
     await mkdir(stackDir, { recursive: true });
     await writeFile(path.join(stackDir, ".env"), `${TEMPLATE}SMTP_URL=smtps://mine\n`);

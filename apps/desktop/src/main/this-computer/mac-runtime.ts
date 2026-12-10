@@ -132,7 +132,10 @@ export class DownloadError extends Error {}
 /** A system the app did not start is running a version computers cannot use. */
 export class RuntimeTooOldError extends Error {}
 
-export type Fetch = (url: string, init: { signal: AbortSignal }) => Promise<Response>;
+export type Fetch = (
+  url: string,
+  init: { signal: AbortSignal; headers?: Record<string, string> },
+) => Promise<Response>;
 
 export interface RuntimeDeps {
   /** `<stack>/runtime`: one directory per pinned version, plus `downloads/` while fetching. */

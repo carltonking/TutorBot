@@ -69,6 +69,9 @@ const NATIVE_DATABASE = "rakazo";
 /** Written once a Docker move has copied everything, so a cut-short move reruns. */
 const DOCKER_IMPORTED = ".docker-imported";
 const COMPUTER_IMAGE = "ghcr.io/carltonking/tutorbot/computer";
+/** The last computer image tag a pull completed for, kept so a release whose image is not published yet can run the one before. */
+const COMPUTER_IMAGE_TAG_FILE = ".computer-image-tag";
+const COMPUTER_IMAGE_CHECK_TIMEOUT_MS = 10_000;
 const POSTGRES_LISTENING = "listening on IPv4 address";
 const POSTGRES_READY = "database system is ready to accept connections";
 const HEALTH_POLL_INTERVAL_MS = 1_000;
@@ -662,7 +665,9 @@ export class NativeStackController extends StackLifecycle {
     if (chosenWeb !== webPort) this.currentWebUrl = `http://127.0.0.1:${chosenWeb}`;
     await writePrivateFile(this.dir(STACK_WEB_URL_FILE), this.currentWebUrl);
 
-    const computerImage = `${stackEnv.get("RAKAZO_COMPUTER_IMAGE") || COMPUTER_IMAGE}:${this.deps.imageTag}`;
+    const imageName = stackEnv.get("RAKAZO_COMPUTER_IMAGE") || COMPUTER_IMAGE;
+    const computerTag = await this.computerImageTag(imageName, signal);
+    const computerImage = `${imageName}:${computerTag}`;
     const appEnv = this.appEnv(stackEnv, {
       ...this.deps.deploymentEnv,
       ...(this.deps.emailCopyDir ? { EMAIL_COPY_DIR: this.deps.emailCopyDir } : {}),
@@ -743,7 +748,7 @@ export class NativeStackController extends StackLifecycle {
           await this.pruning;
         }
         this.startPrefetch();
-        this.pullComputerImage(runtime.cli, computerImage);
+        this.pullComputerImage(runtime.cli, computerImage, computerTag);
         return;
       }
       if (Date.now() >= deadline) break;
@@ -1051,7 +1056,7 @@ export class NativeStackController extends StackLifecycle {
   }
 
   /** Background download so the first computer starts quickly; the stack does not wait for it. */
-  private pullComputerImage(cli: string, image: string) {
+  private pullComputerImage(cli: string, image: string, tag: string) {
     const controller = new AbortController();
     this.background = controller;
     void this.deps
@@ -1061,7 +1066,59 @@ export class NativeStackController extends StackLifecycle {
         timeoutMs: IMAGE_PULL_TIMEOUT_MS,
         signal: controller.signal,
       })
+      // Only a tag that pulled is one to fall back to later.
+      .then((pulled) =>
+        pulled.code === 0
+          ? writePrivateFile(this.dir(COMPUTER_IMAGE_TAG_FILE), tag)
+          : undefined,
+      )
       .catch(() => undefined);
+  }
+
+  /**
+   * The computer image tag to run: this version's, unless the registry says it is not published
+   * yet (a release can go out minutes before its image) and an earlier one pulled fine here, which
+   * then runs instead. An unreachable registry or an unknown answer keeps this version's tag.
+   */
+  private async computerImageTag(imageName: string, signal: AbortSignal): Promise<string> {
+    const pinned = this.deps.imageTag;
+    const match = /^ghcr\.io\/(.+)$/.exec(imageName);
+    // A custom image source is the operator's: not ours to second-guess.
+    if (imageName !== COMPUTER_IMAGE || !match) return pinned;
+    const repository = match[1]!;
+    const checkSignal = AbortSignal.any([signal, AbortSignal.timeout(COMPUTER_IMAGE_CHECK_TIMEOUT_MS)]);
+    try {
+      const tokenResponse = await this.deps.fetch(
+        `https://ghcr.io/token?scope=repository:${repository}:pull`,
+        { signal: checkSignal },
+      );
+      const token = tokenResponse.ok
+        ? ((await tokenResponse.json()) as { token?: unknown }).token
+        : undefined;
+      const response = await this.deps.fetch(
+        `https://ghcr.io/v2/${repository}/manifests/${encodeURIComponent(pinned)}`,
+        {
+          signal: checkSignal,
+          headers: {
+            Accept:
+              "application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json",
+            ...(typeof token === "string" ? { Authorization: `Bearer ${token}` } : {}),
+          },
+        },
+      );
+      if (response.status !== 404) return pinned;
+    } catch {
+      return pinned;
+    }
+    const previous = (
+      (await readPrivateFile(this.dir(COMPUTER_IMAGE_TAG_FILE), 128).catch(() => null)) ?? ""
+    ).trim();
+    if (!previous || previous === pinned) return pinned;
+    this.push({
+      type: "output",
+      line: `The computer image ${pinned} is not published yet; running ${previous} until it is.`,
+    });
+    return previous;
   }
 
   private baseEnv(): Record<string, string> {
