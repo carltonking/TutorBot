@@ -16,7 +16,6 @@ const assignments = vi.hoisted(() => ({
   update: vi.fn(),
   syncStatus: vi.fn(),
   syncNow: vi.fn(),
-  setCourseTutor: vi.fn(),
 }));
 
 vi.mock("../../lib/query/rpc", () => ({
@@ -283,49 +282,4 @@ it("offers Mark not done on done work and no row button on submitted work", asyn
 
   expect(document.querySelectorAll('[aria-label="Mark not done"]')).toHaveLength(1);
   expect(document.querySelectorAll('[aria-label="Mark done"]')).toHaveLength(0);
-});
-
-it("names the course's tutor and saves the student's pick of another, or none", async () => {
-  assignments.list.mockResolvedValue({
-    courses: [
-      {
-        id: "course-1",
-        name: "Calculus",
-        code: null,
-        term: null,
-        platforms: [],
-        tutorBotId: "tutor-1",
-      },
-    ],
-    assignments: [homework],
-    sync: {
-      state: "done",
-      reason: null,
-      startedAt: stamp,
-      lastSyncedAt: stamp,
-      sites: [],
-      hasSchoolSites: true,
-      counselorBotId: "counselor-1",
-    },
-    tutors: [
-      { id: "tutor-1", name: "Calculus Tutor" },
-      { id: "tutor-2", name: "Study Buddy" },
-    ],
-  } satisfies AssignmentDashboard);
-  assignments.setCourseTutor.mockResolvedValue({ ok: true });
-  await render(<AssignmentsPage />);
-
-  const reads = assignments.list.mock.calls.length;
-  const picker = byTestId("course-tutor");
-  expect(picker.textContent).toContain("Calculus Tutor");
-  await act(async () => picker.click());
-  const none = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
-    (option) => option.textContent === "No tutor",
-  );
-  await click(none!);
-  expect(assignments.setCourseTutor.mock.calls[0]?.[0]).toEqual({
-    courseId: "course-1",
-    botId: null,
-  });
-  await vi.waitFor(() => expect(assignments.list.mock.calls.length).toBeGreaterThan(reads));
 });

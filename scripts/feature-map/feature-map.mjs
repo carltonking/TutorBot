@@ -563,16 +563,6 @@ export const areas = [
         status: "missing",
       },
       {
-        id: "course-tutor",
-        name: "Pick the tutor that manages each course",
-        web: ["/app/assignments"],
-        mobile: [],
-        mobileGap:
-          "Picked on the web Dashboard's course cards, which the phone's Dashboard leaves out.",
-        exact: [],
-        status: "missing",
-      },
-      {
         id: "tool-servers",
         name: "Tool servers, plugins and tool sources",
         web: ["overlay:mcp", "/admin/plugins"],

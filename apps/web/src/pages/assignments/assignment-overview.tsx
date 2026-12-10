@@ -3,7 +3,7 @@
  */
 import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { Assignment, AssignmentCourse, AssignmentTutor } from "@rakazo/contracts";
+import type { Assignment, AssignmentCourse } from "@rakazo/contracts";
 import type { AssignmentTab, CourseSummary, DashboardStats, NextUpReason } from "@rakazo/core";
 import { dueDate, isOverdue, timeLeft } from "@rakazo/core";
 import {
@@ -12,12 +12,9 @@ import {
   shortDate,
   timeLeftLabel,
 } from "@rakazo/i18n/assignments";
-import { Badge, Button, Card, OptionSelect, SectionHeading, toast } from "@rakazo/ui-web";
+import { Badge, Button, Card, SectionHeading } from "@rakazo/ui-web";
 import { ArrowRight, CalendarDays, Check, CircleAlert, Clock3 } from "lucide-react";
 import type { ComponentType } from "react";
-import { useId } from "react";
-import { useSave, useSpaceQueries } from "../../lib/query/query";
-import { errorText } from "../../lib/query/user-error";
 
 // ---------------------------------------------------------------------------------------------
 // My courses
@@ -25,12 +22,9 @@ import { errorText } from "../../lib/query/user-error";
 
 export function CourseCards({
   summaries,
-  tutors,
   onViewCourse,
 }: {
   summaries: CourseSummary[];
-  /** The student's course tutors, to pick the one that manages each course. */
-  tutors: readonly AssignmentTutor[];
   /** Filters the assignment list below to one course. */
   onViewCourse: (courseId: string) => void;
 }) {
@@ -43,11 +37,7 @@ export function CourseCards({
       <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {summaries.map((summary) => (
           <li key={summary.course.id}>
-            <CourseCard
-              summary={summary}
-              tutors={tutors}
-              onView={() => onViewCourse(summary.course.id)}
-            />
+            <CourseCard summary={summary} onView={() => onViewCourse(summary.course.id)} />
           </li>
         ))}
       </ul>
@@ -55,15 +45,7 @@ export function CourseCards({
   );
 }
 
-function CourseCard({
-  summary,
-  tutors,
-  onView,
-}: {
-  summary: CourseSummary;
-  tutors: readonly AssignmentTutor[];
-  onView: () => void;
-}) {
+function CourseCard({ summary, onView }: { summary: CourseSummary; onView: () => void }) {
   const { course, nextDue, remaining, total, completed } = summary;
   const subtitle = courseSubtitle(course);
   const next = nextDue ? dueDate(nextDue) : null;
@@ -95,7 +77,6 @@ function CourseCard({
             </p>
           )}
         </div>
-        {tutors.length ? <CourseTutorPicker course={course} tutors={tutors} /> : null}
         <Button variant="link" className="w-fit px-0" onClick={onView}>
           <Trans>View course assignments</Trans>
         </Button>
@@ -108,56 +89,6 @@ function CourseCard({
         </span>
       </div>
     </Card>
-  );
-}
-
-/** The value the picker uses for no tutor: the Counselor then speaks for the course. */
-const NO_TUTOR = "none";
-
-/**
- * Which tutor manages the course: it posts the course's updates and reminders. The student's
- * pick is kept; a sync never changes it.
- */
-function CourseTutorPicker({
-  course,
-  tutors,
-}: {
-  course: AssignmentCourse;
-  tutors: readonly AssignmentTutor[];
-}) {
-  const { t } = useLingui();
-  const id = useId();
-  const queries = useSpaceQueries();
-  const choose = useSave({
-    save: async (botId: string | null, rpc) =>
-      rpc.assignments.setCourseTutor({ courseId: course.id, botId }),
-    stale: [queries.assignments.list.key()],
-    onFailed: (error) => toast.error(errorText(error, t`Could not change the tutor.`)),
-  });
-  const current = tutors.some((tutor) => tutor.id === course.tutorBotId)
-    ? course.tutorBotId!
-    : NO_TUTOR;
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <span id={id} className="text-body-sm text-muted-foreground">
-        <Trans>Tutor</Trans>
-      </span>
-      <OptionSelect
-        size="sm"
-        className="w-48"
-        aria-labelledby={id}
-        data-testid="course-tutor"
-        disabled={choose.pending}
-        value={current}
-        options={[
-          ...tutors.map((tutor) => ({ value: tutor.id, label: tutor.name })),
-          { value: NO_TUTOR, label: t`No tutor` },
-        ]}
-        onValueChange={(value) => {
-          if (value !== current) choose.run(value === NO_TUTOR ? null : value);
-        }}
-      />
-    </div>
   );
 }
 

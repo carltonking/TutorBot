@@ -24,7 +24,7 @@ export async function loadClassNote(
     const [courses, audience] = await Promise.all([
       prisma.assignmentCourse.findMany({
         where: owner,
-        select: { id: true, name: true, code: true, tutorBotId: true, tutorManual: true },
+        select: { id: true, name: true, code: true, tutorBotId: true },
       }),
       loadClassAudience(prisma, owner),
     ]);

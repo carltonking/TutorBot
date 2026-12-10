@@ -16,7 +16,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { loadClassNote } from "./class-note.js";
 import { sendAssignmentReminder, sendMissedReminders } from "./class-reminders.js";
-import { announceClassUpdates, setCourseTutor } from "./class-updates.js";
+import { announceClassUpdates } from "./class-updates.js";
 
 const postgres =
   process.env.VERIFY_DATABASE === "1" && process.env.DATABASE_URL ? describe : describe.skip;
@@ -495,26 +495,6 @@ postgres("class updates (PostgreSQL)", () => {
     // Each was sent once: the 3h reminder that runs on time later says nothing more.
     await s.remind({ assignmentId: ps5, lead: "1d", dueAt: FRIDAY_2PM });
     expect(await s.texts(tutor.thread!.id)).toHaveLength(2);
-  });
-
-  it("keeps the tutor the student chose, or none, whatever the automatic match finds", async () => {
-    const s = await student();
-    const tutor = await s.tutor("Calculus Tutor", calcBrief);
-    await s.sync([reading()]);
-    const course = await system(() => prisma.assignmentCourse.findFirstOrThrow({ where: s.owner }));
-    await runAsTenant(s.owner, () => setCourseTutor(prisma, s.owner, course.id, null));
-    await s.announce();
-    expect(await s.texts(tutor.thread!.id)).toEqual([]);
-    expect(await s.texts(s.counselor.thread!.id)).toHaveLength(1);
-    await expect(
-      runAsTenant(s.owner, () => setCourseTutor(prisma, s.owner, course.id, s.counselor.id)),
-    ).rejects.toMatchObject({ kind: "NOT_FOUND" });
-    await runAsTenant(s.owner, () => setCourseTutor(prisma, s.owner, course.id, tutor.id));
-    await s.sync([reading({ status: "missing" })]);
-    await s.announce();
-    expect(await s.texts(tutor.thread!.id)).toEqual([
-      "Updates in Calculus II:\n- Marked missing: Problem Set 5, due Fri, Dec 11, 2:00 PM",
-    ]);
   });
 
   it("tells the student of a course's new posts once, with the switch for class updates", async () => {

@@ -1,9 +1,4 @@
-import {
-  assignmentDashboard,
-  assignmentSyncStatus,
-  assignmentView,
-  setCourseTutor,
-} from "@rakazo/adapters";
+import { assignmentDashboard, assignmentSyncStatus, assignmentView } from "@rakazo/adapters";
 import type { Actor } from "@rakazo/contracts";
 import { ClientError } from "@rakazo/core";
 import { updateAssignmentStudentFields } from "@rakazo/db";
@@ -34,10 +29,6 @@ export function assignmentsRoutes(ctx: RouterContext) {
         );
         if (!row) throw new ClientError("NOT_FOUND", "Assignment not found.");
         return assignmentView(row);
-      }),
-      setCourseTutor: authed.assignments.setCourseTutor.handler(async ({ context, input }) => {
-        await setCourseTutor(deps.prisma, ownerOf(context.actor), input.courseId, input.botId);
-        return { ok: true as const };
       }),
       syncStatus: authed.assignments.syncStatus.handler(({ context }) =>
         assignmentSyncStatus(deps.prisma, ownerOf(context.actor)),

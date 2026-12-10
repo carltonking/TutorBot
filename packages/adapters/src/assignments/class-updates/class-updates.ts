@@ -13,7 +13,6 @@ import type {
   CourseUpdatePlan,
 } from "@rakazo/core";
 import {
-  ClientError,
   classChange,
   classUpdatesDigest,
   classUpdateText,
@@ -29,15 +28,8 @@ import {
   reminderSchedule,
   sameClassNotice,
 } from "@rakazo/core";
-import type {
-  AssignmentNoticeWrite,
-  AssignmentOwner,
-  ClassUpdateState,
-  Prisma,
-  PrismaClient,
-} from "@rakazo/db";
+import type { AssignmentNoticeWrite, AssignmentOwner, ClassUpdateState, Prisma } from "@rakazo/db";
 import {
-  chooseCourseTutor,
   linkCourseTutor,
   loadClassUpdateState,
   lockClassUpdates,
@@ -67,18 +59,14 @@ type CoursePost = ClassUpdateState["updates"][number];
 const OLD_POST_MS = 7 * 86_400_000;
 
 /**
- * Each course's tutor: the one the student chose on the Dashboard, else the one it is linked to
- * while that tutor is live, else one whose name or brief names the course alone (see
- * matchCourseTutors), which is then saved as its link. A course the student chose no tutor for
- * stays with the Counselor, and the automatic match never changes their choice.
+ * Each course's tutor: the one it is linked to while that tutor is live, else one whose name or
+ * brief names the course alone (see matchCourseTutors), which is then saved as its link.
  */
 export async function courseTutors(
   db: Pick<Prisma.TransactionClient, "assignmentCourse">,
   owner: AssignmentOwner,
   state: {
-    courses: readonly (Pick<CourseRow, "id" | "name" | "code" | "tutorBotId"> & {
-      tutorManual?: boolean;
-    })[];
+    courses: readonly Pick<CourseRow, "id" | "name" | "code" | "tutorBotId">[];
     audience: Pick<ClassUpdateState["audience"], "bots">;
   },
 ): Promise<Map<string, string>> {
@@ -88,7 +76,7 @@ export async function courseTutors(
   for (const course of state.courses)
     if (course.tutorBotId && live.has(course.tutorBotId)) linked.set(course.id, course.tutorBotId);
   const taken = new Set(linked.values());
-  const unlinked = state.courses.filter((course) => !linked.has(course.id) && !course.tutorManual);
+  const unlinked = state.courses.filter((course) => !linked.has(course.id));
   const found = matchCourseTutors(
     unlinked,
     tutors.filter((tutor) => !taken.has(tutor.id)),
@@ -100,38 +88,6 @@ export async function courseTutors(
     linked.set(course.id, botId);
   }
   return linked;
-}
-
-/** The student's own live course tutors, which they can pick to manage a course. */
-export async function courseTutorChoices(
-  db: Pick<PrismaClient, "bot">,
-  owner: AssignmentOwner,
-): Promise<{ id: string; name: string }[]> {
-  const bots = await db.bot.findMany({
-    where: { spaceId: owner.spaceId, userId: owner.userId, archivedAt: null },
-    select: { id: true, name: true, instructions: true },
-    orderBy: { name: "asc" },
-  });
-  return bots
-    .filter((bot) => hasCourseTutorInstructions(bot.instructions))
-    .map(({ id, name }) => ({ id, name }));
-}
-
-/**
- * The student's choice of tutor for one of their courses, or null to leave it with the
- * Counselor. Only their own course and one of their own live course tutors; the automatic
- * match never changes the choice afterwards.
- */
-export async function setCourseTutor(
-  db: Pick<PrismaClient, "bot" | "assignmentCourse">,
-  owner: AssignmentOwner,
-  courseId: string,
-  botId: string | null,
-): Promise<void> {
-  if (botId && !(await courseTutorChoices(db, owner)).some((tutor) => tutor.id === botId))
-    throw new ClientError("NOT_FOUND", "Tutor not found.");
-  if (!(await chooseCourseTutor(db, owner, courseId, botId)))
-    throw new ClientError("NOT_FOUND", "Course not found.");
 }
 
 function storedNotice(assignment: Assignment): ClassNotice | undefined {

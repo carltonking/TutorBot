@@ -142,7 +142,7 @@ async function finishedSyncReads(db: ClassUpdateDb, owner: AssignmentOwner) {
 export async function loadClassUpdateState(db: ClassUpdateDb, owner: AssignmentOwner) {
   const courses = await db.assignmentCourse.findMany({
     where: owner,
-    select: { id: true, name: true, code: true, tutorBotId: true, tutorManual: true },
+    select: { id: true, name: true, code: true, tutorBotId: true },
     orderBy: { name: "asc" },
   });
   const assignments = shownLinks(
@@ -162,10 +162,7 @@ export async function loadClassUpdateState(db: ClassUpdateDb, owner: AssignmentO
 }
 export type ClassUpdateState = Awaited<ReturnType<typeof loadClassUpdateState>>;
 
-/**
- * Makes `botId` the course's tutor, unless another live tutor already is or the student chose
- * the course's tutor themselves.
- */
+/** Makes `botId` the course's tutor, unless another live tutor already is. */
 export async function linkCourseTutor(
   db: Pick<PrismaClient, "assignmentCourse">,
   owner: AssignmentOwner,
@@ -174,26 +171,9 @@ export async function linkCourseTutor(
   replacing: string | null,
 ): Promise<void> {
   await db.assignmentCourse.updateMany({
-    where: { ...owner, id: courseId, tutorBotId: replacing, tutorManual: false },
+    where: { ...owner, id: courseId, tutorBotId: replacing },
     data: { tutorBotId: botId },
   });
-}
-
-/**
- * The student's own choice of tutor for a course, or null for none so the Counselor speaks for
- * it. False when the course is not theirs.
- */
-export async function chooseCourseTutor(
-  db: Pick<PrismaClient, "assignmentCourse">,
-  owner: AssignmentOwner,
-  courseId: string,
-  botId: string | null,
-): Promise<boolean> {
-  const { count } = await db.assignmentCourse.updateMany({
-    where: { ...owner, id: courseId },
-    data: { tutorBotId: botId, tutorManual: true },
-  });
-  return count > 0;
 }
 
 export interface AssignmentNoticeWrite {

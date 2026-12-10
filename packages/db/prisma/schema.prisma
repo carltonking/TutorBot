@@ -2153,7 +2153,7 @@ model AssignmentCourse {
   /// The tutor that manages this class: it posts the class's updates and reminders.
   tutorBotId  String?
   tutorBot    Bot?         @relation(fields: [tutorBotId], references: [id], onDelete: SetNull)
-  /// The student chose the tutor (or none) on the Dashboard: the automatic match never changes it.
+  /// Written by the Dashboard's former tutor picker and no longer read.
   tutorManual Boolean      @default(false)
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt

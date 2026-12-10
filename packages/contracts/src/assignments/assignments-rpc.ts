@@ -5,7 +5,6 @@ import {
   AssignmentDashboardSchema,
   AssignmentSchema,
   AssignmentSyncStatusSchema,
-  SetCourseTutorInput,
   UpdateAssignmentInput,
 } from "./assignments.js";
 
@@ -15,8 +14,6 @@ export const assignmentsRpc = {
     list: oc.output(AssignmentDashboardSchema),
     /** Saves the student's own fields (minutes, priority, notes, done); platform fields are read-only. */
     update: oc.input(UpdateAssignmentInput).output(AssignmentSchema),
-    /** Sets the tutor that manages a course; the automatic match never changes a choice made here. */
-    setCourseTutor: oc.input(SetCourseTutorInput).output(z.object({ ok: z.literal(true) })),
     syncStatus: oc.output(AssignmentSyncStatusSchema),
     /**
      * Starts the Counselor's assignment sync now, setting up its routine first when it has none

@@ -246,7 +246,7 @@ function Dashboard({
   now: Date;
   syncNow: SyncNow;
 }) {
-  const { courses, assignments, sync, tutors = [] } = dashboard;
+  const { courses, assignments, sync } = dashboard;
   const [tab, setTab] = useState<AssignmentTab>("upcoming");
   const [query, setQuery] = useState("");
   const [courseId, setCourseId] = useState<string | null>(null);
@@ -276,7 +276,6 @@ function Dashboard({
       <SyncNotice sync={sync} now={now} syncNow={syncNow} />
       <CourseCards
         summaries={courseSummaries(courses, assignments, now)}
-        tutors={tutors}
         onViewCourse={(id) => {
           setCourseId(id);
           setTab("upcoming");

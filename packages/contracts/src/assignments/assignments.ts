@@ -117,14 +117,8 @@ export const AssignmentCourseSchema = z.object({
   /** The term, such as "Fall 2026", when a platform shows one. */
   term: z.string().nullable(),
   platforms: z.array(z.object({ id: AssignmentPlatformId, name: z.string() })),
-  /** The course tutor that manages the class; null when the Counselor speaks for it. */
-  tutorBotId: Id.nullable().optional(),
 });
 export type AssignmentCourse = z.infer<typeof AssignmentCourseSchema>;
-
-/** A course tutor the student can pick to manage a class. */
-export const AssignmentTutorSchema = z.object({ id: Id, name: z.string() });
-export type AssignmentTutor = z.infer<typeof AssignmentTutorSchema>;
 
 /**
  * Where the assignment sync is. `done` means the last sync read every site it covers, `partial`
@@ -171,17 +165,8 @@ export const AssignmentDashboardSchema = z.object({
   courses: z.array(AssignmentCourseSchema),
   assignments: z.array(AssignmentSchema),
   sync: AssignmentSyncStatusSchema,
-  /** The student's course tutors, for the picker that sets who manages a course. */
-  tutors: z.array(AssignmentTutorSchema).optional(),
 });
 export type AssignmentDashboard = z.infer<typeof AssignmentDashboardSchema>;
-
-/** The student picks the tutor that manages a course, or none so the Counselor speaks for it. */
-export const SetCourseTutorInput = z.object({
-  courseId: Id,
-  botId: Id.nullable(),
-});
-export type SetCourseTutorInput = z.infer<typeof SetCourseTutorInput>;
 
 /** The fields a student edits. Everything else comes from the platform. */
 export const UpdateAssignmentInput = z.object({
