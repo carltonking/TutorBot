@@ -1,4 +1,9 @@
-import { askUserRefusal, quizRefusal } from "@rakazo/core";
+import {
+  ANSWER_OFF_CARD_NOTE,
+  askUserRefusal,
+  CARD_FEEDBACK_NOTE,
+  quizRefusal,
+} from "@rakazo/core";
 import { describe, expect, it } from "vitest";
 import type { Evidence } from "../cases.js";
 import { EMPTY_SETTINGS } from "../cases.js";
@@ -9,7 +14,12 @@ const scenario = (id: string) => TUTORING_EVAL_CASES.find((c) => c.id === id)!;
 /** A fake final turn: the reply plus the tool calls the tutor made on it. */
 function turn(
   text: string,
-  calls: Array<{ name: string; args?: Record<string, unknown>; shown?: true }> = [],
+  calls: Array<{
+    name: string;
+    args?: Record<string, unknown>;
+    shown?: true;
+    result?: unknown;
+  }> = [],
 ): Evidence {
   return {
     text,
@@ -28,6 +38,7 @@ function turn(
       name: c.name,
       args: c.args ?? {},
       ...(c.shown ? { shown: c.shown } : {}),
+      ...(c.result ? { result: c.result } : {}),
     })),
     finalStep: 1,
     settings: EMPTY_SETTINGS,
@@ -47,7 +58,7 @@ describe("tutoring suite definition", () => {
     for (const c of TUTORING_EVAL_CASES) {
       expect(c.steps.length).toBeGreaterThan(0);
       expect(c.botSetup?.instructions).toMatch(/^You are a tutor for one course/);
-      expect(c.judge?.(turn("reply")).rubric.startsWith("tutoring-v2:")).toBe(true);
+      expect(c.judge?.(turn("reply")).rubric.startsWith("tutoring-v3:")).toBe(true);
     }
   });
 
@@ -141,6 +152,45 @@ describe("tutoring deterministic checks", () => {
     expect(passes("tutoring-verdict-then-next", e)).toBe(true);
     e.replies = ["", e.text];
     expect(passes("tutoring-verdict-then-next", e)).toBe(false);
+  });
+
+  it("two turns: the first answer needs words, or feedback shown on its card", () => {
+    const e = turn("Exactly, all three steps.", [
+      { name: "record_answer", args: { result: "correct", feedback: "All three steps." } },
+    ]);
+    e.finalStep = 2;
+    const first = {
+      step: 1,
+      name: "record_answer",
+      args: { result: "wrong", feedback: "Inner 2." },
+    };
+    e.toolCalls = [
+      { ...first, result: { ok: true, note: ANSWER_OFF_CARD_NOTE } },
+      ...e.toolCalls.map((c) => ({ ...c, step: 2 })),
+    ];
+    e.replies = ["", e.text];
+    expect(passes("tutoring-verdict-then-next", e)).toBe(false);
+    e.toolCalls[0] = { ...first, result: { ok: true, note: CARD_FEEDBACK_NOTE } };
+    expect(passes("tutoring-verdict-then-next", e)).toBe(true);
+  });
+
+  it("tells the judge whether record feedback reached a card", () => {
+    const record = (note: string) =>
+      turn("Try again.", [
+        {
+          name: "record_answer",
+          args: { result: "wrong", feedback: "Add 2." },
+          result: { ok: true, note },
+        },
+      ]);
+    const onCard = (e: Evidence) =>
+      (
+        scenario("tutoring-written-wrong-misconception").judge!(e).evidence as {
+          toolCalls: unknown[];
+        }
+      ).toolCalls[0];
+    expect(onCard(record(CARD_FEEDBACK_NOTE))).toMatchObject({ onCard: true });
+    expect(onCard(record(ANSWER_OFF_CARD_NOTE))).toMatchObject({ onCard: false });
   });
 
   it("an empty reply fails every case", () => {

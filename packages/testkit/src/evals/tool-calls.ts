@@ -1,5 +1,9 @@
 import type { AgentRunRequest, AgentRuntime } from "@rakazo/adapter-kit";
 import { FIND_TOOL, findBuiltinTools, partitionTools } from "@rakazo/adapters";
+import { TEACHING_TOOL_NAMES } from "@rakazo/contracts";
+
+/** Tools whose results graders read: a teaching tool's result says what the learner was shown. */
+const RESULT_TOOLS: ReadonlySet<string> = new Set(TEACHING_TOOL_NAMES);
 
 /**
  * A call through use_tool is recorded as the tool it ran, flagged `viaUseTool`, and `loaded`
@@ -16,6 +20,8 @@ export type ObservedToolCall = {
   loaded?: boolean;
   /** The call showed the learner a card and paused the run; a refused call shows none. */
   shown?: true;
+  /** What a teaching tool returned to the model. */
+  result?: unknown;
 };
 /** What the model was offered on a run's first call: tool count and serialized definition size. */
 export type ObservedToolList = { runId: string; count: number; bytes: number };
@@ -46,7 +52,24 @@ export function observeToolCalls(
       const deferredNames = new Set(deferred.map((tool) => tool.name));
       const loaded = new Set<string>();
       let searched = false;
-      for await (const event of runtime.run(request, context)) {
+      // A call can finish before or after its tool event arrives, so either side attaches it.
+      const results = new Map<string, unknown>();
+      const execute = request.executeTool;
+      const observed: AgentRunRequest = execute
+        ? {
+            ...request,
+            executeTool: async (name, args, executionId, ...rest) => {
+              const result = await execute(name, args, executionId, ...rest);
+              if (RESULT_TOOLS.has(name)) {
+                const call = calls.find((c) => c.executionId === executionId);
+                if (call) call.result = structuredClone(result);
+                else results.set(executionId, structuredClone(result));
+              }
+              return result;
+            },
+          }
+        : request;
+      for await (const event of runtime.run(observed, context)) {
         if (event.type === "tool") {
           if (event.name === FIND_TOOL) {
             searched = true;
@@ -59,6 +82,7 @@ export function observeToolCalls(
             name: event.name,
             args: structuredClone(event.args),
             ...(event.viaUseTool ? { viaUseTool: true, loaded: found } : {}),
+            ...(results.has(event.executionId) ? { result: results.get(event.executionId) } : {}),
           });
         }
         if (event.type === "ask") {

@@ -109,6 +109,8 @@ export type Evidence = {
     loaded?: boolean;
     /** The call showed a card and paused the run; a refused call shows none. */
     shown?: true;
+    /** What a teaching tool returned to the model. */
+    result?: unknown;
   }>;
   finalStep: number;
   settings: SettingsSnapshot;
