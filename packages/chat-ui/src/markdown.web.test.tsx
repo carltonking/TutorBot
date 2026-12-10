@@ -32,6 +32,43 @@ describe("web markdown math", () => {
     expect(html).not.toContain("$$");
   });
 
+  it("lays out a tall formula alone on its line as display math", () => {
+    const html = renderToStaticMarkup(
+      <ChatMarkdown>
+        {"Its definition is\n$z = \\frac{a-b}{b}$.\nwhere $b$ is known."}
+      </ChatMarkdown>,
+    );
+    expect(html.match(/katex-display/g)).toHaveLength(1);
+    // The sentence's period moves into the formula instead of starting a line of its own.
+    expect(html).toContain("z = \\frac{a-b}{b}.</annotation>");
+    expect(html).not.toMatch(/<br\/>\s*\.\s*<br\/>/);
+  });
+
+  it("lays out $$ written inside a line as display math", () => {
+    const html = renderToStaticMarkup(
+      <ChatMarkdown>{"The distance is $$D = \\int_0^z f(x)\\,dx$$"}</ChatMarkdown>,
+    );
+    expect(html).toContain("katex-display");
+  });
+
+  it("keeps a fraction inside a sentence inline at display size", () => {
+    const html = renderToStaticMarkup(
+      <ChatMarkdown>{"The size is $a = \\frac{1}{1+z}$ of today's."}</ChatMarkdown>,
+    );
+    expect(html).not.toContain("katex-display");
+    expect(html).toContain("a = \\dfrac{1}{1+z}</annotation>");
+  });
+
+  it("keeps every formula in the line when set inline", () => {
+    const html = renderToStaticMarkup(
+      <ChatMarkdown inline>{"$\\frac{1}{\\sqrt{2}}$\n\n$$x$$"}</ChatMarkdown>,
+    );
+    expect(html).toMatch(/^<span class="rk-chat-markdown rk-chat-markdown-inline">/);
+    expect(html).not.toContain("katex-display");
+    expect(html).not.toMatch(/<p[ >]/);
+    expect(html).toContain("\\dfrac{1}{\\sqrt{2}}</annotation>");
+  });
+
   it("keeps an escaped dollar amount as plain text", () => {
     const html = renderToStaticMarkup(
       <ChatMarkdown>{"Tuition is \\$5,000 or \\$6,000."}</ChatMarkdown>,

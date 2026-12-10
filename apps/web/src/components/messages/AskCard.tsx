@@ -333,7 +333,7 @@ function PromptAskCard({
               : "mt-2.5 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-background px-3 py-2 font-mono text-body-sm leading-[1.6] text-foreground"
           }
         >
-          <MathText>{block.detail}</MathText>
+          <MathText block>{block.detail}</MathText>
         </pre>
       ) : null}
       {block.instructionUpdate && editing && canAnswer && !answered ? (

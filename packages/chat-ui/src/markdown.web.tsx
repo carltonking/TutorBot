@@ -35,6 +35,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   CopyTextFallback,
+  cn,
   useCopyText,
 } from "@rakazo/ui-web";
 import { CheckIcon, CopyIcon, GlobeIcon, ImageIcon } from "./icons";
@@ -65,6 +66,7 @@ import { MarkdownTable, MarkdownTableSourceContext } from "./markdown-table";
 import { isMermaidFence, mermaidSvgImage } from "./mermaid";
 import { useMermaidSvg } from "./mermaid.web";
 import { PAGE_ICON } from "./page-icon";
+import { rehypeReadableMath } from "./readable-math";
 
 function preserveSkippedTableText() {
   return (tree: HastNode) => {
@@ -750,10 +752,22 @@ const remarkPlugins = [remarkGfm, remarkMath, remarkBreaks];
 // An unparsable formula shows as plain text instead of an error. Sizes a formula sets itself
 // (\rule, \kern, \hspace) are capped, so a formula a bot repeated from a hostile page can't
 // draw a box that covers the whole chat; real math never needs more than a few em.
+const katex: [typeof rehypeKatex, { throwOnError: false; maxSize: number }] = [
+  rehypeKatex,
+  { throwOnError: false, maxSize: 20 },
+];
 const rehypePlugins: NonNullable<Options["rehypePlugins"]> = [
   preserveSkippedTableText,
-  [rehypeKatex, { throwOnError: false, maxSize: 20 }],
+  rehypeReadableMath,
+  katex,
 ];
+// Text set inside a line of other UI (an option label, a verdict) keeps every formula in it.
+const inlineRehypePlugins: NonNullable<Options["rehypePlugins"]> = [
+  preserveSkippedTableText,
+  [rehypeReadableMath, { inline: true }],
+  katex,
+];
+const inlineComponents: Components = { ...components, p: "span" };
 
 // MarkdownImage decides what an image source may do, so it receives the source as written.
 function urlTransform(url: string, key: string) {
@@ -762,12 +776,12 @@ function urlTransform(url: string, key: string) {
     : (sanitizeMarkdownUrl(url, true) ?? "");
 }
 
-function renderMarkdown(source: string) {
+function renderMarkdown(source: string, inline = false) {
   return ReactMarkdown({
     children: source,
-    components,
+    components: inline ? inlineComponents : components,
     remarkPlugins,
-    rehypePlugins,
+    rehypePlugins: inline ? inlineRehypePlugins : rehypePlugins,
     skipHtml: true,
     urlTransform,
   });
@@ -781,16 +795,17 @@ const RENDERED_TEXT_LIMIT = 2_000_000;
 const CACHED_SOURCE_LIMIT = 50_000;
 let renderedTextLength = 0;
 
-function renderFinishedMarkdown(source: string) {
-  if (source.length > CACHED_SOURCE_LIMIT) return renderMarkdown(source);
-  let rendered = renderedSources.get(source);
+function renderFinishedMarkdown(source: string, inline: boolean) {
+  if (source.length > CACHED_SOURCE_LIMIT) return renderMarkdown(source, inline);
+  const key = inline ? `inline:${source}` : source;
+  let rendered = renderedSources.get(key);
   if (rendered) {
-    renderedSources.delete(source);
+    renderedSources.delete(key);
   } else {
-    rendered = renderMarkdown(source);
-    renderedTextLength += source.length;
+    rendered = renderMarkdown(source, inline);
+    renderedTextLength += key.length;
   }
-  renderedSources.set(source, rendered);
+  renderedSources.set(key, rendered);
   for (const oldest of renderedSources.keys()) {
     if (renderedTextLength <= RENDERED_TEXT_LIMIT) break;
     renderedSources.delete(oldest);
@@ -802,15 +817,17 @@ function renderFinishedMarkdown(source: string) {
 const MarkdownBlock = memo(function MarkdownBlock({
   source,
   streaming,
+  inline = false,
 }: {
   source: string;
   streaming: boolean;
+  inline?: boolean;
 }) {
   const parsed = streaming ? closeUnterminatedFence(source) : source;
   return (
     <StreamingSourceContext.Provider value={streaming ? source : undefined}>
       <MarkdownTableSourceContext.Provider value={parsed}>
-        {streaming ? renderMarkdown(parsed) : renderFinishedMarkdown(parsed)}
+        {streaming ? renderMarkdown(parsed) : renderFinishedMarkdown(parsed, inline)}
       </MarkdownTableSourceContext.Provider>
     </StreamingSourceContext.Provider>
   );
@@ -870,6 +887,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
   streaming = false,
   renderMention,
   onOpenPage,
+  inline = false,
 }: ChatMarkdownProps) {
   const { request, dialog } = useExternalLinkConfirm();
   // A streamed reply stays split once it finishes, so its blocks are not drawn again.
@@ -883,11 +901,16 @@ export const ChatMarkdown = memo(function ChatMarkdown({
   }, [children, split]);
 
   const inlineChips = useMemo(() => ({ renderMention, onOpenPage }), [renderMention, onOpenPage]);
+  const Root = inline ? "span" : "div";
   return (
     <ConfirmLinkContext.Provider value={request}>
       <InlineChipsContext.Provider value={inlineChips}>
-        <div
-          className={streaming ? "rk-chat-markdown rk-chat-markdown-streaming" : "rk-chat-markdown"}
+        <Root
+          className={cn(
+            "rk-chat-markdown",
+            streaming && "rk-chat-markdown-streaming",
+            inline && "rk-chat-markdown-inline",
+          )}
         >
           <LinkFaviconsPausedContext.Provider value={streaming}>
             <PlainTextOnFailure text={children}>
@@ -903,12 +926,12 @@ export const ChatMarkdown = memo(function ChatMarkdown({
                   </Fragment>
                 ))
               ) : (
-                <MarkdownBlock source={children} streaming={streaming} />
+                <MarkdownBlock source={children} streaming={streaming} inline={inline} />
               )}
             </PlainTextOnFailure>
           </LinkFaviconsPausedContext.Provider>
           {streaming ? <span aria-hidden="true" className="rk-chat-markdown-cursor" /> : null}
-        </div>
+        </Root>
       </InlineChipsContext.Provider>
       {dialog}
     </ConfirmLinkContext.Provider>

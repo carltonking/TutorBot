@@ -33,6 +33,7 @@ export const EARLIER_TUTOR_TEMPLATES: ReadonlySet<string> = new Set([
   "eed45acad32a72f8",
   "af445dbf434246d6",
   "b4b739c02c107bf8",
+  "7ea5e39cc7fbe5bc",
 ]);
 
 /**

@@ -3,6 +3,20 @@
   overflow-wrap: anywhere;
 }
 
+/* Display math starts on the text edge, a size step above inline math, and scrolls sideways
+   when wider than the message. The padding keeps tall glyphs clear of the scroll clip. */
+.rk-chat-markdown .katex-display {
+  margin: 0.6em 0;
+  padding: 0.2em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.rk-chat-markdown .katex-display > .katex {
+  font-size: 1.32em;
+  text-align: start;
+}
+
 /* Semibold, not bold: the system font's 700 reads heavy and smudged beside 420 body text. */
 .rk-chat-markdown strong,
 .rk-chat-markdown b {
