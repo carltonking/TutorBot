@@ -50,10 +50,15 @@ it("widens the column smoothly with the pane up to its maximum", () => {
 });
 
 it("lets bot replies use the column while user bubbles and cards keep a cap", () => {
-  expect(bubbleFrameWidth("bot").replaceAll("8rem", "")).not.toContain("rem");
+  expect(bubbleFrameWidth("bot").replaceAll(/8rem|64rem/g, "")).not.toContain("rem");
   expect(bubbleFrameWidth("user")).toContain("42rem");
   expect(CARD_FRAME_WIDTH).toContain("46rem");
+  // The hover reserve applies only on a hovering pointer at 1024px and wider.
   for (const frame of [bubbleFrameWidth("bot"), bubbleFrameWidth("user"), CARD_FRAME_WIDTH]) {
-    expect(frame).toContain("calc(100%_-_8rem)");
+    const [base, wide] = frame.split(" ");
+    expect(base).not.toContain("8rem");
+    expect(wide).toMatch(
+      /^\[@media\(hover:hover\)_and_\(min-width:64rem\)\]:.*calc\(100%_-_8rem\)/,
+    );
   }
 });

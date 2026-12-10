@@ -219,7 +219,7 @@ it.each(["Build a plan", "👍"])(
 
 // jsdom has no layout, so this checks the card frame reserves the same room for
 // the hover actions as a text bubble rather than measuring where they land.
-it("reserves the hover actions' room beside a full-width question card", () => {
+it("reserves the hover actions' room on wide screens beside a full-width question card", () => {
   const bubble = message("bubble", "Hello");
   const card: ThreadMessage = {
     ...message("card", ""),

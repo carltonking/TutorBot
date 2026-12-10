@@ -33,7 +33,7 @@ async function revealHoverRail(row: Locator): Promise<Locator> {
   return rail;
 }
 
-/** Touch drops the side gutter, so the bubble cap stays wider than the row minus 8rem. */
+/** Touch (and any window under 1024px) drops the side gutter, so the bubble cap stays wider than the row minus 8rem. */
 async function expectNoTouchSideGutter(frame: Locator) {
   const widths = await frame.evaluate((element) => {
     const parentWidth = element.parentElement?.getBoundingClientRect().width ?? 0;
