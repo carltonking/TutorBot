@@ -153,4 +153,49 @@ postgres("a course tutor's teaching tools (PostgreSQL)", () => {
       await expect(t.attempt().call("quiz", practice)).resolves.toEqual({ ok: true });
     });
   });
+
+  describe("an answer to a question asked in plain text", () => {
+    const wrong = {
+      concept: CONCEPT.label,
+      result: "wrong",
+      feedback: "The inner derivative, 2, is missing.",
+    };
+
+    it("tells the tutor no card shows its verdict, and holds the next card until it writes", async () => {
+      const t = await tutor();
+      const recorded = await t.attempt().call("record_answer", wrong);
+      expect(recorded).toMatchObject({ ok: true, note: expect.stringContaining("No card") });
+      // A resumed attempt still owes the words.
+      const refused = await t.attempt().call("quiz", practice);
+      expect(refused.error).toContain(CONCEPT.label);
+    });
+
+    it("keeps the verdict as an answered question, so a dispute can correct it", async () => {
+      const t = await tutor();
+      const { call } = t.attempt();
+      await call("record_answer", wrong);
+      await expect(
+        call("correct_verdict", {
+          concept: CONCEPT.label,
+          result: "correct",
+          feedback: "Your 6(2x + 1)^2 already has the inner 2.",
+        }),
+      ).resolves.toMatchObject({ ok: true });
+    });
+
+    it("leaves a card on another concept owed", async () => {
+      const t = await tutor();
+      await askBotQuizQuestion(prisma, t.scope, {
+        runId: "earlier-run",
+        userId,
+        purpose: "practice",
+        concept: { key: "limits", label: "Limits" },
+        question: "What is the limit of 1/x as x grows?",
+      });
+      const { call } = t.attempt(200);
+      await call("record_answer", wrong);
+      const refused = await call("quiz", practice);
+      expect(refused.error).toContain("Limits");
+    });
+  });
 });

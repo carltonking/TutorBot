@@ -1,4 +1,5 @@
 import {
+  ANSWER_OFF_CARD_NOTE,
   ANSWER_RESULTS,
   askUserRefusal,
   conceptKey,
@@ -29,6 +30,7 @@ import {
   markBotConceptTaught,
   markBotQuizQuestionRecorded,
   recordBotConceptAnswer,
+  recordOffCardAnswer,
   recordQuizResult,
   requestBotExplanationInTransaction,
   setLearnerTeachFirst,
@@ -99,12 +101,6 @@ function threadOf(ctx: RunContext) {
 }
 
 /**
- * Answers this attempt recorded outside any card, by reply. A verdict on a question asked in
- * plain text shows on no card at all.
- */
-const recordedThisTurn = new WeakMap<RunContext["state"]["reply"], string>();
-
-/**
  * The concept of the learner's latest answer while the tutor has written them nothing since it:
  * no words in this attempt, which starts after the answer it resumes on, and no message after
  * the answer. An answer the tutor already replied to in an earlier turn needs nothing more.
@@ -114,8 +110,6 @@ async function unansweredConcept(
   debt: Awaited<ReturnType<typeof loadTeachingDebt>>,
 ): Promise<string | undefined> {
   if (ctx.state.reply.writtenChars > 0) return undefined;
-  const recorded = recordedThisTurn.get(ctx.state.reply);
-  if (recorded) return recorded;
   const { latest, answeredAt } = debt;
   if (!latest || !answeredAt || (latest.state !== "judged" && latest.state !== "answered"))
     return undefined;
@@ -277,22 +271,32 @@ export const teachingTools: ToolHandlers = {
       });
     }
     if (result === "skipped") return call.finish({ ok: true, concept: label });
-    const recorded = await prisma.$transaction((tx) =>
-      recordBotConceptAnswer(
-        tx,
-        scope,
-        { key, label },
-        { result, ...(misconception ? { misconception } : {}) },
-        at,
-        learner.timeZone,
-      ),
-    );
-    recordedThisTurn.set(ctx.state.reply, recorded.concept.label);
+    const answer = { result, ...(misconception ? { misconception } : {}) };
+    // An answer to a question asked in plain text becomes an answered question of its own, unless
+    // a card on another concept still waits: that one's verdict stays owed.
+    const cardOpen =
+      latest && latest.result === null && (latest.state === "asked" || latest.state === "answered");
+    const recorded = cardOpen
+      ? (
+          await prisma.$transaction((tx) =>
+            recordBotConceptAnswer(tx, scope, { key, label }, answer, at, learner.timeZone),
+          )
+        ).concept
+      : await recordOffCardAnswer(prisma, scope, {
+          runId: ctx.runId,
+          userId: ctx.run.userId,
+          concept: { key, label },
+          ...answer,
+          ...(feedback ? { feedback } : {}),
+          timeZone: learner.timeZone,
+          now: at,
+        });
     return call.finish({
       ok: true,
-      concept: recorded.concept.label,
-      secure: recorded.concept.level >= SECURE_LEVEL,
-      ...(recorded.concept.dueAt ? { nextReview: recorded.concept.dueAt.toISOString() } : {}),
+      concept: recorded.label,
+      secure: recorded.level >= SECURE_LEVEL,
+      ...(recorded.dueAt ? { nextReview: recorded.dueAt.toISOString() } : {}),
+      note: ANSWER_OFF_CARD_NOTE,
     });
   },
   async [EXPLAIN_FIRST_TOOL](ctx, call) {

@@ -323,6 +323,58 @@ export function recordQuizResult(
   });
 }
 
+/**
+ * Records the tutor's result for an answer to a question it asked in plain text, with no card,
+ * as an answered question of its own: the gates, a later correction and the record then treat
+ * it like one asked on a card.
+ */
+export function recordOffCardAnswer(
+  prisma: PrismaClient,
+  scope: BotConceptScope,
+  input: {
+    runId: string;
+    userId: string;
+    concept: { key: string; label: string };
+    result: Exclude<AnswerResult, "skipped">;
+    feedback?: string;
+    misconception?: string;
+    timeZone: string;
+    now: Date;
+  },
+) {
+  return prisma.$transaction(async (tx) => {
+    const recorded = await recordBotConceptAnswer(
+      tx,
+      scope,
+      input.concept,
+      {
+        result: input.result,
+        ...(input.misconception ? { misconception: input.misconception } : {}),
+      },
+      input.now,
+      input.timeZone,
+    );
+    await tx.botQuizQuestion.create({
+      data: {
+        spaceId: scope.spaceId,
+        botId: scope.botId,
+        userId: input.userId,
+        runId: input.runId,
+        conceptKey: input.concept.key,
+        conceptLabel: input.concept.label,
+        question: "",
+        state: "answered",
+        answeredAt: input.now,
+        recordedAt: input.now,
+        result: input.result,
+        feedback: input.feedback?.trim() || null,
+        reviewBefore: storedReview(recorded.before),
+      },
+    });
+    return recorded.concept;
+  });
+}
+
 /** Why a verdict cannot be corrected, for the tutor. */
 export type VerdictCorrectionRefusal = "unchanged" | "later_answer" | "not_recorded";
 

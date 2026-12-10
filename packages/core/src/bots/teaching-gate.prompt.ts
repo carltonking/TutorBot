@@ -56,6 +56,10 @@ export const FEEDBACK_MISSING = `Give feedback: whether it was right and why, in
 export const ANSWERED_NOT_SKIPPED =
   "They answered this question: record how they did, or call explain_first if they asked what something in it means.";
 
+/** Returned when record_answer records an answer to a question that had no card. */
+export const ANSWER_OFF_CARD_NOTE =
+  "No card shows this result. Tell them in your reply whether it was right and why.";
+
 /** Added to the learner's pick when the run resumes after the card judged it. */
 export function quizVerdictNote(verdict: { correct: boolean; answer: string }): string {
   return verdict.correct
