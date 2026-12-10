@@ -17,6 +17,7 @@ import {
   classChange,
   classUpdatesDigest,
   classUpdateText,
+  currentAssignmentListKey,
   hasCourseTutorInstructions,
   inQuietHours,
   isOpenWork,
@@ -156,7 +157,8 @@ function listings(
       result.set(assignment.id, kept);
       continue;
     }
-    const listRead = assignment.listKey !== null && sync.lists.has(assignment.listKey);
+    const listRead =
+      assignment.listKey !== null && sync.lists.has(currentAssignmentListKey(assignment.listKey));
     const seen = assignment.lastSeenAt >= sync.startedAt;
     if (seen) result.set(assignment.id, { unlistedAt: null, gone: false });
     else if (!listRead || !isOpenWork(assignment)) result.set(assignment.id, kept);

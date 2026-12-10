@@ -1,5 +1,10 @@
 import type { AssignmentPlatformId } from "@rakazo/contracts";
-import { assignmentPlatform, hostWithin, samePlatformFamily } from "@rakazo/core";
+import {
+  assignmentPlatform,
+  currentAssignmentListKey,
+  hostWithin,
+  samePlatformFamily,
+} from "@rakazo/core";
 import { z } from "zod";
 import type { PrismaClient } from "../database/client.js";
 import { readJsonColumn } from "../database/json-column.js";
@@ -36,12 +41,22 @@ const LIST_READ_KEPT_MS = 30 * 24 * 60 * 60_000;
 
 /** The stored list reads; a row in another shape is refused. */
 export function storedAssignmentSyncLists(row: { id: string; lists: unknown }) {
-  return readJsonColumn(
+  const stored = readJsonColumn(
     AssignmentSyncLists,
     row.lists ?? [],
     { table: "assignment_syncs", column: "lists", id: row.id },
     "reject",
   );
+  // Keys stored before a session or per-visit parameter was dropped are written as they are now
+  // (the cleaned list is saved with the next read); the newest read of a key that merges wins.
+  const merged = new Map<string, StoredSyncList>();
+  for (const list of stored) {
+    const key = currentAssignmentListKey(list.key);
+    const same = merged.get(key);
+    if (!same || same.readAt < list.readAt)
+      merged.set(key, { ...list, key, complete: list.complete });
+  }
+  return [...merged.values()];
 }
 
 /** The lists read since `since`; with `complete`, only those read whole. */
@@ -207,7 +222,7 @@ function rowListRead(
   quizCourses: ReadonlySet<string>,
 ): boolean {
   if (row.lastSeenAt.getTime() >= (since?.getTime() ?? 0)) return true;
-  if (row.listKey && lists.has(row.listKey)) return true;
+  if (row.listKey && lists.has(currentAssignmentListKey(row.listKey))) return true;
   const course = row.url ? courseOfAddress(row.url) : undefined;
   // A quiz is on the course's quizzes list, which only a read of that list covers.
   return course !== undefined && (rowIsQuiz(row) ? quizCourses : courses).has(course);

@@ -4,6 +4,7 @@ import {
   assignmentDeepLink,
   assignmentListKey,
   courseCodeIn,
+  currentAssignmentListKey,
   hostWithin,
   platformForPage,
   syncSiteFor,
@@ -96,6 +97,35 @@ describe("deep link source stability", () => {
     expect(withoutLinkSecrets("https://school.example.edu/a#access_token=S")).toBe(
       "https://school.example.edu/a",
     );
+  });
+
+  it("drops a password by any name, such as WebAssign's UserPass, and keeps similar names", () => {
+    for (const name of ["UserPass", "user_password", "passwd", "Password"])
+      expect(withoutLinkSecrets(`https://school.example.edu/a?${name}=S&course=3`)).toBe(
+        "https://school.example.edu/a?course=3",
+      );
+    expect(withoutLinkSecrets("https://school.example.edu/a?passage=3&bypassed=1")).toBe(
+      "https://school.example.edu/a?passage=3&bypassed=1",
+    );
+  });
+
+  it("keys a WebAssign list without its session or per-visit parameters", () => {
+    const list = "https://www.webassign.net/v4cgi/student.pl?course=9&UserPass=SECRET";
+    const key = assignmentListKey(`${list}&x=1760000000&d=1&t=77&c=3`);
+    expect(key).toBe("webassign.net/v4cgi/student.pl?course=9");
+    expect(key).toBe(assignmentListKey(`${list}&x=1760009999&t=78`));
+    // Another host keeps a parameter of the same name.
+    expect(assignmentListKey("https://lms.example.edu/list?x=1&course=9")).toBe(
+      "lms.example.edu/list?course=9&x=1",
+    );
+  });
+
+  it("rewrites a list key stored before those parameters were dropped", () => {
+    expect(
+      currentAssignmentListKey("webassign.net/v4cgi/student.pl?UserPass=SECRET&course=9&x=1&t=2"),
+    ).toBe("webassign.net/v4cgi/student.pl?course=9");
+    const kept = "lms.example.edu/d2l/lms/dropbox/user/folders_list.d2l?ou=7";
+    expect(currentAssignmentListKey(kept)).toBe(kept);
   });
 
   it("keys a list by its address, whichever page or sort of it", () => {

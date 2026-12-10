@@ -221,6 +221,9 @@ const SECRET_QUERY_PARAMS = new Set([
 /** A key, secret, signature or sign-in assertion, whatever the name is prefixed with. */
 const SECRET_PARAM_PART = /(?:^|[_-])(?:api[_-]?key|secret|signature|assertion|saml)/i;
 
+/** A password by another name ("UserPass", "user_password", "passwd"): the name ends in pass. */
+const PASSWORD_PARAM = /pass(?:word|wd)?$/i;
+
 /** A session id some servers put in the path itself (";jsessionid=..."). */
 const PATH_SESSION = /;(?:jsessionid|sessionid|sid|phpsessid)=[^/;]*/gi;
 
@@ -270,6 +273,7 @@ function dropSecretParams(params: URLSearchParams): boolean {
     if (
       SECRET_QUERY_PARAMS.has(name.toLowerCase()) ||
       /token$/i.test(name) ||
+      PASSWORD_PARAM.test(name) ||
       SECRET_PARAM_PART.test(name)
     ) {
       params.delete(name);
@@ -305,6 +309,9 @@ export function cleanAssignmentLink(
 /** Query parameters that pick a page, a sort or a view of a list rather than the list itself. */
 const LIST_VIEW_PARAMS = /^(?:page|per_page|pagesize|page_size|offset|start|limit|sort|order|_)$/i;
 
+/** WebAssign puts a timestamp of the visit in these parameters, so they never name a list. */
+const WEBASSIGN_VISIT_PARAMS = /^[xdtc]$/i;
+
 /**
  * The list a page shows, whichever page, sort or view of it: its host, path and the rest of its
  * query, with session parts and the fragment dropped. Two reads of the same list give the same
@@ -313,11 +320,24 @@ const LIST_VIEW_PARAMS = /^(?:page|per_page|pagesize|page_size|offset|start|limi
 export function assignmentListKey(pageUrl: string): string | undefined {
   if (!URL.canParse(pageUrl)) return undefined;
   const url = new URL(withoutLinkSecrets(pageUrl));
-  const params = [...url.searchParams].filter(([name]) => !LIST_VIEW_PARAMS.test(name));
+  const webassign = assignmentPlatform("webassign").hosts.some((host) =>
+    hostWithin(url.hostname, host),
+  );
+  const params = [...url.searchParams].filter(
+    ([name]) => !LIST_VIEW_PARAMS.test(name) && !(webassign && WEBASSIGN_VISIT_PARAMS.test(name)),
+  );
   params.sort(([a, av], [b, bv]) => a.localeCompare(b) || av.localeCompare(bv));
   const query = new URLSearchParams(params).toString();
   const path = url.pathname.replace(/\/+$/, "") || "/";
   return `${url.hostname.toLowerCase().replace(/^www\./, "")}${path}${query ? `?${query}` : ""}`;
+}
+
+/**
+ * A stored list key as assignmentListKey writes it now: keys stored before a secret or per-visit
+ * parameter was dropped lose it here, so the same list is one key and no secret is kept.
+ */
+export function currentAssignmentListKey(key: string): string {
+  return assignmentListKey(`https://${key}`) ?? key;
 }
 
 /** The address {@link cleanAssignmentLink} keeps. */
