@@ -29,6 +29,10 @@ Sync the learner's assignments to their Assignments dashboard. Find sync_assignm
 export const ASSIGNMENT_SYNC_ANNOUNCEMENTS_PROMPT =
   "\n\nThis run asks for announcements: open each course's announcements or news page.";
 
+/** A scheduled run has no schedule tool, so the learner asks for the change in the chat. */
+const ASK_IN_CHAT =
+  " A scheduled run can't change its schedule, so don't ask them to choose here: say that if they reply in this chat asking for it, you will change it.";
+
 /**
  * Added once to a scheduled sync run's task when its schedule runs more often than the default
  * and the learner has not been told what this schedule costs, such as one set before costs were.
@@ -37,7 +41,7 @@ export function assignmentSyncScheduleCostPrompt(
   runsPerDay: number,
   runCostUsd = ASSIGNMENT_SYNC_RUN_COST_USD,
 ): string {
-  return `\n\nThis schedule runs the sync about ${runsPerDay} times a day, about ${assignmentSyncDailyCost(runsPerDay, runCostUsd)} of model usage a day (every 2 hours is about ${assignmentSyncDailyCost(ASSIGNMENT_SYNC_DEFAULT_RUNS_PER_DAY, runCostUsd)}). The learner hasn't been told: tell them once in this chat, and offer to change it to every 2 hours.`;
+  return `\n\nThis schedule runs the sync about ${runsPerDay} times a day, about ${assignmentSyncDailyCost(runsPerDay, runCostUsd)} of model usage a day (every 2 hours is about ${assignmentSyncDailyCost(ASSIGNMENT_SYNC_DEFAULT_RUNS_PER_DAY, runCostUsd)}). The learner hasn't been told: tell them once in this chat that every 2 hours is an option.${ASK_IN_CHAT}`;
 }
 
 /**
@@ -51,7 +55,7 @@ export function assignmentSyncCostRisePrompt(
 ): string {
   const slower =
     runsPerDay > ASSIGNMENT_SYNC_DEFAULT_RUNS_PER_DAY
-      ? `, and offer to change it to every 2 hours (about ${assignmentSyncDailyCost(ASSIGNMENT_SYNC_DEFAULT_RUNS_PER_DAY, runCostUsd)} a day)`
+      ? `, and that every 2 hours would cost about ${assignmentSyncDailyCost(ASSIGNMENT_SYNC_DEFAULT_RUNS_PER_DAY, runCostUsd)} a day.${ASK_IN_CHAT}`
       : "";
-  return `\n\nThe sync now costs about $${runCostUsd.toFixed(2)} of model usage a run, about ${assignmentSyncDailyCost(runsPerDay, runCostUsd)} a day at ${runsPerDay} runs a day, up from the $${toldDailyUsd.toFixed(2)} a day the learner was last told. Tell them once in this chat${slower}.`;
+  return `\n\nThe sync now costs about $${runCostUsd.toFixed(2)} of model usage a run, about ${assignmentSyncDailyCost(runsPerDay, runCostUsd)} a day at ${runsPerDay} runs a day, up from the $${toldDailyUsd.toFixed(2)} a day the learner was last told. Tell them once in this chat${slower || "."}`;
 }
