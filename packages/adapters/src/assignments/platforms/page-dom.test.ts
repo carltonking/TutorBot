@@ -94,7 +94,6 @@ describe("parseDate refuses text it cannot read exactly", () => {
       "2026-02-30T10:00:00Z",
       "Sep 20, 2026 25:00 EDT",
       "Sep 20, 2026 13:00 PM EDT",
-      "Sep 20, 2026 EDT",
     ]) {
       expect(parseDate(raw)).toBeUndefined();
     }
@@ -160,9 +159,42 @@ describe("parseDate with the zone a page shows its times in", () => {
     expect(parseDate("Tuesday, 8 December 2026 23:59", zone)).toBe("2026-12-09T04:59:00.000Z");
   });
 
-  it("never guesses an unknown zone or a numeric day and month", () => {
-    expect(parseDate("Dec 8, 2026 11:59 PM CET", zone)).toBeUndefined();
+  it("never guesses an unknown zone, or a numeric day and month on a page with no language", () => {
+    expect(parseDate("Dec 8, 2026 11:59 PM XYZT", zone)).toBeUndefined();
     expect(parseDate("08/12/2026 23:59", zone)).toBeUndefined();
+  });
+
+  it("reads a numeric date in the page language's order, or when only one order is possible", () => {
+    expect(parseDate("12/08/2026 11:59 PM", zone, "en-US")).toBe("2026-12-09T04:59:00.000Z");
+    expect(parseDate("08/12/2026 23:59", zone, "en-GB")).toBe("2026-12-09T04:59:00.000Z");
+    expect(parseDate("31/12/2026 23:59", zone)).toBe("2027-01-01T04:59:00.000Z");
+    expect(parseDate("08.12.2026 23:59", zone)).toBe("2026-12-09T04:59:00.000Z");
+  });
+
+  it("reads a year-first date with slashes", () => {
+    expect(parseDate("2026/12/08 23:59", zone)).toBe("2026-12-09T04:59:00.000Z");
+  });
+
+  it("reads German, French and Spanish month names and time words", () => {
+    expect(parseDate("8. Dezember 2026 23:59", zone)).toBe("2026-12-09T04:59:00.000Z");
+    expect(parseDate("8 déc. 2026 23 h 59", zone)).toBe("2026-12-09T04:59:00.000Z");
+    expect(parseDate("8 de diciembre de 2026 23:59", zone)).toBe("2026-12-09T04:59:00.000Z");
+  });
+
+  it("reads European and Australian zone words and GMT offsets", () => {
+    expect(parseDate("Dec 8, 2026 11:59 PM CET", zone)).toBe("2026-12-08T22:59:00.000Z");
+    expect(parseDate("Dec 8, 2026 11:59 PM AEDT", zone)).toBe("2026-12-08T12:59:00.000Z");
+    expect(parseDate("Dec 8, 2026 23:59 GMT+1", zone)).toBe("2026-12-08T22:59:00.000Z");
+  });
+
+  it("reads IST in the student's zone when it is one that writes IST, and as India's otherwise", () => {
+    expect(parseDate("Dec 8, 2026 11:59 PM IST", zone)).toBe("2026-12-08T18:29:00.000Z");
+    expect(parseDate("Jul 8, 2026 11:59 PM IST", "Europe/Dublin")).toBe("2026-07-08T22:59:00.000Z");
+  });
+
+  it("reads a date with no time as due at the end of that day, but not one followed by more words", () => {
+    expect(parseDate("Dec 8, 2026", zone)).toBe("2026-12-09T04:59:00.000Z");
+    expect(parseDate("Dec 8, 2026 noon", zone)).toBeUndefined();
   });
 });
 

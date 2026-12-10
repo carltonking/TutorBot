@@ -126,7 +126,7 @@ describe("readCanvas assignments index", () => {
 
   it("warns, never throws, on a due date it cannot read", () => {
     const result = index(
-      indexRow({ id: "41", title: "Odd", due: due("8. Dezember 2026 um 23:59") }),
+      indexRow({ id: "41", title: "Odd", due: due("Week 14, 23:59") }),
     );
     expect(result.readings).toHaveLength(1);
     expect(result.warnings.join(" ")).toMatch(/could not be read/);

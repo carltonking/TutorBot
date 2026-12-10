@@ -50,6 +50,7 @@ export function readSakai({
   url,
   now,
   timeZone,
+  locale,
 }: PageParserInput): PageParserResult<AssignmentReading> {
   const table = document.querySelector(SAKAI_LIST_SELECTOR);
   // A site with no assignments shows an info banner in place of the table. Only a site saved as
@@ -80,7 +81,7 @@ export function readSakai({
     const href = link.getAttribute("href") ?? "";
     const id = assignmentId(href);
     const dueCell = text(row.querySelector('td[headers="dueDate"]'));
-    const dueAt = lmsDate(dueCell, now, timeZone);
+    const dueAt = lmsDate(dueCell, now, timeZone, locale);
     if (!dueAt && /\d/.test(dueCell)) unreadable++;
     const gradeCell = text(row.querySelector('td[headers="grade"]'));
     const { score, points } = parseScore(gradeCell);

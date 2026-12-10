@@ -153,7 +153,7 @@ describe("brightspaceDate", () => {
   it("rejects ambiguous formats, impossible dates and invalid zones", () => {
     for (const raw of [
       "Tomorrow",
-      "Oct 15, 2026",
+      "Oct 15, 2026 noon",
       "Feb 30, 2026 11:59 PM",
       "Mar 8, 2026 2:30 AM",
     ]) {

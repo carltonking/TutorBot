@@ -59,7 +59,7 @@ type Part = { readings: AssignmentReading[]; unreadable: number; warnings: strin
  * not in the templates, so the whole cell text is read.
  */
 function readIndex(
-  { document, url, now, timeZone }: PageParserInput,
+  { document, url, now, timeZone, locale }: PageParserInput,
   course: Course,
   courseId: string,
 ): Part {
@@ -81,7 +81,7 @@ function readIndex(
     const dueCell = row.querySelector('[data-view="date-due"], .assignment-date-due');
     const dueText = text(dueCell);
     const stamp = dueCell?.querySelector("time[datetime]")?.getAttribute("datetime");
-    const dueAt = (stamp ? parseDate(stamp) : undefined) ?? lmsDate(dueText, now, timeZone);
+    const dueAt = (stamp ? parseDate(stamp) : undefined) ?? lmsDate(dueText, now, timeZone, locale);
     // "Multiple Dates" and an empty cell have no digits; a date this reader can't read has.
     if (!dueAt && /\d/.test(dueText)) unreadable++;
 
@@ -189,7 +189,10 @@ function stripContext(cell: Element): string {
  * `td.assignment_score` (the score, then "/ points"; the helper prints "-" for none and "EX" for
  * excused). Total rows have no `submission_` id and are skipped by that.
  */
-function readGrades({ document, url, now, timeZone }: PageParserInput, course: Course): Part {
+function readGrades(
+  { document, url, now, timeZone, locale }: PageParserInput,
+  course: Course,
+): Part {
   const readings: AssignmentReading[] = [];
   let unreadable = 0;
   const facts = envFacts(document);
@@ -206,7 +209,7 @@ function readGrades({ document, url, now, timeZone }: PageParserInput, course: C
     const dueText = text(row.querySelector("td.due"));
     const envDue =
       typeof assignment?.due_at === "string" ? parseDate(assignment.due_at) : undefined;
-    const dueAt = envDue ?? lmsDate(dueText, now, timeZone);
+    const dueAt = envDue ?? lmsDate(dueText, now, timeZone, locale);
     if (!dueAt && /\d/.test(dueText)) unreadable++;
 
     const scoreCell = row.querySelector("td.assignment_score")?.cloneNode(true) as

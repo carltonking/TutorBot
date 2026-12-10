@@ -62,7 +62,10 @@ function submissionStatus(raw: string): AssignmentStatus {
  * info, and the grade info; a new section adds an "hr" divider row. The cells are read by position
  * after the link, so the page language does not matter.
  */
-function readAssignIndex({ document, url, now, timeZone }: PageParserInput, course: Course): Part {
+function readAssignIndex(
+  { document, url, now, timeZone, locale }: PageParserInput,
+  course: Course,
+): Part {
   const readings: AssignmentReading[] = [];
   let unreadable = 0;
   const seen = new Set<string>();
@@ -76,7 +79,7 @@ function readAssignIndex({ document, url, now, timeZone }: PageParserInput, cour
     const cells = [...row.children];
     const at = cells.findIndex((cell) => cell.contains(link));
     const dueText = text(cells[at + 1]);
-    const dueAt = lmsDate(dueText, now, timeZone);
+    const dueAt = lmsDate(dueText, now, timeZone, locale);
     if (!dueAt && /\d/.test(dueText)) unreadable++;
     const gradeText = text(cells[at + 3]);
     const { score, points } = parseScore(gradeText);
@@ -111,7 +114,10 @@ function readAssignIndex({ document, url, now, timeZone }: PageParserInput, cour
  * `manual:mark-done` for not done). The "Done:" and "To do:" badges of automatic completion are
  * read by their text, which is not checked against a template.
  */
-function readCoursePage({ document, url, now, timeZone }: PageParserInput, course: Course): Part {
+function readCoursePage(
+  { document, url, now, timeZone, locale }: PageParserInput,
+  course: Course,
+): Part {
   const readings: AssignmentReading[] = [];
   let unreadable = 0;
   for (const activity of document.querySelectorAll("li.activity")) {
@@ -138,7 +144,7 @@ function readCoursePage({ document, url, now, timeZone }: PageParserInput, cours
       .find((line) => /^(?:Due|Closes)\b/i.test(line));
     // Without a deadline line there is nothing to track (a forum with no due date).
     if (!dueLine) continue;
-    const dueAt = lmsDate(dueLine, now, timeZone);
+    const dueAt = lmsDate(dueLine, now, timeZone, locale);
     if (!dueAt) unreadable++;
 
     const completion = first(activity, ['[data-region="completion-info"]']);

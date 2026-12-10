@@ -47,7 +47,7 @@ function bbType(href: string, title: string): AssignmentType {
 }
 
 function readItems(
-  { url, now, timeZone }: PageParserInput,
+  { url, now, timeZone, locale }: PageParserInput,
   root: Element,
   name: string,
   accept: (link: Element) => boolean,
@@ -67,7 +67,7 @@ function readItems(
 
     const row = rowWords(rowAround(link, root, ITEM_LINK)).replace(title, " ");
     const due = dueInRow(row);
-    const dueAt = due ? lmsDate(due, now, timeZone) : undefined;
+    const dueAt = due ? lmsDate(due, now, timeZone, locale) : undefined;
     if (/\bDue\b/i.test(row) && !dueAt) unreadable++;
     const { score, points } = parseScore(row);
     const status: AssignmentStatus = score !== undefined ? "graded" : parseStatus(row);

@@ -60,7 +60,7 @@ describe("Sakai assignments list", () => {
     ).toMatch(/No assignments/);
     const odd = await readAssignmentPage({
       ...base,
-      html: sakaiPage(sakaiRow("aaaaaaaa-1111", "E", "", "", "8 Dezember 2026 23:59")),
+      html: sakaiPage(sakaiRow("aaaaaaaa-1111", "E", "", "", "Week 14, 23:59")),
       url: sakaiUrl,
       savedAs: "sakai",
     });

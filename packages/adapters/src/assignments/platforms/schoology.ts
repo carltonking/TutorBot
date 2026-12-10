@@ -20,6 +20,7 @@ export function readSchoology({
   url,
   now,
   timeZone,
+  locale,
 }: PageParserInput): PageParserResult<AssignmentReading> {
   const root = document.body;
   const name =
@@ -40,7 +41,7 @@ export function readSchoology({
     const row = rowWords(rowAround(link, root, ITEM_LINK)).replace(title, " ");
     const due = dueInRow(row);
     const shown = dueDateShown(row);
-    const dueAt = due ? lmsDate(due, now, timeZone) : shown === "none" ? null : undefined;
+    const dueAt = due ? lmsDate(due, now, timeZone, locale) : shown === "none" ? null : undefined;
     if (shown === "date" && !dueAt) unreadable++;
     const { score, points } = parseScore(row);
     const status = score !== undefined ? "graded" : parseStatus(row);

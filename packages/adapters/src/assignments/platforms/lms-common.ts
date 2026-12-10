@@ -41,6 +41,7 @@ export function lmsDate(
   raw: string | undefined | null,
   now: Date,
   timeZone: string,
+  locale?: string,
 ): string | undefined {
   if (!raw || raw.length > 200) return undefined;
   const value = raw
@@ -84,7 +85,7 @@ export function lmsDate(
     }
     return zonedWallTime({ year, month, day, hour, minute }, timeZone);
   }
-  return parseDate(value, timeZone);
+  return parseDate(value, timeZone, locale);
 }
 
 /**

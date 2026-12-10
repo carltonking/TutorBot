@@ -179,7 +179,14 @@ export async function readAssignmentPage(input: {
   );
   if (!platform) return undefined;
 
-  const page: PageParserInput = { document, url, now: input.now, timeZone: input.timeZone };
+  const locale = document.documentElement.lang.trim() || undefined;
+  const page: PageParserInput = {
+    document,
+    url,
+    now: input.now,
+    timeZone: input.timeZone,
+    ...(locale ? { locale } : {}),
+  };
   const posts = readCourseUpdatesPage(page, platform);
   if (posts) return { platform, readings: [], warnings: posts.warnings, updates: posts.updates };
   let result: PageParserResult<AssignmentReading>;

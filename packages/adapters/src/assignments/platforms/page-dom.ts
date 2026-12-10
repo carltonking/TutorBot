@@ -8,6 +8,8 @@ export type PageParserInput = {
   now: Date;
   /** IANA zone (such as "America/New_York") used for dates that show no offset. */
   timeZone: string;
+  /** The page's own language (its `lang`), which orders a numeric date's day and month. */
+  locale?: string;
 };
 
 /**
@@ -105,9 +107,49 @@ const ZONE_OFFSETS: Record<string, string> = {
   AKST: "-0900",
   HDT: "-0900",
   HST: "-1000",
+  NST: "-0330",
+  NDT: "-0230",
+  BRT: "-0300",
+  ART: "-0300",
   GMT: "+0000",
   UTC: "+0000",
+  WET: "+0000",
+  WEST: "+0100",
+  BST: "+0100",
+  CET: "+0100",
+  CEST: "+0200",
+  WAT: "+0100",
+  EET: "+0200",
+  EEST: "+0300",
+  SAST: "+0200",
+  EAT: "+0300",
+  MSK: "+0300",
+  PKT: "+0500",
+  HKT: "+0800",
+  SGT: "+0800",
+  AWST: "+0800",
+  JST: "+0900",
+  KST: "+0900",
+  ACST: "+0930",
+  ACDT: "+1030",
+  AEST: "+1000",
+  AEDT: "+1100",
+  NZST: "+1200",
+  NZDT: "+1300",
 };
+
+/**
+ * "IST" is India's, Ireland's summer and Israel's standard time: read in the student's own zone
+ * when it is one of those, and as India's otherwise.
+ */
+const IST_ZONES = new Set([
+  "Asia/Kolkata",
+  "Asia/Calcutta",
+  "Europe/Dublin",
+  "Asia/Jerusalem",
+  "Asia/Tel_Aviv",
+]);
+const IST_FALLBACK = "+0530";
 
 /** Fixed UTC offset in minutes for a "+0530", "-04:00" or "Z" ending. */
 function offsetMinutes(raw: string): number {
@@ -160,13 +202,121 @@ const REGION_ZONES: Record<string, string> = {
 const ISO_TIME =
   /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?\s?(Z|[+-]\d{2}:?\d{2})(?![\w:])/;
 
-const WALL_CLOCK =
-  /^(?:[A-Za-z]{3,9}\.?,?\s+)?(?:([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})|(\d{1,2})\s+([A-Za-z]{3,9})\.?,?\s+(\d{4})|(\d{4})-(\d{2})-(\d{2})),?\s+(?:at\s+)?(\d{1,2}):(\d{2})(?::\d{2})?\s*(?:([AaPp])\.?\s?[Mm]\.?)?(?:\s+\(?([A-Z]{2,4})\)?(?![A-Za-z]))?(?![A-Za-z0-9:])/;
+/**
+ * A date with an optional weekday before it, then an optional time and zone. The date is a month
+ * word then the day ("Dec 8, 2026"), the day then a month word ("8. Dezember 2026", "8 de
+ * diciembre de 2026"), year first ("2026-12-08", "2026/12/08"), or numeric ("12/08/2026",
+ * "08.12.2026"). The time may be "11:59 PM", "23:59" or "23 h 59", after "at", "um", "à" and the
+ * like; the zone a word ("EDT") or an offset ("GMT+1", "UTC+05:30").
+ */
+const WALL_CLOCK = new RegExp(
+  String.raw`^(?:\p{L}{2,12}\.?,?\s+)?(?:(?<monthA>\p{L}{3,12})\.?\s+(?<dayA>\d{1,2}),?\s+(?<yearA>\d{4})|(?<dayB>\d{1,2})\.?\s+(?:de\s+)?(?<monthB>\p{L}{3,12})\.?,?\s+(?:de\s+)?(?<yearB>\d{4})|(?<yearC>\d{4})(?<sepC>[-/.])(?<monthC>\d{1,2})\k<sepC>(?<dayC>\d{1,2})|(?<first>\d{1,2})(?<sepD>[-/.])(?<second>\d{1,2})\k<sepD>(?<yearD>\d{4}))` +
+    String.raw`(?:,?\s+(?:(?:at|um|à|a las|alle|om|kl\.?|-)\s+)?(?<hour>\d{1,2})(?::|\s?h\s?)(?<minute>\d{2})(?::\d{2})?(?:\s*(?<meridiem>[AaPp])\.?\s?[Mm]\.?)?)?` +
+    String.raw`(?:\s+\(?(?<zone>(?:GMT|UTC)[+-]\d{1,2}(?::?\d{2})?|[A-Z]{2,5})\)?)?(?![\p{L}\d:])`,
+  "u",
+);
 
+/** The languages whose month names a date may use, as `Intl` spells them. */
+const MONTH_LANGUAGES = ["en", "de", "fr", "es", "it", "pt", "nl"];
+
+/** Lower case with accents and a trailing dot dropped: "Déc." reads "dec". */
+function foldWord(word: string): string {
+  return word.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\.$/, "");
+}
+
+let monthWords: Array<{ name: string; month: number }> | undefined;
+
+/** Every month's long and short names in each language, folded. */
+function monthNames(): Array<{ name: string; month: number }> {
+  monthWords ??= [
+    ...MONTH_NAMES.map((name, index) => ({ name, month: index + 1 })),
+    ...MONTH_LANGUAGES.flatMap((language) =>
+      (["long", "short"] as const).flatMap((style) => {
+        const format = new Intl.DateTimeFormat(language, { month: style, timeZone: "UTC" });
+        return MONTH_NAMES.map((_, index) => ({
+          name: foldWord(format.format(Date.UTC(2026, index, 15))),
+          month: index + 1,
+        }));
+      }),
+    ),
+  ];
+  return monthWords;
+}
+
+/** The month a word names in any language read, or undefined when it names none or several. */
 function monthNumber(word: string): number | undefined {
-  const lower = word.toLowerCase();
-  const index = MONTH_NAMES.findIndex((name) => lower.length >= 3 && name.startsWith(lower));
-  return index < 0 ? undefined : index + 1;
+  const folded = foldWord(word);
+  if (folded.length < 3) return undefined;
+  const months = new Set(
+    monthNames()
+      .filter(({ name }) => name.startsWith(folded))
+      .map(({ month }) => month),
+  );
+  return months.size === 1 ? [...months][0] : undefined;
+}
+
+/**
+ * The month and day of a numeric date: unambiguous when one part is over 12; with dots, day
+ * first, as every country writing them so does; otherwise in the page language's own order, and
+ * undefined without one.
+ */
+function numericMonthDay(
+  first: number,
+  second: number,
+  separator: string,
+  locale: string | undefined,
+): { month: number; day: number } | undefined {
+  if (first > 12 && second <= 12) return { month: second, day: first };
+  if (second > 12 && first <= 12) return { month: first, day: second };
+  if (separator === ".") return { month: second, day: first };
+  const dayFirst = locale ? localeDayFirst(locale) : undefined;
+  if (dayFirst === undefined) return undefined;
+  return dayFirst ? { month: second, day: first } : { month: first, day: second };
+}
+
+/** Whether a language writes the day before the month in a numeric date. */
+function localeDayFirst(locale: string): boolean | undefined {
+  try {
+    const parts = new Intl.DateTimeFormat(locale, { timeZone: "UTC" })
+      .formatToParts(Date.UTC(2026, 11, 8))
+      .map((part) => part.type);
+    const day = parts.indexOf("day");
+    const month = parts.indexOf("month");
+    return day < 0 || month < 0 ? undefined : day < month;
+  } catch (error) {
+    // Not a language tag Intl knows; the date stays unread.
+    if (error instanceof RangeError) return undefined;
+    throw error;
+  }
+}
+
+/** The ISO time of a wall-clock time in the zone a page wrote, or in `timeZone` without one. */
+function inZone(
+  wall: { year: number; month: number; day: number; hour: number; minute: number },
+  zone: string | undefined,
+  timeZone: string | undefined,
+): string | undefined {
+  const fixed = (offset: string) => {
+    const { year, month, day, hour, minute } = wall;
+    const ms = checkedUtc(year, month, day, hour, minute);
+    return ms === undefined
+      ? undefined
+      : new Date(ms - offsetMinutes(offset) * 60_000).toISOString();
+  };
+  if (!zone) return timeZone ? zonedWallTime(wall, timeZone) : undefined;
+  const offset = zone.match(/^(?:GMT|UTC)([+-])(\d{1,2})(?::?(\d{2}))?$/);
+  if (offset) {
+    const [, sign, hours, minutes] = offset;
+    return fixed(`${sign}${hours!.padStart(2, "0")}${minutes ?? "00"}`);
+  }
+  if (REGION_ZONES[zone]) return zonedWallTime(wall, REGION_ZONES[zone]);
+  if (zone === "IST") {
+    return timeZone && IST_ZONES.has(timeZone)
+      ? zonedWallTime(wall, timeZone)
+      : fixed(IST_FALLBACK);
+  }
+  const known = ZONE_OFFSETS[zone];
+  return known === undefined ? undefined : fixed(known);
 }
 
 /**
@@ -175,13 +325,19 @@ function monthNumber(word: string): number | undefined {
  * roll "Feb 30" into March). A leading "Due:" or "Due on" and any text after the time are ignored.
  * The shapes read:
  *  - "2026-05-04 23:59:00 -0400" / "2026-05-04T23:59:00Z" (a numeric offset or Z);
- *  - "[Tue,] Dec 8, 2026 [at] 11:59 PM", "8 December 2026 23:59" or "2026-12-08 11:59 PM", then
- *    an optional zone: a fixed one such as "EDT", or a region such as "ET" (daylight saving
- *    worked out per date).
- * Numeric day/month dates ("08/12/2026") are never read: their order differs by country. A time
- * with no zone is read in `timeZone`, and is undefined when no zone is given.
+ *  - the dates `WALL_CLOCK` reads, with month names in the `MONTH_LANGUAGES`, then an optional
+ *    zone: a fixed one such as "EDT" or "CET", an offset such as "GMT+1", or a region such as
+ *    "ET" (daylight saving worked out per date).
+ * A numeric date whose day and month could be either way round ("08/12/2026") is read in the
+ * order of `locale`, the page's language, and is undefined without one. A date with no time is
+ * due at the end of that day, 11:59 PM. A time with no zone is read in `timeZone`, and is
+ * undefined when no zone is given.
  */
-export function parseDate(raw: string | undefined | null, timeZone?: string): string | undefined {
+export function parseDate(
+  raw: string | undefined | null,
+  timeZone?: string,
+  locale?: string,
+): string | undefined {
   if (!raw || raw.length > 200) return undefined;
   const value = raw
     .replace(/\s+/g, " ")
@@ -204,24 +360,28 @@ export function parseDate(raw: string | undefined | null, timeZone?: string): st
   }
 
   const match = value.match(WALL_CLOCK);
-  if (!match) return undefined;
-  const [, monthA, dayA, yearA, dayB, monthB, yearB, yearC, monthC, dayC] = match;
-  const year = Number(yearA ?? yearB ?? yearC);
-  const month = monthC ? Number(monthC) : monthNumber(monthA ?? monthB ?? "");
-  const day = Number(dayA ?? dayB ?? dayC);
-  const hour = match[12] ? hour24(Number(match[10]), `${match[12]}M`) : Number(match[10]);
-  const minute = Number(match[11]);
-  if (month === undefined || hour === undefined) return undefined;
-  const zone = match[13];
-  const region = zone ? REGION_ZONES[zone] : timeZone;
-  if (!zone || region) {
-    return region ? zonedWallTime({ year, month, day, hour, minute }, region) : undefined;
-  }
-  const offset = ZONE_OFFSETS[zone];
-  if (offset === undefined) return undefined;
-  const ms = checkedUtc(year, month, day, hour, minute);
-  if (ms === undefined) return undefined;
-  return new Date(ms - offsetMinutes(offset) * 60_000).toISOString();
+  const found = match?.groups;
+  if (!match || !found) return undefined;
+  // A date with no time must end the text: "Dec 8, 2026 noon" is not the end of the day.
+  if (!found.hour && /^\s*[\p{L}\d]/u.test(value.slice(match[0].length))) return undefined;
+  const numeric = found.first
+    ? numericMonthDay(Number(found.first), Number(found.second), found.sepD ?? "", locale)
+    : undefined;
+  const year = Number(found.yearA ?? found.yearB ?? found.yearC ?? found.yearD);
+  const month = found.first
+    ? numeric?.month
+    : found.monthC
+      ? Number(found.monthC)
+      : monthNumber(found.monthA ?? found.monthB ?? "");
+  const day = found.first ? numeric?.day : Number(found.dayA ?? found.dayB ?? found.dayC);
+  const hour = !found.hour
+    ? 23
+    : found.meridiem
+      ? hour24(Number(found.hour), `${found.meridiem}M`)
+      : Number(found.hour);
+  const minute = found.hour ? Number(found.minute) : 59;
+  if (month === undefined || day === undefined || hour === undefined) return undefined;
+  return inZone({ year, month, day, hour, minute }, found.zone, timeZone);
 }
 
 /** The warning a reader gives when due cells it found showed no date it could read. */
