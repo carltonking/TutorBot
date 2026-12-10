@@ -1,7 +1,7 @@
 import type { AssignmentStatus } from "@rakazo/contracts";
 import type { AssignmentReading } from "@rakazo/core";
 import { assignmentTypeFromTitle } from "@rakazo/core";
-import { dueInRow, lmsDate, ownPageLink, rowAround, rowWords } from "./lms-common.js";
+import { dueDateShown, dueInRow, lmsDate, ownPageLink, rowAround, rowWords } from "./lms-common.js";
 import type { PageParserInput, PageParserResult } from "./page-dom.js";
 import { courseFields, parseScore, parseStatus, text, unreadableDeadlines } from "./page-dom.js";
 
@@ -38,8 +38,9 @@ export function readGoogleClassroom({
     seen.add(id);
     const row = rowWords(rowAround(link, root, ITEM_LINK)).replace(title, " ");
     const due = dueInRow(row);
-    const dueAt = due ? lmsDate(due, now, timeZone) : undefined;
-    if (/\bDue\b/i.test(row) && !dueAt) unreadable++;
+    const shown = dueDateShown(row);
+    const dueAt = due ? lmsDate(due, now, timeZone) : shown === "none" ? null : undefined;
+    if (shown === "date" && !dueAt) unreadable++;
     const { score, points } = parseScore(row);
     // "Done late" is handed in, so it reads as submitted.
     const parsed = parseStatus(row);
@@ -60,7 +61,7 @@ export function readGoogleClassroom({
       ...course,
       title,
       type: assignmentTypeFromTitle(title),
-      ...(dueAt ? { dueAt } : {}),
+      ...(dueAt !== undefined ? { dueAt } : {}),
       status,
       ...(score !== undefined ? { score } : {}),
       ...(points !== undefined ? { points } : {}),

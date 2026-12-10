@@ -109,6 +109,16 @@ describe("Schoology", () => {
     });
     expect(empty?.warnings.join(" ")).toMatch(/No assignment links/);
   });
+
+  it("reads No due date as no due date, not as a date it could not read", async () => {
+    const result = await readAssignmentPage({
+      ...base,
+      html: '<ul><li><a href="/assignment/103">Free write</a> <span>No due date</span></li></ul>',
+      url: "https://app.schoology.com/home",
+    });
+    expect(result?.readings[0]?.dueAt).toBeNull();
+    expect(result?.warnings).toEqual([]);
+  });
 });
 
 const classroomPage = `<html><head><title>Sample Class - Google Classroom</title></head><body><div role="list">
@@ -132,6 +142,16 @@ describe("Google Classroom", () => {
       ["assignment:YXNzaWdu3", "submitted", undefined],
     ]);
     expect(result?.readings[0]?.courseName).toBe("Sample Class");
+  });
+
+  it("reads No due date as no due date, not as a date it could not read", async () => {
+    const result = await readAssignmentPage({
+      ...base,
+      html: classroomPage.replace("Due Dec 8, 11:59 PM", "No due date"),
+      url: "https://classroom.google.com/u/0/todo",
+    });
+    expect(result?.readings[0]?.dueAt).toBeNull();
+    expect(result?.warnings).toEqual([]);
   });
 
   it("says the model path should read a page the scripts have not drawn", async () => {

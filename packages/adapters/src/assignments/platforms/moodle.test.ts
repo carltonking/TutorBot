@@ -167,6 +167,62 @@ describe("readMoodle timeline block", () => {
   });
 });
 
+// Moodle 5.0 (MOODLE_500_STABLE): core_courseformat/local/overview/overviewpage.mustache (a
+// section per activity type, id "<modname>_overview"), overviewtable.mustache (rows and cells with
+// data-mdl-overview-*), activityname.mustache, and mod_assign\courseformat\overview (duedate valued
+// with the Unix due time, "-" without one; submissionstatus words; a "Grade" column).
+const overviewRow = (
+  id: string,
+  title: string,
+  due: number | null,
+  status: string,
+  grade: string,
+) =>
+  `<tr data-mdl-overview-cmid="${id}"><td class="text-start" data-mdl-overview-item="name" data-mdl-overview-value="${title}"><div class="d-flex flex-column"><div class="fw-bold"><a href="https://moodle.school.example/mod/assign/view.php?id=${id}" class="activityname">${title}</a></div><div>Week 1</div></div></td><td class="text-start" data-mdl-overview-item="duedate" data-mdl-overview-value="${due ?? ""}">${due ? "Tuesday, 8 December 2026, 11:59 PM" : "-"}</td><td class="text-start" data-mdl-overview-item="submissionstatus" data-mdl-overview-value="${status}">${status}</td><td class="text-start" data-mdl-overview-item="Grade" data-mdl-overview-value="${grade}">${grade}</td></tr>`;
+const overviewPage = (section: string) =>
+  `<body id="page-course-overview" class="path-course"><div class="page-header-headings"><h1>Sample Course 101</h1></div><div id="course-overview-page"><div id="assign_overview" class="border border-1 rounded-3 p-3">${section}</div></div></body>`;
+const overviewTable = (rows: string) =>
+  `<div class="course-overview border table-responsive"><table class="course-overview-table table"><thead><tr><th data-mdl-overview-column="name">Name</th><th data-mdl-overview-column="duedate">Due date</th><th data-mdl-overview-column="submissionstatus">Submission status</th><th data-mdl-overview-column="Grade">Grade</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+
+describe("readMoodle course overview (Moodle 5.0)", () => {
+  it("reads each assignment's due time, status and grade, and the whole list", () => {
+    const result = read(
+      overviewPage(
+        overviewTable(
+          overviewRow("31", "Essay 1", 1796792340, "Submitted for grading", "-") +
+            overviewRow("32", "Lab 2", null, "No submission", "-") +
+            overviewRow("33", "Quiz prep", 1796792340, "Submitted for grading", "8.00000"),
+        ),
+      ),
+      "/course/overview.php?id=2&expand[]=assign",
+    );
+    expect(result).toMatchObject({ warnings: [], listFound: true, listComplete: true });
+    expect(result.readings).toEqual([
+      expect.objectContaining({
+        externalId: "cm:31",
+        courseName: "Sample Course 101",
+        title: "Essay 1",
+        dueAt: "2026-12-09T04:59:00.000Z",
+        status: "submitted",
+        url: "https://moodle.school.example/mod/assign/view.php?id=31",
+      }),
+      expect.objectContaining({ title: "Lab 2", dueAt: null, status: "not_started" }),
+      expect.objectContaining({ title: "Quiz prep", status: "graded", score: 8 }),
+    ]);
+  });
+
+  it("points an overview whose Assignments section is not open at the expanded address", () => {
+    const result = read(
+      overviewPage("").replace('id="assign_overview"', 'id="quiz_overview"'),
+      "/course/overview.php?id=2",
+    );
+    expect(result).toMatchObject({ readings: [], listFound: false });
+    expect(result.warnings).toEqual([
+      "Open https://moodle.school.example/course/overview.php?id=2&expand[]=assign and call sync_assignments_page on it to read the assignments.",
+    ]);
+  });
+});
+
 describe("Moodle page selection", () => {
   it("uses the saved site's platform, or the page's body markup on an other site", async () => {
     const html = indexPage(indexRow("31", "Essay 1", "Tuesday, 8 December 2026, 11:59 PM", "", ""));

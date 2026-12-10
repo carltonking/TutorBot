@@ -236,13 +236,101 @@ function readTimeline({ document, url, timeZone }: PageParserInput): Part {
   };
 }
 
+/** Moodle 5.0's course activities overview, where `mod/assign/index.php` now redirects. */
+export const MOODLE_OVERVIEW_PATH = /\/course\/overview\.php$/;
+
+/** The overview columns every activity type has; any other column of an assignment is a grade. */
+const OVERVIEW_COLUMNS = new Set([
+  "name",
+  "duedate",
+  "completion",
+  "submissions",
+  "submissionstatus",
+  "actions",
+]);
+
 /**
- * Reads a Moodle page: the course's assignment index (`mod/assign/index.php`), a course page
- * with its activities, or the Dashboard timeline block. Cells and lines are found by their
- * position and Moodle's own class and data attributes, not by the interface language.
+ * Moodle 5.0's `course/overview.php`. Sources, MOODLE_500_STABLE: the page renders
+ * `core_courseformat/local/overview/overviewpage`, one collapsible section per activity type with
+ * the id `<modname>_overview`, whose table loads when the section opens (or is preloaded for
+ * `expand[]=<modname>`); `overviewtable.mustache` draws `tr[data-mdl-overview-cmid]` rows of
+ * `td[data-mdl-overview-item][data-mdl-overview-value]` cells; `activityname.mustache` puts the
+ * `a.activityname` link in the `name` cell. `mod_assign\courseformat\overview` gives `duedate`
+ * the Unix due time as its value (none, shown "-", when there is no due date) and
+ * `submissionstatus` the student's status words; `activityoverviewbase::get_grades_overviews`
+ * adds one column per grade item, keyed by its name, valued with the final grade or "-".
+ */
+function readOverview(
+  { document, url }: PageParserInput,
+  course: Course,
+): Part & { read: boolean } {
+  const section = document.getElementById("assign_overview");
+  const rows = section ? [...section.querySelectorAll("tr[data-mdl-overview-cmid]")] : [];
+  const readings: AssignmentReading[] = [];
+  for (const row of rows) {
+    const cell = (key: string) => row.querySelector(`td[data-mdl-overview-item="${key}"]`);
+    const link = cell("name")?.querySelector("a.activityname");
+    const found = moduleLink(link?.getAttribute("href"), url);
+    const title = text(link);
+    if (!found || !title) continue;
+    const due = cell("duedate");
+    const seconds = Number(due?.getAttribute("data-mdl-overview-value"));
+    const dueAt =
+      Number.isFinite(seconds) && seconds > 0
+        ? new Date(seconds * 1000).toISOString()
+        : due && text(due) === "-"
+          ? null
+          : undefined;
+    const grade = [...row.querySelectorAll("td[data-mdl-overview-item]")]
+      .filter((td) => !OVERVIEW_COLUMNS.has(td.getAttribute("data-mdl-overview-item") ?? ""))
+      .map((td) => Number.parseFloat(td.getAttribute("data-mdl-overview-value") ?? ""))
+      .find(Number.isFinite);
+    const status: AssignmentStatus =
+      grade !== undefined ? "graded" : submissionStatus(text(cell("submissionstatus")));
+    const href = viewLink(link?.getAttribute("href"), url);
+    readings.push({
+      platform: "moodle",
+      externalId: `cm:${found.id}`,
+      ...course,
+      title,
+      type: moodleType(title, "assign"),
+      ...(dueAt !== undefined ? { dueAt } : {}),
+      status,
+      ...(grade !== undefined ? { score: grade } : {}),
+      ...(href ? { url: href } : {}),
+    });
+  }
+  const read = !!section?.querySelector("table.course-overview-table");
+  const courseId = url.searchParams.get("id");
+  const expanded = `${url.origin}/course/overview.php?id=${courseId}&expand[]=assign`;
+  const warnings = read
+    ? []
+    : section
+      ? ["The Assignments list is still loading. Call sync_assignments_page on it again."]
+      : [`Open ${expanded} and call sync_assignments_page on it to read the assignments.`];
+  return { readings, unreadable: 0, warnings, read };
+}
+
+/**
+ * Reads a Moodle page: the course's assignment index (`mod/assign/index.php`), Moodle 5.0's
+ * course activities overview, a course page with its activities, or the Dashboard timeline
+ * block. Cells and lines are found by their position and Moodle's own class and data attributes,
+ * not by the interface language.
  */
 export function readMoodle(page: PageParserInput): PageParserResult<AssignmentReading> {
   const { document, url } = page;
+  if (MOODLE_OVERVIEW_PATH.test(url.pathname)) {
+    const name = moodleCourseName(document);
+    if (!name) {
+      return {
+        readings: [],
+        warnings: ["The Moodle course name could not be read. Reload the page."],
+      };
+    }
+    const { readings, warnings, read } = readOverview(page, courseFields(name));
+    if (read && !readings.length) warnings.push("No assignments were found on this page.");
+    return { readings, warnings, listFound: read, listComplete: read };
+  }
   const isIndex = MOODLE_ASSIGN_INDEX_PATH.test(url.pathname);
   const timeline = document.querySelector(
     '[data-region="event-list-wrapper"], [data-region="timeline-view"], [data-region="timeline"]',

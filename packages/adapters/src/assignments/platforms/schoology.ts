@@ -1,6 +1,6 @@
 import type { AssignmentReading } from "@rakazo/core";
 import { assignmentTypeFromTitle } from "@rakazo/core";
-import { dueInRow, lmsDate, ownPageLink, rowAround, rowWords } from "./lms-common.js";
+import { dueDateShown, dueInRow, lmsDate, ownPageLink, rowAround, rowWords } from "./lms-common.js";
 import type { PageParserInput, PageParserResult } from "./page-dom.js";
 import { courseFields, parseScore, parseStatus, text, unreadableDeadlines } from "./page-dom.js";
 
@@ -39,8 +39,9 @@ export function readSchoology({
     seen.add(id);
     const row = rowWords(rowAround(link, root, ITEM_LINK)).replace(title, " ");
     const due = dueInRow(row);
-    const dueAt = due ? lmsDate(due, now, timeZone) : undefined;
-    if (/\bDue\b/i.test(row) && !dueAt) unreadable++;
+    const shown = dueDateShown(row);
+    const dueAt = due ? lmsDate(due, now, timeZone) : shown === "none" ? null : undefined;
+    if (shown === "date" && !dueAt) unreadable++;
     const { score, points } = parseScore(row);
     const status = score !== undefined ? "graded" : parseStatus(row);
     const saved = ownPageLink(href, url);
@@ -50,7 +51,7 @@ export function readSchoology({
       ...course,
       title,
       type: assignmentTypeFromTitle(title),
-      ...(dueAt ? { dueAt } : {}),
+      ...(dueAt !== undefined ? { dueAt } : {}),
       status,
       ...(score !== undefined ? { score } : {}),
       ...(points !== undefined ? { points } : {}),

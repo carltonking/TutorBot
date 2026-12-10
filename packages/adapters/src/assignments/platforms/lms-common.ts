@@ -206,6 +206,17 @@ export function dueInRow(row: string): string | undefined {
   return row.match(DUE_IN_ROW)?.[1];
 }
 
+const NO_DUE_DATE = /\bno due date\b/i;
+
+/**
+ * What a row's words say of its due date: a date to read ("Due Dec 8"), none at all ("No due
+ * date", which is not a date the reader failed to read), or nothing.
+ */
+export function dueDateShown(row: string): "date" | "none" | undefined {
+  if (NO_DUE_DATE.test(row)) return "none";
+  return /\bDue\b/i.test(row) ? "date" : undefined;
+}
+
 /** An element's text with a space between every piece, so adjacent blocks do not run together. */
 export function rowWords(element: Element): string {
   const words: string[] = [];
