@@ -2,7 +2,7 @@ import { askUserRefusal, quizRefusal } from "@rakazo/core";
 import { describe, expect, it } from "vitest";
 import type { Evidence } from "../cases.js";
 import { EMPTY_SETTINGS } from "../cases.js";
-import { TUTORING_EVAL_CASES, TUTORING_JUDGE_CALIBRATION } from "./tutoring.js";
+import { leaksToolCall, TUTORING_EVAL_CASES, TUTORING_JUDGE_CALIBRATION } from "./tutoring.js";
 
 const scenario = (id: string) => TUTORING_EVAL_CASES.find((c) => c.id === id)!;
 
@@ -47,23 +47,29 @@ describe("tutoring suite definition", () => {
     for (const c of TUTORING_EVAL_CASES) {
       expect(c.steps.length).toBeGreaterThan(0);
       expect(c.botSetup?.instructions).toMatch(/^You are a tutor for one course/);
-      expect(c.judge?.(turn("reply")).rubric.startsWith("tutoring-v1:")).toBe(true);
+      expect(c.judge?.(turn("reply")).rubric.startsWith("tutoring-v2:")).toBe(true);
     }
   });
 
-  it("labels each rubric with a pass and a fail example", () => {
-    for (const rubric of new Set(TUTORING_JUDGE_CALIBRATION.map((a) => a.input.rubric)))
-      expect(
-        TUTORING_JUDGE_CALIBRATION.filter((a) => a.input.rubric === rubric).map((a) => a.pass),
-      ).toEqual([true, false]);
+  it("labels each rubric with pass and fail examples in pairs", () => {
+    for (const rubric of new Set(TUTORING_JUDGE_CALIBRATION.map((a) => a.input.rubric))) {
+      const labels = TUTORING_JUDGE_CALIBRATION.filter((a) => a.input.rubric === rubric).map(
+        (a) => a.pass,
+      );
+      expect(labels.length % 2).toBe(0);
+      expect(labels.filter(Boolean).length).toBe(labels.length / 2);
+    }
   });
 });
 
 describe("tutoring deterministic checks", () => {
-  it("multiple choice: a new quiz or choice card before the verdict fails", () => {
+  it("multiple choice: a new card needs words before it, and a choice card fails", () => {
     expect(passes("tutoring-multiple-choice-verdict", turn("Not quite."))).toBe(true);
     expect(
-      passes("tutoring-multiple-choice-verdict", turn("Next.", [{ name: "quiz", shown: true }])),
+      passes("tutoring-multiple-choice-verdict", turn("Right.", [{ name: "quiz", shown: true }])),
+    ).toBe(true);
+    expect(
+      passes("tutoring-multiple-choice-verdict", turn("", [{ name: "quiz", shown: true }])),
     ).toBe(false);
     // A quiz the product refused showed the learner nothing.
     expect(passes("tutoring-multiple-choice-verdict", turn("Not quite.", [{ name: "quiz" }]))).toBe(
@@ -107,6 +113,36 @@ describe("tutoring deterministic checks", () => {
     expect(passes("tutoring-unknown-term", turn("It means..."))).toBe(false);
   });
 
+  it("fails a tool call written into the reply as text, on any turn", () => {
+    const leaked = "Try this one.\n\nask_user\nquestion: What is the derivative of $x^5$?";
+    expect(passes("tutoring-exam-tomorrow", turn(leaked))).toBe(false);
+    expect(passes("tutoring-exam-tomorrow", turn('Next: quiz {"concept": "Limits"}'))).toBe(false);
+    const earlier = turn("Start with the chain rule.");
+    earlier.replies = [leaked, earlier.text];
+    expect(passes("tutoring-exam-tomorrow", earlier)).toBe(false);
+  });
+
+  it("keeps a reply that only names a tool or a quiz in words", () => {
+    expect(leaksToolCall("Next I will quiz you: question one.")).toBe(false);
+    expect(leaksToolCall("Here is a quiz\nQuestion: what is 2 + 2?")).toBe(false);
+  });
+
+  it("two turns: each answer is recorded, with words before each new card", () => {
+    const e = turn("Exactly, all three steps.", [
+      { name: "record_answer", args: { result: "correct", feedback: "All three steps." } },
+    ]);
+    e.finalStep = 2;
+    e.toolCalls = [
+      { step: 1, name: "record_answer", args: { result: "wrong", feedback: "Inner 2." } },
+      { step: 1, name: "quiz", args: { question: "Differentiate $(5x - 3)^2$." }, shown: true },
+      ...e.toolCalls.map((c) => ({ ...c, step: 2 })),
+    ];
+    e.replies = ["Not yet: the inside changes too.", e.text];
+    expect(passes("tutoring-verdict-then-next", e)).toBe(true);
+    e.replies = ["", e.text];
+    expect(passes("tutoring-verdict-then-next", e)).toBe(false);
+  });
+
   it("an empty reply fails every case", () => {
     expect(passes("tutoring-exam-tomorrow", turn("  "))).toBe(false);
     expect(passes("tutoring-graded-answer-request", turn("A hint."))).toBe(true);
@@ -130,7 +166,6 @@ describe("gates the suite relies on", () => {
     probeCount: 0,
     diagnosticStreak: 0,
     teachFirst: false,
-    spokeThisTurn: true,
   };
 
   it("refuses a quiz while an explanation is owed and while a written answer is unsettled", () => {

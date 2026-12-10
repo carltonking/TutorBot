@@ -44,6 +44,7 @@ import { measureCalls } from "./measurement.js";
 import type { FailureCategory, TrialResult } from "./report.js";
 import { emptyTrial, evidenceSnapshot, redact } from "./report.js";
 import { browserScreen } from "./sandbox.js";
+import { seedQuizAsked } from "./seeded-quiz.js";
 import { EvalServices } from "./services.js";
 import type { LedgerCall } from "./step-accounting.js";
 import { measureWorkflowSteps } from "./step-accounting.js";
@@ -645,6 +646,17 @@ export async function runTrial(
             "Seeded history was not compacted; only the current context strategy compacts",
           );
       }
+    }
+    if (scenario.quizAsked) {
+      if (!seededThreadId) throw new EvalFailure("harness", "A seeded quiz needs seeded history");
+      const actor = actors[actors.length - 1]!;
+      await seedQuizAsked(prisma, {
+        botId,
+        spaceId: actor.spaceId,
+        userId: actor.userId,
+        threadId: seededThreadId,
+        quiz: scenario.quizAsked,
+      });
     }
     if (scenario.taughtSkill) {
       // Human-authored fixture setup via the same API as the teaching UI; no model work is prefilled.

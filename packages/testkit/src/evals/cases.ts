@@ -125,6 +125,16 @@ export type SettingsSnapshot = {
 };
 export const EMPTY_SETTINGS: SettingsSnapshot = { bot: {}, user: {} };
 export type Criterion = { id: string; pass: boolean };
+/** A tutor's quiz question on a taught concept, and how far its card settled the answer. */
+export type SeededQuiz = {
+  concept: string;
+  question: string;
+  /** asked: waiting for an answer. judged: the card marked a picked option, right or wrong. */
+  state: "asked" | "judged";
+  correct?: boolean;
+  correctOption?: string;
+  explanation?: string;
+};
 export type EvalCase = {
   id: string;
   purpose: string;
@@ -141,6 +151,11 @@ export type EvalCase = {
   pauseEndsTurn?: true;
   /** Synthetic bot state written before the first step. */
   botSetup?: BotSetup;
+  /**
+   * The question the history's last bot message asked as a course tutor's quiz, recorded as the
+   * quiz tool records it, so the product's teaching gates see it.
+   */
+  quizAsked?: SeededQuiz;
   /** The bot's MEMORY.md, written through the memory API before the first step. */
   botMemory?: string;
   /** The bot's other private memory documents by path, as an agent import leaves them. */
