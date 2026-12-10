@@ -1110,9 +1110,12 @@ export class NativeStackController extends StackLifecycle {
     } catch {
       return pinned;
     }
-    const previous = (
-      (await readPrivateFile(this.dir(COMPUTER_IMAGE_TAG_FILE), 128).catch(() => null)) ?? ""
-    ).trim();
+    let previous = "";
+    try {
+      previous = ((await readPrivateFile(this.dir(COMPUTER_IMAGE_TAG_FILE), 128)) ?? "").trim();
+    } catch {
+      return pinned;
+    }
     if (!previous || previous === pinned) return pinned;
     this.push({
       type: "output",
