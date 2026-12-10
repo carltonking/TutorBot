@@ -814,6 +814,11 @@ export interface AgentRunRequest {
   /** Why an ask_user card is held back now, read as a held result; undefined shows it. */
   askRefusal?: (args: Record<string, unknown>) => Promise<string | undefined>;
   /**
+   * Asked each time the model ends its turn with a reply. A message it returns is sent to the
+   * model in the user's role and the turn goes on; undefined ends the turn.
+   */
+  followUpBeforeEnd?: () => string | undefined;
+  /**
    * Finds tools, apps and services this run does not list, for find_tool: by words, or by the
    * exact names. A search answers the final ranked list, at most
    * `limit` hits, so what it marks as read from outside is only what the model is shown.

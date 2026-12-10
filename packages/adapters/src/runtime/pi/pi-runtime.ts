@@ -1001,6 +1001,20 @@ export class PiAgentRuntime implements AgentRuntime {
                 });
               }
             }
+            // A finished reply: no tool work waits on it and no cut reply is being continued.
+            const followUp =
+              event.message.role === "assistant" &&
+              !hasToolCalls &&
+              !hasToolResults &&
+              !toolWorkPendingFinal &&
+              !joinCutReply &&
+              !host.pausePending &&
+              !turnSignal?.aborted &&
+              !providerFailureText(event.message)
+                ? request.followUpBeforeEnd?.()
+                : undefined;
+            if (followUp)
+              agent.followUp({ role: "user", content: followUp, timestamp: Date.now() });
           }
           if (event.type === "message_end" && event.message.role === "assistant") {
             const text = assistantText(event.message);

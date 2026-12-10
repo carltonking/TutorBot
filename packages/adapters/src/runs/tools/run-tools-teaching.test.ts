@@ -1,11 +1,17 @@
 import type { MessageBlock } from "@rakazo/contracts";
-import { CARD_FEEDBACK_NOTE, COURSE_TUTOR_INSTRUCTIONS, MIN_TEACHING_LENGTH } from "@rakazo/core";
+import {
+  CARD_FEEDBACK_NOTE,
+  COURSE_TUTOR_INSTRUCTIONS,
+  heldQuizUnseen,
+  MIN_TEACHING_LENGTH,
+} from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import { askBotQuizQuestion, asSystem, createDb, markBotConceptTaught } from "@rakazo/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { automated } from "../../messaging/automated-messages.prompt.js";
 import { teachingTools as teachingToolDefinitions } from "../../tools/builtin-teaching.tool-definition.js";
 import type { RunContext } from "../assembly/run-context.js";
-import { askUserRefusalFor, teachingTools } from "./run-tools-teaching.js";
+import { askUserRefusalFor, heldQuizFollowUp, teachingTools } from "./run-tools-teaching.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 const postgres = process.env.VERIFY_DATABASE && databaseUrl ? describe : describe.skip;
@@ -177,6 +183,42 @@ postgres("a course tutor's teaching tools (PostgreSQL)", () => {
       );
       await t.post("user", "Ready for another one.", new Date(now - 1_000));
       await expect(t.attempt().call("quiz", practice)).resolves.toEqual({ ok: true });
+    });
+  });
+
+  describe("a held card the learner has not seen when the turn ends", () => {
+    it("continues the turn once so the card held for the tutor's words is shown", async () => {
+      const t = await tutor();
+      await t.answered("judged", new Date());
+      const { ctx, call } = t.attempt();
+      await call("quiz", practice);
+      expect(heldQuizFollowUp(ctx)).toBe(automated(heldQuizUnseen(CONCEPT.label, "words")));
+      expect(heldQuizFollowUp(ctx)).toBeUndefined();
+    });
+
+    it("continues the turn to teach the concept a practice card was held for", async () => {
+      const t = await tutor();
+      const { ctx, call } = t.attempt();
+      await call("quiz", { ...practice, concept: "Limits" });
+      expect(heldQuizFollowUp(ctx)).toBe(automated(heldQuizUnseen("Limits", "teaching")));
+    });
+
+    it("ends the turn as usual once a card was shown after the hold", async () => {
+      const t = await tutor();
+      await t.answered("judged", new Date());
+      const { ctx, call } = t.attempt();
+      await call("quiz", practice);
+      ctx.state.reply.writtenChars = 120;
+      await expect(call("quiz", practice)).resolves.toEqual({ ok: true });
+      expect(heldQuizFollowUp(ctx)).toBeUndefined();
+    });
+
+    it("ends the turn as usual when the hold waits on an explanation", async () => {
+      const t = await tutor();
+      const { ctx, call } = t.attempt(80);
+      await call("explain_first", { about: "the chain rule" });
+      await call("quiz", practice);
+      expect(heldQuizFollowUp(ctx)).toBeUndefined();
     });
   });
 

@@ -51,6 +51,26 @@ export function questionHeld(reason: string): string {
   return `The card was held, not shown. Nothing is broken, so never tell them a card failed or would not load. ${reason}`;
 }
 
+/**
+ * Leads the reason a quiz card is held back. Its question waits for its card: asked in the chat
+ * instead, it would skip the rule that held it and leave no answer to record.
+ */
+export function quizHeld(reason: string): string {
+  return questionHeld(`${reason} Do not ask the question in the chat instead.`);
+}
+
+/**
+ * Continues a turn that ended while a held quiz card was still unseen. `needs` is what the hold
+ * waited on: words on the learner's last answer, or teaching the concept first.
+ */
+export function heldQuizUnseen(concept: string, needs: "words" | "teaching"): string {
+  const next =
+    needs === "words"
+      ? "Call quiz with it now."
+      : `Teach ${concept} in plain words with an example, call mark_taught, then call quiz with your question.`;
+  return `Your question on ${concept} was held, and the learner has not seen it. ${next} Do not ask it in the chat.`;
+}
+
 export function explanationOwedRefusal(about: string | null): string {
   const what = about ? ` ${about}` : " what they asked about";
   return `The learner asked you to explain${what}, and nothing new can be asked until they reply to your explanation. Explain its terms and ideas in plain words with a concrete example, then end your turn.`;

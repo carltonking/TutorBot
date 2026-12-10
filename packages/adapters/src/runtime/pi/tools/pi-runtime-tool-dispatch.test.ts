@@ -1999,6 +1999,39 @@ describe("Pi connector tool dispatch", () => {
     });
   });
 
+  it("continues a finished reply with the host's follow-up, asked only once the reply is final", async () => {
+    fakeAgentState.mode = "tools-then-final-text";
+    fakeAgentState.terminalMessage = {
+      role: "assistant",
+      content: [{ type: "text", text: "Here is the next problem." }],
+      stopReason: "stop",
+    };
+    const followUpBeforeEnd = vi.fn(() => "Show it on its card.");
+
+    for await (const _event of new PiAgentRuntime().run(
+      {
+        botId: "b",
+        threadId: "t",
+        runId: "follow-up-before-end",
+        prompt: "next problem",
+        instructions: "Use the destination tool, then reply.",
+        history: [],
+        tools: [destinationTool],
+        model: { provider: "test", id: "dispatch-test-model" },
+        executeTool: vi.fn(async () => ({ ok: true })),
+        followUpBeforeEnd,
+      },
+      { signal: new AbortController().signal },
+    )) {
+      // drain
+    }
+
+    expect(followUpBeforeEnd).toHaveBeenCalledOnce();
+    expect(fakeAgentState.followUpMessages).toEqual([
+      expect.objectContaining({ role: "user", content: "Show it on its card." }),
+    ]);
+  });
+
   it("keeps a final answer that repeats the tool narration", async () => {
     fakeAgentState.mode = "tools-then-final-text";
     fakeAgentState.narration = "Done.";

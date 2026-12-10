@@ -6,13 +6,16 @@ import {
   conceptKey,
   diagnosticLimitRefusal,
   hasCourseTutorInstructions,
+  heldQuizUnseen,
   MAX_DIAGNOSTIC_PROBES,
   MIN_FEEDBACK_LENGTH,
   MIN_TEACHING_LENGTH,
   notTaughtRefusal,
   openQuestionSince,
+  owedBeforeAsking,
   questionHeld,
   quizAnswerKeyError,
+  quizHeld,
   quizRefusal,
   recordAnswerRefusal,
   SECURE_LEVEL,
@@ -41,6 +44,7 @@ import {
 } from "@rakazo/db";
 import { z } from "zod";
 import { loadTeachingDebt } from "../../bots/teaching-debt.js";
+import { automated } from "../../messaging/automated-messages.prompt.js";
 import {
   CORRECT_VERDICT_TOOL,
   EXPLAIN_FIRST_TOOL,
@@ -122,12 +126,44 @@ async function unansweredConcept(
     : latest.concept;
 }
 
-/** How much the tutor had written in this attempt when it last marked a concept taught. */
-const writtenAtLastTaught = new WeakMap<RunContext["state"]["reply"], number>();
+type Reply = RunContext["state"]["reply"];
 
-/** A question a lesson rule holds back: a normal result for the tutor to act on, not a failure. */
-function hold(call: ToolCall, reason: string) {
-  return call.finish({ ok: false, held: questionHeld(reason) });
+/** How much the tutor had written in this attempt when it last marked a concept taught. */
+const writtenAtLastTaught = new WeakMap<Reply, number>();
+
+/**
+ * The latest quiz card held in this attempt that should still reach the learner, until a card is
+ * shown: one held for the tutor's words on the last answer, or for teaching its concept first.
+ */
+const unseenHeldQuiz = new WeakMap<Reply, { concept: string; needs: "words" | "teaching" }>();
+/** Attempts already continued once for an unseen held card. */
+const continuedForHeldQuiz = new WeakSet<Reply>();
+
+/**
+ * A quiz card a lesson rule holds back: a normal result for the tutor to act on, not a failure.
+ * `needs` marks a hold the tutor clears by writing or teaching, after which the card is due.
+ */
+function holdQuiz(
+  ctx: RunContext,
+  call: ToolCall,
+  reason: string,
+  held?: { concept: string; needs: "words" | "teaching" },
+) {
+  if (held) unseenHeldQuiz.set(ctx.state.reply, held);
+  return call.finish({ ok: false, held: quizHeld(reason) });
+}
+
+/**
+ * A note that continues the turn once when it ends with a held card the learner never saw, so the
+ * tutor teaches or writes and then shows it, instead of asking it as plain text. Keyed only on a
+ * hold recorded in this attempt, never on what the reply says.
+ */
+export function heldQuizFollowUp(ctx: RunContext): string | undefined {
+  const { reply } = ctx.state;
+  const held = unseenHeldQuiz.get(reply);
+  if (!held || continuedForHeldQuiz.has(reply)) return undefined;
+  continuedForHeldQuiz.add(reply);
+  return automated(heldQuizUnseen(held.concept, held.needs));
 }
 
 async function signal(ctx: RunContext, shown: { threadId: string; seq: number } | undefined) {
@@ -209,12 +245,24 @@ export const teachingTools: ToolHandlers = {
       ...(similar ? { similar: similar.label } : {}),
       ...(unanswered ? { unanswered } : {}),
     });
-    if (refused) return hold(call, refused);
+    if (refused) {
+      // A verdict or explanation still owed, or a concept to rename, needs no card after it.
+      const needs =
+        owedBeforeAsking(debt) || (!unanswered && similar)
+          ? undefined
+          : unanswered
+            ? "words"
+            : "teaching";
+      return holdQuiz(ctx, call, refused, needs && { concept: label, needs });
+    }
     if (
       purpose === "diagnostic" &&
       !(await claimBotConceptProbe(prisma, scope, { key, label }, MAX_DIAGNOSTIC_PROBES))
     ) {
-      return hold(call, diagnosticLimitRefusal(label));
+      return holdQuiz(ctx, call, diagnosticLimitRefusal(label), {
+        concept: label,
+        needs: "teaching",
+      });
     }
     await askBotQuizQuestion(prisma, scope, {
       runId: ctx.runId,
@@ -224,6 +272,7 @@ export const teachingTools: ToolHandlers = {
       question,
       ...(answerKey.options ? answerKey : {}),
     });
+    unseenHeldQuiz.delete(ctx.state.reply);
     return call.finish({ ok: true });
   },
   async [RECORD_ANSWER_TOOL](ctx, call) {
