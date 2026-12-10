@@ -691,6 +691,8 @@ export async function runTrial(
     phase = "product";
     let lastText = "";
     const replies: string[] = [];
+    /** Text blocks of each bot message an earlier step already counted. */
+    const textBlocksSeen = new Map<string, number>();
     let unaddressedMessageId: string | null = null;
     let memberReplies: Record<string, string> | undefined;
     const settingsSnapshot = async (): Promise<SettingsSnapshot> => {
@@ -1015,6 +1017,7 @@ export async function runTrial(
         await withinDeadline(handles.awaitIdle(), deadline);
       const snap = await rpc<{
         messages: Array<{
+          id: string;
           role: string;
           runId?: string | null;
           blocks: ClarificationBlock[];
@@ -1039,10 +1042,7 @@ export async function runTrial(
             select: { kind: true, request: true },
           })
         : null;
-      lastText = snap.messages
-        .filter((m) => m.role === "bot" && m.runId === runId)
-        .flatMap((m) => m.blocks.filter((b) => b.kind === "text").map((b) => b.text ?? ""))
-        .join("\n");
+      lastText = stepText(snap.messages, runId, textBlocksSeen);
       if (scenario.expectedClarification && terminal.status === "waiting_input") {
         const clarification = expectedClarificationText(
           true,
@@ -1710,6 +1710,31 @@ function actorScopes(actors: readonly EvalActor[]) {
 }
 
 /** The thread a case talks in: its group's for a group case, otherwise the bot's direct chat. */
+/**
+ * What the run wrote on this step. Answering a card resumes the paused run, so text blocks an
+ * earlier step already counted (`seen`, updated here) are left out.
+ */
+export function stepText(
+  messages: ReadonlyArray<{
+    id: string;
+    role: string;
+    runId?: string | null;
+    blocks: ReadonlyArray<{ kind: string; text?: string }>;
+  }>,
+  runId: string,
+  seen: Map<string, number>,
+): string {
+  return messages
+    .filter((m) => m.role === "bot" && m.runId === runId)
+    .flatMap((m) => {
+      const texts = m.blocks.filter((b) => b.kind === "text").map((b) => b.text ?? "");
+      const counted = seen.get(m.id) ?? 0;
+      seen.set(m.id, texts.length);
+      return texts.slice(counted);
+    })
+    .join("\n");
+}
+
 export const threadOf = (botId: string, group?: { id: string }) =>
   group ? { groupId: group.id } : { botId };
 

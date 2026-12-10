@@ -1,12 +1,27 @@
 import { deferred } from "@rakazo/core/test-async";
 import { describe, expect, it, vi } from "vitest";
 import type { EvalActor, EvalApp } from "./runner.js";
-import { cleanupActors, threadOf } from "./runner.js";
+import { cleanupActors, stepText, threadOf } from "./runner.js";
 
 describe("threadOf", () => {
   it("clears the group thread for a group case and the direct chat otherwise", () => {
     expect(threadOf("bot-1", { id: "group-1" })).toEqual({ groupId: "group-1" });
     expect(threadOf("bot-1")).toEqual({ botId: "bot-1" });
+  });
+});
+
+describe("stepText", () => {
+  it("leaves out what the resumed run wrote on earlier steps", () => {
+    const text = (value: string) => ({ kind: "text", text: value });
+    const seen = new Map<string, number>();
+    const first = [{ id: "m1", role: "bot", runId: "run-1", blocks: [text("Not yet.")] }];
+    expect(stepText(first, "run-1", seen)).toBe("Not yet.");
+    const second = [
+      { id: "m1", role: "bot", runId: "run-1", blocks: [text("Not yet."), text("Right.")] },
+      { id: "m2", role: "bot", runId: "run-1", blocks: [text("Next one.")] },
+      { id: "m3", role: "bot", runId: "run-0", blocks: [text("Earlier run.")] },
+    ];
+    expect(stepText(second, "run-1", seen)).toBe("Right.\nNext one.");
   });
 });
 
