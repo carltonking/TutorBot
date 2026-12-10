@@ -11,12 +11,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - The mobile chat has "Explain this" and the quiz dispute.
-- Sakai course announcements are read without the model.
+- Sakai course announcements are read by a built-in reader once the Counselor opens the course page.
 
 ### Changed
 
 - After you answer, a tutor tells you how it went before its next question card, and a question it asked in plain text keeps its verdict.
-- A tutor marks a concept taught only after writing an explanation of it.
+- A tutor marks a concept taught only after writing at least a short explanation.
 - Each learner's concept progress is kept apart on a shared tutor.
 - The assignment sync keeps each run small, reads announcements every few hours, and tells you again if its cost rises well above what you heard.
 - The chat uses the whole column in windows narrower than 1024px.
@@ -32,7 +32,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - The chat column grows with the window, and a tutor's math is drawn at a readable size: equations on their own line are displayed full size, and fractions in a sentence are drawn larger.
-- Course announcements on Canvas, Brightspace and Moodle are read without the model and passed on as class updates.
+- Course announcements on Canvas, Brightspace and Moodle are read by a built-in reader once the Counselor opens the course page, and passed on as class updates.
 - Work that returns to a course list says "Listed again", and first-seen missing work says "Marked missing" with its due date.
 - PrairieLearn and Ed count as homework platforms.
 
