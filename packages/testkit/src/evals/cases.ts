@@ -107,6 +107,8 @@ export type Evidence = {
     /** Ran through use_tool; `loaded` when an earlier find_tool returned it. */
     viaUseTool?: boolean;
     loaded?: boolean;
+    /** The call showed a card and paused the run; a refused call shows none. */
+    shown?: true;
   }>;
   finalStep: number;
   settings: SettingsSnapshot;

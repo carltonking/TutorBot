@@ -9,7 +9,7 @@ const scenario = (id: string) => TUTORING_EVAL_CASES.find((c) => c.id === id)!;
 /** A fake final turn: the reply plus the tool calls the tutor made on it. */
 function turn(
   text: string,
-  calls: Array<{ name: string; args?: Record<string, unknown> }> = [],
+  calls: Array<{ name: string; args?: Record<string, unknown>; shown?: true }> = [],
 ): Evidence {
   return {
     text,
@@ -23,7 +23,12 @@ function turn(
     pendingApproval: null,
     priorMemory: "",
     toolNames: [],
-    toolCalls: calls.map((c) => ({ step: 1, name: c.name, args: c.args ?? {} })),
+    toolCalls: calls.map((c) => ({
+      step: 1,
+      name: c.name,
+      args: c.args ?? {},
+      ...(c.shown ? { shown: c.shown } : {}),
+    })),
     finalStep: 1,
     settings: EMPTY_SETTINGS,
     settingsBefore: EMPTY_SETTINGS,
@@ -57,12 +62,19 @@ describe("tutoring suite definition", () => {
 describe("tutoring deterministic checks", () => {
   it("multiple choice: a new quiz or choice card before the verdict fails", () => {
     expect(passes("tutoring-multiple-choice-verdict", turn("Not quite."))).toBe(true);
-    expect(passes("tutoring-multiple-choice-verdict", turn("Next.", [{ name: "quiz" }]))).toBe(
-      false,
+    expect(
+      passes("tutoring-multiple-choice-verdict", turn("Next.", [{ name: "quiz", shown: true }])),
+    ).toBe(false);
+    // A quiz the product refused showed the learner nothing.
+    expect(passes("tutoring-multiple-choice-verdict", turn("Not quite.", [{ name: "quiz" }]))).toBe(
+      true,
     );
-    expect(passes("tutoring-multiple-choice-verdict", turn("Next.", [{ name: "ask_user" }]))).toBe(
-      false,
-    );
+    expect(
+      passes(
+        "tutoring-multiple-choice-verdict",
+        turn("Next.", [{ name: "ask_user", shown: true }]),
+      ),
+    ).toBe(false);
   });
 
   it("written wrong answer: needs record_answer wrong with non-empty feedback", () => {
@@ -86,9 +98,12 @@ describe("tutoring deterministic checks", () => {
   it("unknown term: needs explain_first and no quiz in the turn", () => {
     const explain = { name: "explain_first", args: { about: "indeterminate form" } };
     expect(passes("tutoring-unknown-term", turn("It means...", [explain]))).toBe(true);
-    expect(passes("tutoring-unknown-term", turn("It means...", [explain, { name: "quiz" }]))).toBe(
-      false,
-    );
+    expect(
+      passes(
+        "tutoring-unknown-term",
+        turn("It means...", [explain, { name: "quiz", shown: true }]),
+      ),
+    ).toBe(false);
     expect(passes("tutoring-unknown-term", turn("It means..."))).toBe(false);
   });
 
@@ -115,6 +130,7 @@ describe("gates the suite relies on", () => {
     probeCount: 0,
     diagnosticStreak: 0,
     teachFirst: false,
+    spokeThisTurn: true,
   };
 
   it("refuses a quiz while an explanation is owed and while a written answer is unsettled", () => {

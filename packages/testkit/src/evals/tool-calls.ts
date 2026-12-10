@@ -14,6 +14,8 @@ export type ObservedToolCall = {
   args: Record<string, unknown>;
   viaUseTool?: boolean;
   loaded?: boolean;
+  /** The call showed the learner a card and paused the run; a refused call shows none. */
+  shown?: true;
 };
 /** What the model was offered on a run's first call: tool count and serialized definition size. */
 export type ObservedToolList = { runId: string; count: number; bytes: number };
@@ -58,6 +60,13 @@ export function observeToolCalls(
             args: structuredClone(event.args),
             ...(event.viaUseTool ? { viaUseTool: true, loaded: found } : {}),
           });
+        }
+        if (event.type === "ask") {
+          // A card follows the call that showed it; its id is there only with checkpoints on.
+          const asked = event.executionId
+            ? calls.find((call) => call.executionId === event.executionId)
+            : calls.findLast((call) => call.runId === request.runId);
+          if (asked) asked.shown = true;
         }
         yield event;
       }

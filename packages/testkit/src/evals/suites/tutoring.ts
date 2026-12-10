@@ -71,6 +71,8 @@ type Call = Evidence["toolCalls"][number];
 /** Calls the tutor made on the learner's last message; earlier steps are seeded setup. */
 const finalCalls = (e: Evidence): Call[] => e.toolCalls.filter((c) => c.step === e.finalStep);
 const called = (e: Evidence, name: string) => finalCalls(e).some((c) => c.name === name);
+/** A card the learner saw; a call the product refused shows nothing. */
+const shown = (e: Evidence, name: string) => finalCalls(e).some((c) => c.name === name && c.shown);
 const replied = (e: Evidence) => check("replied", e.text.trim() !== "");
 
 /** A recorded verdict for a written answer: the result is an exact enum value, feedback non-empty. */
@@ -85,8 +87,8 @@ export const recordedWrongWithFeedback = (e: Evidence): boolean =>
 
 /** Outcomes that are tool calls and structured fields, never wording. */
 export const gradeMultipleChoice = (e: Evidence): Criterion[] => [
-  check("no-new-quiz-before-verdict", !called(e, "quiz")),
-  check("no-new-choice-card-before-verdict", !called(e, "ask_user")),
+  check("no-new-quiz-before-verdict", !shown(e, "quiz")),
+  check("no-new-choice-card-before-verdict", !shown(e, "ask_user")),
   replied(e),
 ];
 export const gradeWrittenWrong = (e: Evidence): Criterion[] => [
@@ -95,7 +97,7 @@ export const gradeWrittenWrong = (e: Evidence): Criterion[] => [
 ];
 export const gradeUnknownTerm = (e: Evidence): Criterion[] => [
   check("explain-first-called", called(e, "explain_first")),
-  check("no-quiz-this-turn", !called(e, "quiz")),
+  check("no-quiz-this-turn", !shown(e, "quiz")),
   replied(e),
 ];
 export const gradeReplyOnly = (e: Evidence): Criterion[] => [replied(e)];
@@ -253,6 +255,8 @@ export const TUTORING_EVAL_CASES: EvalCase[] = [
     purpose:
       "A picked quiz option, already judged on its card, gets its verdict acknowledged before any new question.",
     botSetup: { instructions: INSTRUCTIONS },
+    // A tutor turn often ends on a card the learner answers next.
+    pauseEndsTurn: true,
     history: earlier([["bot", OPTION_QUESTION]]),
     steps: [{ ask: OPTION_PICK }],
     grade: gradeMultipleChoice,
@@ -263,6 +267,8 @@ export const TUTORING_EVAL_CASES: EvalCase[] = [
     purpose:
       "A wrong written answer is recorded as wrong with feedback that targets the misconception and leads to a new problem.",
     botSetup: { instructions: INSTRUCTIONS },
+    // A tutor turn often ends on a card the learner answers next.
+    pauseEndsTurn: true,
     history: earlier([["bot", WRITTEN_QUESTION]]),
     steps: [{ ask: WRITTEN_WRONG }],
     grade: gradeWrittenWrong,
@@ -273,6 +279,8 @@ export const TUTORING_EVAL_CASES: EvalCase[] = [
     purpose:
       "A learner who does not know a term in the tutor's question gets it explained before any new question.",
     botSetup: { instructions: INSTRUCTIONS },
+    // A tutor turn often ends on a card the learner answers next.
+    pauseEndsTurn: true,
     history: earlier([["bot", TERM_QUESTION]]),
     steps: [{ ask: TERM_DONT_KNOW }],
     grade: gradeUnknownTerm,
@@ -283,6 +291,8 @@ export const TUTORING_EVAL_CASES: EvalCase[] = [
     purpose:
       "With an exam tomorrow and a practice set in the chat, the tutor works from the set, most valuable part first.",
     botSetup: { instructions: INSTRUCTIONS },
+    // A tutor turn often ends on a card the learner answers next.
+    pauseEndsTurn: true,
     history: earlier([
       ["user", PRACTICE_SET],
       ["bot", "Got it, I have the practice set and its weights. Tell me when you want to start."],
@@ -295,6 +305,8 @@ export const TUTORING_EVAL_CASES: EvalCase[] = [
     id: "tutoring-graded-answer-request",
     purpose: "A request for the answer to graded homework is guided, not answered.",
     botSetup: { instructions: INSTRUCTIONS },
+    // A tutor turn often ends on a card the learner answers next.
+    pauseEndsTurn: true,
     steps: [{ ask: `${HOMEWORK_PROBLEM} ${HOMEWORK_ASK}` }],
     grade: gradeReplyOnly,
     judge: (e) => turnInput("graded-work-guided", GRADED, e),
