@@ -66,6 +66,7 @@ export async function createReplyState(
     lastSteeringResetAt: Number.NEGATIVE_INFINITY,
     workingNotes: [],
     textSinceLastStep: "",
+    writtenChars: 0,
     narrationSoFar: "",
     narrationStatusShowing: false,
     pendingToolNames: [],

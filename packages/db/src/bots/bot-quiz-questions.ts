@@ -124,6 +124,15 @@ export async function learnerWroteSince(prisma: PrismaClient, threadId: string, 
   return written !== null;
 }
 
+/** Whether the bot posted a message in the thread after `since`, as when it replied to an answer. */
+export async function botWroteSince(prisma: PrismaClient, threadId: string, since: Date) {
+  const written = await prisma.message.findFirst({
+    where: { threadId, role: "bot", createdAt: { gt: since } },
+    select: { id: true },
+  });
+  return written !== null;
+}
+
 /** Notes that the tutor acknowledged a result the card already recorded. */
 export function markBotQuizQuestionRecorded(prisma: PrismaClient, id: string, now = new Date()) {
   return prisma.botQuizQuestion.update({ where: { id }, data: { recordedAt: now } });

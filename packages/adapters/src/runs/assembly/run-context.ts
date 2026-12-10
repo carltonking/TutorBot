@@ -131,6 +131,11 @@ export interface ReplyState {
   narrationSoFar: string;
   /** What the bot wrote since its last step: empty means nothing follows the last step. */
   textSinceLastStep: string;
+  /**
+   * Characters the bot wrote to the person in this attempt, streamed or sent with message_user.
+   * Unlike the reply text, no later step clears it; a resumed attempt counts from zero.
+   */
+  writtenChars: number;
   /** The working line shows a note; tool status lines wait until the bot writes again. */
   narrationStatusShowing: boolean;
   /**

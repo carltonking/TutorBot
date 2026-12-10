@@ -1,0 +1,156 @@
+import type { MessageBlock } from "@rakazo/contracts";
+import { COURSE_TUTOR_INSTRUCTIONS } from "@rakazo/core";
+import type { PrismaClient } from "@rakazo/db";
+import { askBotQuizQuestion, asSystem, createDb, markBotConceptTaught } from "@rakazo/db";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { teachingTools as teachingToolDefinitions } from "../../tools/builtin-teaching.tool-definition.js";
+import type { RunContext } from "../assembly/run-context.js";
+import { teachingTools } from "./run-tools-teaching.js";
+
+const databaseUrl = process.env.DATABASE_URL;
+const postgres = process.env.VERIFY_DATABASE && databaseUrl ? describe : describe.skip;
+
+const CONCEPT = { key: "chain-rule", label: "Chain rule" };
+const HOUR = 3_600_000;
+
+postgres("a course tutor's teaching tools (PostgreSQL)", () => {
+  const suffix = `${process.pid}-${Date.now()}`;
+  const organizationId = `teach-tools-org-${suffix}`;
+  const spaceId = `teach-tools-space-${suffix}`;
+  const userId = `teach-tools-user-${suffix}`;
+  let prisma: PrismaClient;
+  let close: () => Promise<void>;
+  let made = 0;
+
+  beforeAll(async () => {
+    const db = createDb(databaseUrl!);
+    prisma = asSystem(db.prisma);
+    close = async () => {
+      await prisma.organization.deleteMany({ where: { id: organizationId } });
+      await prisma.user.deleteMany({ where: { id: userId } });
+      await db.prisma.$disconnect();
+      await db.pool.end();
+    };
+    await prisma.organization.create({
+      data: { id: organizationId, name: "School", slug: organizationId, createdAt: new Date() },
+    });
+    await prisma.space.create({ data: { id: spaceId, organizationId, name: "Classes" } });
+    await prisma.user.create({
+      data: { id: userId, name: "Learner", email: `${userId}@example.test`, emailVerified: true },
+    });
+  });
+
+  afterAll(async () => close?.());
+
+  /** A fresh tutor whose chain rule lesson is taught, in its own chat. */
+  async function tutor() {
+    const botId = `teach-tools-bot-${suffix}-${++made}`;
+    const runId = `teach-tools-run-${suffix}-${made}`;
+    await prisma.bot.create({
+      data: {
+        id: botId,
+        spaceId,
+        userId,
+        name: "Tutor",
+        color: "#000000",
+        instructions: COURSE_TUTOR_INSTRUCTIONS,
+      },
+    });
+    const thread = await prisma.thread.create({
+      data: { id: `teach-tools-thread-${suffix}-${made}`, spaceId, userId, botId },
+    });
+    const scope = { spaceId, botId };
+    await markBotConceptTaught(prisma, scope, CONCEPT, runId);
+    let seq = 0;
+    const post = (role: "bot" | "user", text: string, createdAt: Date) =>
+      prisma.message.create({
+        data: {
+          threadId: thread.id,
+          seq: ++seq,
+          role,
+          blocks: [{ kind: "text", text }] satisfies MessageBlock[],
+          botId: role === "bot" ? botId : null,
+          createdAt,
+        },
+      });
+    /** The tutor asked about the chain rule, and the learner answered at `answeredAt`. */
+    const answered = async (state: "judged" | "answered", answeredAt: Date) => {
+      const question = await askBotQuizQuestion(prisma, scope, {
+        runId,
+        userId,
+        purpose: "practice",
+        concept: CONCEPT,
+        question: "Differentiate (2x + 1)^3.",
+      });
+      await prisma.botQuizQuestion.update({
+        where: { id: question.id },
+        data: { state, answeredAt, ...(state === "judged" ? { result: "wrong" } : {}) },
+      });
+    };
+    /** One attempt of the tutor's run, with the words it has written to the learner so far. */
+    const attempt = (writtenChars = 0) => {
+      const ctx = {
+        deps: { prisma, events: { notify: async () => {} } },
+        bot: { id: botId, spaceId, instructions: COURSE_TUTOR_INSTRUCTIONS },
+        run: { userId, threadId: thread.id },
+        runId,
+        source: {},
+        tools: { offered: teachingToolDefinitions },
+        state: { reply: { writtenChars } },
+      } as unknown as RunContext;
+      const call = (name: string, args: Record<string, unknown>) =>
+        teachingTools[name]!(ctx, {
+          name,
+          args,
+          executionId: `call-${name}`,
+          finish: async (result: unknown) => result,
+        } as never) as Promise<{ ok?: true; error?: string }>;
+      return { ctx, call };
+    };
+    return { scope, post, answered, attempt };
+  }
+
+  const practice = {
+    concept: CONCEPT.label,
+    purpose: "practice",
+    question: "Differentiate (5x - 3)^2.",
+  };
+
+  describe("quiz after an answer", () => {
+    it("shows the next card once the tutor wrote to the learner, even with steps in between", async () => {
+      const t = await tutor();
+      await t.answered("answered", new Date());
+      // The verdict's words were posted ahead of the steps that followed, so no reply text is left.
+      const { call } = t.attempt(120);
+      await expect(
+        call("record_answer", {
+          concept: CONCEPT.label,
+          result: "wrong",
+          feedback: "The inner derivative, 2, is missing.",
+        }),
+      ).resolves.toMatchObject({ ok: true });
+      await expect(call("quiz", practice)).resolves.toEqual({ ok: true });
+    });
+
+    it("refuses the next card while the learner has heard nothing about their answer", async () => {
+      const t = await tutor();
+      await t.answered("judged", new Date());
+      const { call } = t.attempt();
+      const refused = await call("quiz", practice);
+      expect(refused.error).toContain(CONCEPT.label);
+    });
+
+    it("lets a later turn quiz at once when the tutor already replied to the answer", async () => {
+      const t = await tutor();
+      const now = Date.now();
+      await t.answered("judged", new Date(now - 2 * HOUR));
+      await t.post(
+        "bot",
+        "Not quite: the inside changes too, so its derivative multiplies in.",
+        new Date(now - HOUR),
+      );
+      await t.post("user", "Ready for another one.", new Date(now - 1_000));
+      await expect(t.attempt().call("quiz", practice)).resolves.toEqual({ ok: true });
+    });
+  });
+});

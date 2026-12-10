@@ -54,7 +54,6 @@ describe("quizRefusal", () => {
     probeCount: 0,
     diagnosticStreak: 0,
     teachFirst: false,
-    spokeThisTurn: true,
   };
 
   it("refuses practice on a concept neither taught nor shown known", () => {
@@ -120,17 +119,7 @@ describe("quizRefusal", () => {
     });
 
     it("asks the tutor to react in words to an answer before its next question", () => {
-      for (const state of ["judged", "answered"] as const) {
-        const answered = { latest: { ...latest, state, settled: true } };
-        expect(quizRefusal({ ...practice, debt: answered, spokeThisTurn: false })).toContain(
-          "Derivatives",
-        );
-      }
-      expect(
-        quizRefusal({ ...practice, recordedThisTurn: "Chain rule", spokeThisTurn: false }),
-      ).toContain("Chain rule");
-      const open = { latest: { ...latest, state: "asked" as const, settled: true } };
-      expect(quizRefusal({ ...practice, debt: open, spokeThisTurn: false })).toBeUndefined();
+      expect(quizRefusal({ ...practice, unanswered: "Chain rule" })).toContain("Chain rule");
     });
 
     it("waits on a written answer until its verdict is recorded and shown", () => {

@@ -285,6 +285,7 @@ export const messagingTools: ToolHandlers = {
     const text = clampUserProgressMessage(rawMessage, maxLength);
     if (!text) return call.finish({ error: "message is required" });
     const truncated = isProgressMessageTruncated(rawMessage, maxLength);
+    reply.writtenChars += text.length;
     await flushProgress(ctx);
     // Text written before an answer to the person's mid-task message doesn't use up the
     // allowance meant for that answer.

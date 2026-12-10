@@ -249,6 +249,7 @@ async function streamText(ctx: RunContext, event: RuntimeEvent<"text">) {
   const { reply } = ctx.state;
   reply.assistantTurnText += event.text;
   if (event.text) reply.narrationStatusShowing = false;
+  if (event.text.trim()) reply.writtenChars += event.text.length;
   reply.textSinceLastStep += event.text;
   if (reply.assistantTurnBreakPending && event.text) {
     reply.assistantTurnBreakPending = false;

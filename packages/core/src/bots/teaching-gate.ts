@@ -135,18 +135,12 @@ export function quizRefusal(input: {
   teachFirst: boolean;
   /** An existing concept this one is a variant spelling of. */
   similar?: string;
-  /** The tutor has written words to the learner in this turn. */
-  spokeThisTurn: boolean;
-  /** The concept of an answer the tutor recorded in this turn. */
-  recordedThisTurn?: string;
+  /** The concept of an answer the learner gave that the tutor has not yet written anything about. */
+  unanswered?: string;
 }): string | undefined {
   const owed = owedBeforeAsking(input.debt);
   if (owed) return owed;
-  const latest = input.debt.latest;
-  const answered =
-    input.recordedThisTurn ??
-    (latest && latest.state !== "asked" && latest.state !== "explain" ? latest.concept : undefined);
-  if (answered && !input.spokeThisTurn) return reactBeforeQuizRefusal(answered);
+  if (input.unanswered) return reactBeforeQuizRefusal(input.unanswered);
   if (input.similar) return similarConceptRefusal(input.similar);
   if (input.purpose === "practice") {
     return input.taught || input.known ? undefined : practiceBeforeTeachingRefusal(input.concept);

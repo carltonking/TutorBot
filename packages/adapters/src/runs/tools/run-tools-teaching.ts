@@ -15,6 +15,7 @@ import {
 } from "@rakazo/core";
 import {
   askBotQuizQuestion,
+  botWroteSince,
   claimBotConceptProbe,
   correctQuizVerdict,
   countBotDiagnosticsSince,
@@ -97,19 +98,31 @@ function threadOf(ctx: RunContext) {
   return ctx.source.conversationThreadId ?? ctx.run.threadId;
 }
 
-/** Words the learner can already see from this turn, before the card. */
-function spokeThisTurn(ctx: RunContext): boolean {
-  const { reply } = ctx.state;
-  return [reply.assembled, reply.currentTextSegment, reply.assistantTurnText].some(
-    (text) => text.trim() !== "",
-  );
-}
-
 /**
- * Answers this turn recorded, by reply, for the concept the learner should hear about in words
- * before the next question. A verdict on a question asked in plain text shows on no card at all.
+ * Answers this attempt recorded outside any card, by reply. A verdict on a question asked in
+ * plain text shows on no card at all.
  */
 const recordedThisTurn = new WeakMap<RunContext["state"]["reply"], string>();
+
+/**
+ * The concept of the learner's latest answer while the tutor has written them nothing since it:
+ * no words in this attempt, which starts after the answer it resumes on, and no message after
+ * the answer. An answer the tutor already replied to in an earlier turn needs nothing more.
+ */
+async function unansweredConcept(
+  ctx: RunContext,
+  debt: Awaited<ReturnType<typeof loadTeachingDebt>>,
+): Promise<string | undefined> {
+  if (ctx.state.reply.writtenChars > 0) return undefined;
+  const recorded = recordedThisTurn.get(ctx.state.reply);
+  if (recorded) return recorded;
+  const { latest, answeredAt } = debt;
+  if (!latest || !answeredAt || (latest.state !== "judged" && latest.state !== "answered"))
+    return undefined;
+  return (await botWroteSince(ctx.deps.prisma, threadOf(ctx), answeredAt))
+    ? undefined
+    : latest.concept;
+}
 
 async function signal(ctx: RunContext, shown: { threadId: string; seq: number } | undefined) {
   if (shown) await ctx.deps.events.notify(shown.threadId, shown.seq);
@@ -170,6 +183,7 @@ export const teachingTools: ToolHandlers = {
       ? undefined
       : similarConcept(key, await listBotConceptKeys(prisma, scope));
     const streakSince = taughtAt && taughtAt > since ? taughtAt : since;
+    const unanswered = await unansweredConcept(ctx, debt);
     const refused = quizRefusal({
       concept: label,
       purpose,
@@ -182,10 +196,7 @@ export const teachingTools: ToolHandlers = {
         purpose === "diagnostic" ? await countBotDiagnosticsSince(prisma, scope, streakSince) : 0,
       teachFirst: learner.teachFirst,
       ...(similar ? { similar: similar.label } : {}),
-      spokeThisTurn: spokeThisTurn(ctx),
-      ...(recordedThisTurn.has(ctx.state.reply)
-        ? { recordedThisTurn: recordedThisTurn.get(ctx.state.reply) }
-        : {}),
+      ...(unanswered ? { unanswered } : {}),
     });
     if (refused) return call.finish({ error: refused });
     if (
@@ -254,7 +265,6 @@ export const teachingTools: ToolHandlers = {
         now: at,
       });
       await signal(ctx, settled.shown);
-      if (result !== "skipped") recordedThisTurn.set(ctx.state.reply, awaiting.conceptLabel);
       return call.finish({
         ok: true,
         concept: awaiting.conceptLabel,

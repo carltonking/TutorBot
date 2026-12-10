@@ -9,13 +9,14 @@ function questionState(state: string): QuizQuestionState {
 
 /**
  * What a course tutor owes the learner before it may ask anything new, read from the record: a
- * verdict on their latest answer, and an explanation they asked for.
+ * verdict on their latest answer, and an explanation they asked for. `answeredAt` is when the
+ * latest question was answered, if it was.
  */
 export async function loadTeachingDebt(
   prisma: PrismaClient,
   scope: { spaceId: string; botId: string },
   now: Date,
-): Promise<TeachingDebt & { latestAt?: Date }> {
+): Promise<TeachingDebt & { answeredAt?: Date }> {
   const since = openQuestionSince(now);
   const [question, explanation] = await Promise.all([
     latestBotQuizQuestion(prisma, scope, since),
@@ -30,7 +31,7 @@ export async function loadTeachingDebt(
             state,
             settled: state === "judged" || state === "explain" || question.result !== null,
           },
-          latestAt: question.createdAt,
+          ...(question.answeredAt ? { answeredAt: question.answeredAt } : {}),
         }
       : {}),
     ...(explanation ? { explanation } : {}),
