@@ -221,19 +221,22 @@ export async function assignmentSyncCostReminder(
   owner: AssignmentOwner,
   routine: { id: string; crons: readonly string[]; timezone: string },
   from = new Date(),
-): Promise<string> {
+): Promise<SyncNotes> {
   const runs = cronRunsPerDay(routine.crons, routine.timezone, from);
-  if (!runs) return "";
+  if (!runs) return NO_SYNC_NOTE;
   const row = await getAssignmentSync(tx, owner);
   const unheard = runs > ASSIGNMENT_SYNC_DEFAULT_RUNS_PER_DAY && row?.costNotedRuns !== runs;
   const runCost = await measuredSyncRunCost(tx, routine.id);
   const told = toldDailyCost(row, runs);
   const daily = runs * runCost;
-  if (!unheard && daily < told * SYNC_COST_RISE_RETOLD) return "";
-  await noteAssignmentSyncCost(tx, owner, runs, daily);
-  return unheard
-    ? assignmentSyncScheduleCostPrompt(runs, runCost)
-    : assignmentSyncCostRisePrompt(runs, runCost, told);
+  if (!unheard && daily < told * SYNC_COST_RISE_RETOLD) return NO_SYNC_NOTE;
+  // Told once the run that carries it reports (recordSyncNotesHeard), not when it is queued.
+  return {
+    note: unheard
+      ? assignmentSyncScheduleCostPrompt(runs, runCost)
+      : assignmentSyncCostRisePrompt(runs, runCost, told),
+    pending: { pendingCostRuns: runs, pendingCostUsd: daily },
+  };
 }
 
 /** How often a sync run is asked to read every course's announcements. */
@@ -242,21 +245,79 @@ export const ANNOUNCEMENTS_EVERY_MS = 4 * 60 * 60_000;
 /**
  * What a sync run adds to its task to read course announcements: asked every few hours, not left
  * to the run, and not every run, since each news page is one more page in the run's context.
- * Recorded as asked when it is added. Empty when a run was asked within that time.
+ * Recorded as asked once the run reports (holdSyncNotes, recordSyncNotesHeard). Empty when a run was asked within that time.
  */
 export async function assignmentSyncAnnouncementsNote(
   tx: Pick<PrismaClient, "assignmentSync">,
   owner: AssignmentOwner,
   now = new Date(),
-): Promise<string> {
+): Promise<SyncNotes> {
   const asked = (await getAssignmentSync(tx, owner))?.announcementsAskedAt;
-  if (asked && now.getTime() - asked.getTime() < ANNOUNCEMENTS_EVERY_MS) return "";
+  if (asked && now.getTime() - asked.getTime() < ANNOUNCEMENTS_EVERY_MS) return NO_SYNC_NOTE;
+  return {
+    note: ASSIGNMENT_SYNC_ANNOUNCEMENTS_PROMPT,
+    pending: { pendingAnnouncementsAt: now },
+  };
+}
+
+/** A note a queued run's task carries, and what to record as told once that run reports. */
+export interface SyncNotes {
+  note: string;
+  pending: {
+    pendingCostRuns?: number;
+    pendingCostUsd?: number;
+    pendingAnnouncementsAt?: Date;
+  };
+}
+const NO_SYNC_NOTE: SyncNotes = { note: "", pending: {} };
+
+/**
+ * Keeps the notes the queued run carries as owed until that run reports. Call it after the run is
+ * marked started, which clears notes an earlier run held.
+ */
+export async function holdSyncNotes(
+  tx: Pick<PrismaClient, "assignmentSync">,
+  owner: AssignmentOwner,
+  pending: SyncNotes["pending"],
+): Promise<void> {
+  if (!Object.keys(pending).length) return;
   await tx.assignmentSync.upsert({
     where: { spaceId_userId: owner },
-    create: { ...owner, announcementsAskedAt: now },
-    update: { announcementsAskedAt: now },
+    create: { ...owner, ...pending },
+    update: pending,
   });
-  return ASSIGNMENT_SYNC_ANNOUNCEMENTS_PROMPT;
+}
+
+/**
+ * The run that carried the cost and announcement notes reported, so the student has heard them:
+ * records them as told. A run that fails never gets here, so its notes stay owed and the next
+ * run carries them again. A report from a run other than the one holding the notes leaves them.
+ */
+export async function recordSyncNotesHeard(
+  prisma: Pick<PrismaClient, "$transaction">,
+  owner: AssignmentOwner,
+  runId: string,
+): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    const row = await tx.assignmentSync.findUnique({ where: { spaceId_userId: owner } });
+    if (!row || row.runId !== runId) return;
+    const heard = {
+      ...(row.pendingCostRuns != null
+        ? { costNotedRuns: row.pendingCostRuns, costNotedUsd: row.pendingCostUsd }
+        : {}),
+      ...(row.pendingAnnouncementsAt ? { announcementsAskedAt: row.pendingAnnouncementsAt } : {}),
+    };
+    if (!Object.keys(heard).length) return;
+    await tx.assignmentSync.update({
+      where: { spaceId_userId: owner },
+      data: {
+        ...heard,
+        pendingCostRuns: null,
+        pendingCostUsd: null,
+        pendingAnnouncementsAt: null,
+      },
+    });
+  });
 }
 
 /**

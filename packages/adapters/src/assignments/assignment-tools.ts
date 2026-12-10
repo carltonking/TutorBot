@@ -30,7 +30,7 @@ import {
   startAssignmentSync,
 } from "@rakazo/db";
 import { z } from "zod";
-import { loadSchoolSites, schoolSiteRefs } from "./assignment-sync.js";
+import { loadSchoolSites, recordSyncNotesHeard, schoolSiteRefs } from "./assignment-sync.js";
 import type { ClassUpdateHooks } from "./class-updates/class-updates.js";
 import type { CourseUpdatePost } from "./platforms/announcements/announcements.js";
 import { readAssignmentPage } from "./platforms/assignment-page.js";
@@ -418,6 +418,8 @@ export async function reportAssignmentSync(
     await finishAssignmentSync(deps.prisma, run.owner, { state: outcome, reason });
     result = { state: outcome };
   }
+  // The run got to its report, so the notes its task carried (cost, announcements) were heard.
+  if (outcome !== "needs_sign_in") await recordSyncNotesHeard(deps.prisma, run.owner, run.runId);
   await deps.changed();
   await deps.classUpdates?.syncEnded(run.owner);
   return { ok: true, ...result };

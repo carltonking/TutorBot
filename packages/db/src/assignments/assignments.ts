@@ -475,7 +475,17 @@ export function startAssignmentSync(
   runId: string | null,
   now: Date = new Date(),
 ) {
-  const data = { state: "running", reason: null, runId, startedAt: now, finishedAt: null };
+  // Notes an earlier run was holding as owed are dropped: this run didn't carry them.
+  const data = {
+    state: "running",
+    reason: null,
+    runId,
+    startedAt: now,
+    finishedAt: null,
+    pendingCostRuns: null,
+    pendingCostUsd: null,
+    pendingAnnouncementsAt: null,
+  };
   return prisma.assignmentSync.upsert({
     where: { spaceId_userId: owner },
     create: { ...owner, ...data },

@@ -2299,6 +2299,11 @@ model AssignmentSync {
   costNotedUsd Float?
   /// When a sync run was last asked to read every course's announcements, so they are read every few hours, not every run.
   announcementsAskedAt DateTime?
+  /// A cost note the latest sync run was given in its task, not yet recorded as told: it is recorded when that run reports, so a run that fails leaves it owed.
+  pendingCostRuns Int?
+  pendingCostUsd Float?
+  /// The same for the announcements request.
+  pendingAnnouncementsAt DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 

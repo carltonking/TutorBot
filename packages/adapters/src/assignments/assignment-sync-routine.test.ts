@@ -133,7 +133,7 @@ describe("a scheduled assignment sync", () => {
     expect(tx.assignmentSync.upsert).not.toHaveBeenCalled();
   });
 
-  it("asks for announcements when no run was asked in the last few hours, and records the ask", async () => {
+  it("asks for announcements when no run was asked in the last few hours, and holds the ask until the run reports", async () => {
     const askedAt = new Date(Date.now() - ANNOUNCEMENTS_EVERY_MS - 60_000);
     const { wake, tx } = scheduledSync({
       state: "done",
@@ -147,7 +147,7 @@ describe("a scheduled assignment sync", () => {
       }),
     });
     expect(tx.assignmentSync.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({ update: { announcementsAskedAt: expect.any(Date) } }),
+      expect.objectContaining({ update: { pendingAnnouncementsAt: expect.any(Date) } }),
     );
   });
 
@@ -174,7 +174,7 @@ describe("a scheduled assignment sync", () => {
     });
     expect(tx.assignmentSync.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
-        update: { costNotedRuns: 48, costNotedUsd: expect.closeTo(48 * 0.23, 6) },
+        update: { pendingCostRuns: 48, pendingCostUsd: expect.closeTo(48 * 0.23, 6) },
       }),
     );
   });
@@ -194,7 +194,7 @@ describe("a scheduled assignment sync", () => {
     });
     expect(tx.assignmentSync.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
-        update: { costNotedRuns: 48, costNotedUsd: expect.closeTo(48 * 1.28, 6) },
+        update: { pendingCostRuns: 48, pendingCostUsd: expect.closeTo(48 * 1.28, 6) },
       }),
     );
   });
@@ -224,7 +224,21 @@ describe("a scheduled assignment sync", () => {
       data: expect.objectContaining({ prompt: ASSIGNMENT_SYNC_ROUTINE_PROMPT }),
     });
     expect(tx.assignmentSync.upsert).not.toHaveBeenCalledWith(
-      expect.objectContaining({ update: expect.objectContaining({ costNotedRuns: 48 }) }),
+      expect.objectContaining({ update: expect.objectContaining({ pendingCostRuns: 48 }) }),
+    );
+  });
+
+  it("carries a cost note again on the next tick when the run that carried it failed", async () => {
+    // The failed run held the note but never reported, so nothing was recorded as told.
+    const { wake, tx } = scheduledSync({ state: "failed", runId: null }, ["*/30 * * * *"]);
+    await wake();
+    expect(tx.task.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        prompt: ASSIGNMENT_SYNC_ROUTINE_PROMPT + assignmentSyncScheduleCostPrompt(48),
+      }),
+    });
+    expect(tx.assignmentSync.upsert).not.toHaveBeenCalledWith(
+      expect.objectContaining({ update: expect.objectContaining({ costNotedUsd: expect.anything() }) }),
     );
   });
 

@@ -27,6 +27,7 @@ import {
   assignmentSyncBusy,
   assignmentSyncCostReminder,
   currentAssignmentSyncPrompt,
+  holdSyncNotes,
   isAssignmentSyncRoutine,
 } from "../../assignments/assignment-sync.js";
 import { routineRunModelPin } from "../../models/model-selection.js";
@@ -316,10 +317,13 @@ export async function wakeRoutine(deps: ExecutorDeps, routineId: string, schedul
     // A sync already at work (Sync now, or a chat) has the browser: this tick leaves it be.
     if (assignmentSync && (await assignmentSyncBusy(tx, assignmentSync))) return "skipped" as const;
     // Announcements every few hours; a cost the student hasn't heard, or that rose, told once.
-    const syncNotes = assignmentSync
-      ? (await assignmentSyncAnnouncementsNote(tx, assignmentSync)) +
-        (await assignmentSyncCostReminder(tx, assignmentSync, routine))
-      : "";
+    const announcements = assignmentSync
+      ? await assignmentSyncAnnouncementsNote(tx, assignmentSync)
+      : undefined;
+    const costs = assignmentSync
+      ? await assignmentSyncCostReminder(tx, assignmentSync, routine)
+      : undefined;
+    const syncNotes = (announcements?.note ?? "") + (costs?.note ?? "");
     const task = await tx.task.create({
       data: {
         spaceId: routine.spaceId,
@@ -345,7 +349,14 @@ export async function wakeRoutine(deps: ExecutorDeps, routineId: string, schedul
       },
     });
     // Shown running from now, so Sync now waits for it and a run that fails reads as stopped.
-    if (assignmentSync) await startAssignmentSync(tx, assignmentSync, run.id);
+    if (assignmentSync) {
+      await startAssignmentSync(tx, assignmentSync, run.id);
+      // Told once this run reports, so a run that fails leaves the notes owed.
+      await holdSyncNotes(tx, assignmentSync, {
+        ...announcements?.pending,
+        ...costs?.pending,
+      });
+    }
     return { ...run, coalesced: false };
   });
   if (!claimed) return;

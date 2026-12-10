@@ -272,6 +272,37 @@ function syncingDeps(
 }
 
 describe("ending a sync", () => {
+  it("records the cost and announcement notes the run carried as told once it reports", async () => {
+    const { deps, row } = syncingDeps([]);
+    const askedAt = new Date();
+    await deps.prisma.assignmentSync.upsert({
+      where: { spaceId_userId: run.owner },
+      create: { ...run.owner },
+      update: { pendingCostRuns: 48, pendingCostUsd: 12.5, pendingAnnouncementsAt: askedAt },
+    });
+    expect(row()).not.toHaveProperty("costNotedUsd");
+    await reportAssignmentSync(deps, run, { outcome: "done" });
+    expect(row()).toMatchObject({
+      costNotedRuns: 48,
+      costNotedUsd: 12.5,
+      announcementsAskedAt: askedAt,
+      pendingCostRuns: null,
+      pendingAnnouncementsAt: null,
+    });
+  });
+
+  it("leaves the notes owed when the run waits for a sign-in instead of reporting done", async () => {
+    const { deps, row } = syncingDeps([]);
+    await deps.prisma.assignmentSync.upsert({
+      where: { spaceId_userId: run.owner },
+      create: { ...run.owner },
+      update: { pendingCostRuns: 48, pendingCostUsd: 12.5 },
+    });
+    await reportAssignmentSync(deps, run, { outcome: "needs_sign_in" });
+    expect(row()).toMatchObject({ pendingCostRuns: 48 });
+    expect(row()).not.toHaveProperty("costNotedUsd");
+  });
+
   it("sends a done back while a saved site is unread, naming its address and saved login", async () => {
     const { deps, row } = syncingDeps();
     await saveAssignmentsFromPage(deps, run, { url: "https://www.gradescope.com/courses/1" }, [
