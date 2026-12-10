@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.32] - 2026-12-10
+
+### Added
+
+- Each course card shows your current grade, weighted the way the course's syllabus weights its work, with how much of the course is graded so far. The Counselor reads each syllabus once and tells you the weights it found.
+
+### Changed
+
+- Course cards no longer have a tutor picker; each course's tutor is matched automatically.
+
+### Fixed
+
+- Sync now asks for announcements in words the run can read.
+
 ## [0.17.31] - 2026-12-10
 
 ### Changed
