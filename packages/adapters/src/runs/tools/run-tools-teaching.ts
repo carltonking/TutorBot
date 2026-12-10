@@ -86,7 +86,7 @@ function unavailable(ctx: RunContext, name: string) {
 }
 
 function conceptScope(ctx: RunContext) {
-  return { spaceId: ctx.bot.spaceId, botId: ctx.bot.id };
+  return { spaceId: ctx.bot.spaceId, botId: ctx.bot.id, userId: ctx.run.userId };
 }
 
 function now(ctx: RunContext) {
@@ -246,6 +246,7 @@ export const teachingTools: ToolHandlers = {
       const refused = recordAnswerRefusal({ result, ...(feedback ? { feedback } : {}), answered });
       if (refused) return call.finish({ error: refused });
       const settled = await recordQuizResult(prisma, awaiting, {
+        userId: scope.userId,
         result,
         ...(feedback ? { feedback } : {}),
         ...(misconception ? { misconception } : {}),
@@ -306,7 +307,7 @@ export const teachingTools: ToolHandlers = {
           data: { state: "explain", answeredAt: latest.answeredAt ?? at },
         });
         await tx.botConcept.updateMany({
-          where: { botId: scope.botId, key: latest.conceptKey },
+          where: { botId: scope.botId, userId: scope.userId, key: latest.conceptKey },
           data: { taughtAt: null },
         });
       }
@@ -340,6 +341,7 @@ export const teachingTools: ToolHandlers = {
     ]);
     if (!question) return call.finish({ error: CORRECTION_REFUSALS.not_recorded });
     const corrected = await correctQuizVerdict(prisma, question, {
+      userId: scope.userId,
       result: parsed.data.result,
       feedback: parsed.data.feedback,
       timeZone: learner.timeZone,

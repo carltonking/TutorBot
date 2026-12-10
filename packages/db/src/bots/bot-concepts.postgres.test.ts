@@ -85,7 +85,7 @@ describePostgres("course tutor teaching records (PostgreSQL)", () => {
           createdAt,
         },
       });
-    return { scope: { spaceId, botId: id }, threadId: thread.id, post };
+    return { scope: { spaceId, botId: id, userId }, threadId: thread.id, post };
   }
 
   const card = (question: string, options: string[] = []): MessageBlock => ({
@@ -166,6 +166,67 @@ describePostgres("course tutor teaching records (PostgreSQL)", () => {
     }
   });
 
+  it("keeps each learner's progress on a shared tutor apart", async () => {
+    const t = await tutor();
+    const other = `teach-other-${suffix}`;
+    await prisma.user.create({
+      data: { id: other, name: "Other", email: `${other}@example.test`, emailVerified: true },
+    });
+    try {
+      const concept = { key: "sums", label: "Sums" };
+      await markBotConceptTaught(prisma, t.scope, concept, "run-a");
+      await recordBotConceptAnswer(prisma, { ...t.scope, userId: other }, concept, {
+        result: "wrong",
+      });
+      expect((await getBotConcept(prisma, t.scope, "sums"))?.answerCount).toBe(0);
+      expect(
+        (await getBotConcept(prisma, { ...t.scope, userId: other }, "sums"))?.taughtAt,
+      ).toBeNull();
+      expect(await listBotConceptProgress(prisma, t.scope)).toHaveLength(1);
+    } finally {
+      // Two learners on one key would stop the old (bot, key) index from being rebuilt below.
+      await prisma.botConcept.deleteMany({ where: { botId: t.scope.botId } });
+      await prisma.user.deleteMany({ where: { id: other } });
+    }
+  });
+
+  it("lets the previous release's concept upsert on the bot and key pass the learner's policy", async () => {
+    const t = await tutor();
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      // The deferred migration drops this index a deploy later; until then it is there.
+      await client.query(
+        `CREATE UNIQUE INDEX IF NOT EXISTS "bot_concepts_botId_key_key" ON "bot_concepts"("botId", "key")`,
+      );
+      await client.query(`SET LOCAL ROLE ${RUNTIME_ROLE}`);
+      await client.query(
+        "SELECT set_config('app.space_id', $1, true), set_config('app.user_id', $2, true)",
+        [spaceId, userId],
+      );
+      // What the previous release sends: no userId, conflicting on the bot and key.
+      const upsert = `INSERT INTO "bot_concepts" ("id", "spaceId", "botId", "key", "label", "updatedAt")
+         VALUES ($1, $2, $3, 'sums', 'Sums', now())
+         ON CONFLICT ("botId", "key") DO UPDATE SET "label" = 'Sums again'
+         RETURNING "userId", "label"`;
+      const first = await client.query(upsert, [
+        `teach-old-concept-${suffix}`,
+        spaceId,
+        t.scope.botId,
+      ]);
+      expect(first.rows).toEqual([{ userId, label: "Sums" }]);
+      const second = await client.query(upsert, [
+        `teach-old-concept-2-${suffix}`,
+        spaceId,
+        t.scope.botId,
+      ]);
+      expect(second.rows).toEqual([{ userId, label: "Sums again" }]);
+    } finally {
+      await client.query("ROLLBACK");
+      client.release();
+    }
+  });
+
   it("counts diagnostic probes up to the limit, even when calls race", async () => {
     const { scope } = await tutor();
     const limits = { key: "limits", label: "Limits" };
@@ -212,6 +273,7 @@ describePostgres("course tutor teaching records (PostgreSQL)", () => {
     const question = await latestBotQuizQuestion(prisma, t.scope, new Date(0));
     expect(question?.state).toBe("answered");
     await recordQuizResult(prisma, question!, {
+      userId,
       result: "wrong",
       feedback: "Not quite: count on from two.",
       timeZone: "UTC",
@@ -230,6 +292,7 @@ describePostgres("course tutor teaching records (PostgreSQL)", () => {
     const message = await askedCard(t, "What is 3 + 3?");
     const question = await latestBotQuizQuestion(prisma, t.scope, new Date(0));
     await recordQuizResult(prisma, question!, {
+      userId,
       result: "correct",
       feedback: "Right: six.",
       timeZone: "UTC",
@@ -248,6 +311,7 @@ describePostgres("course tutor teaching records (PostgreSQL)", () => {
     await settle(t, message.id, "4 + 0?", { id: "choice-2", label: "Four" });
     const judged = await latestBotQuizQuestion(prisma, t.scope, new Date(0));
     const corrected = await correctQuizVerdict(prisma, judged!, {
+      userId,
       result: "correct",
       feedback: "You were right: 4 + 0 is four.",
       timeZone: "UTC",
@@ -269,6 +333,7 @@ describePostgres("course tutor teaching records (PostgreSQL)", () => {
     );
     expect(
       await correctQuizVerdict(prisma, judged!, {
+        userId,
         result: "correct",
         feedback: "x",
         timeZone: "UTC",
@@ -332,6 +397,7 @@ describePostgres("course tutor teaching records (PostgreSQL)", () => {
     await settle(t, message.id, "What is 3 + 3?");
     const question = await latestBotQuizQuestion(prisma, t.scope, new Date(0));
     await recordQuizResult(prisma, question!, {
+      userId,
       result: "helped",
       feedback: "Yes, six, once we counted on together.",
       timeZone: "UTC",

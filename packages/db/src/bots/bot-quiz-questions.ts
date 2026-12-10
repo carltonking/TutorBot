@@ -93,7 +93,11 @@ export function askBotQuizQuestion(
 }
 
 /** The bot's latest question asked since `since`, which the next one waits on. */
-export function latestBotQuizQuestion(prisma: PrismaClient, scope: BotConceptScope, since: Date) {
+export function latestBotQuizQuestion(
+  prisma: PrismaClient,
+  scope: Omit<BotConceptScope, "userId">,
+  since: Date,
+) {
   return prisma.botQuizQuestion.findFirst({
     where: { botId: scope.botId, createdAt: { gte: since } },
     orderBy: { createdAt: "desc" },
@@ -142,7 +146,7 @@ export interface QuizAnswerOutcome {
 export async function settleQuizAnswerInTransaction(
   tx: Prisma.TransactionClient,
   input: {
-    scope: BotConceptScope;
+    scope: Omit<BotConceptScope, "userId">;
     runId: string;
     userId: string;
     threadId: string;
@@ -174,7 +178,7 @@ export async function settleQuizAnswerInTransaction(
   if (explainFirst) {
     await settle("explain");
     await tx.botConcept.updateMany({
-      where: { botId: input.scope.botId, key: concept.key },
+      where: { botId: input.scope.botId, userId: input.userId, key: concept.key },
       data: { taughtAt: null },
     });
     await requestBotExplanationInTransaction(tx, {
@@ -199,7 +203,7 @@ export async function settleQuizAnswerInTransaction(
   const result = verdict.correct ? "correct" : "wrong";
   const { before } = await recordBotConceptAnswer(
     tx,
-    input.scope,
+    { ...input.scope, userId: input.userId },
     concept,
     { result },
     now,
@@ -267,6 +271,7 @@ export function recordQuizResult(
   prisma: PrismaClient,
   question: QuizQuestionRow,
   input: {
+    userId: string;
     result: AnswerResult;
     feedback?: string;
     misconception?: string;
@@ -275,7 +280,7 @@ export function recordQuizResult(
   },
 ) {
   return prisma.$transaction(async (tx) => {
-    const scope = { spaceId: question.spaceId, botId: question.botId };
+    const scope = { spaceId: question.spaceId, botId: question.botId, userId: input.userId };
     const concept = { key: question.conceptKey, label: question.conceptLabel };
     const recorded =
       input.result === "skipped"
@@ -321,7 +326,12 @@ export type VerdictCorrectionRefusal = "unchanged" | "later_answer" | "not_recor
 export function correctQuizVerdict(
   prisma: PrismaClient,
   question: QuizQuestionRow,
-  input: { result: Exclude<AnswerResult, "skipped">; feedback: string; timeZone: string },
+  input: {
+    userId: string;
+    result: Exclude<AnswerResult, "skipped">;
+    feedback: string;
+    timeZone: string;
+  },
 ): Promise<
   | { refused: VerdictCorrectionRefusal }
   | { concept: ConceptReview; shown?: { threadId: string; seq: number } }
@@ -330,9 +340,15 @@ export function correctQuizVerdict(
     const before = reviewFromRow(question);
     if (!before || !question.result) return { refused: "not_recorded" as const };
     if (question.result === input.result) return { refused: "unchanged" as const };
-    const scope = { spaceId: question.spaceId, botId: question.botId };
+    const scope = { spaceId: question.spaceId, botId: question.botId, userId: input.userId };
     const current = await tx.botConcept.findUnique({
-      where: { botId_key: { botId: question.botId, key: question.conceptKey } },
+      where: {
+        botId_userId_key: {
+          botId: question.botId,
+          userId: input.userId,
+          key: question.conceptKey,
+        },
+      },
     });
     if (!current || current.answerCount !== before.answerCount + 1) {
       return { refused: "later_answer" as const };

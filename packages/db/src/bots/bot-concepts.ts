@@ -5,13 +5,17 @@ import type { Prisma, PrismaClient } from "../database/client.js";
 export interface BotConceptScope {
   spaceId: string;
   botId: string;
+  /** The learner whose progress it is: learners sharing a tutor keep their own. */
+  userId: string;
 }
 
 /** Concepts a course-progress summary reads; past this the oldest are left out. */
 const MAX_LISTED_CONCEPTS = 200;
 
 export function getBotConcept(prisma: PrismaClient, scope: BotConceptScope, key: string) {
-  return prisma.botConcept.findUnique({ where: { botId_key: { botId: scope.botId, key } } });
+  return prisma.botConcept.findUnique({
+    where: { botId_userId_key: { botId: scope.botId, userId: scope.userId, key } },
+  });
 }
 
 function ensureBotConcept(
@@ -20,8 +24,8 @@ function ensureBotConcept(
   concept: { key: string; label: string },
 ) {
   return prisma.botConcept.upsert({
-    where: { botId_key: { botId: scope.botId, key: concept.key } },
-    create: { spaceId: scope.spaceId, botId: scope.botId, ...concept },
+    where: { botId_userId_key: { botId: scope.botId, userId: scope.userId, key: concept.key } },
+    create: { spaceId: scope.spaceId, botId: scope.botId, userId: scope.userId, ...concept },
     update: {},
   });
 }
@@ -38,7 +42,7 @@ export async function claimBotConceptProbe(
 ): Promise<boolean> {
   await ensureBotConcept(prisma, scope, concept);
   const { count } = await prisma.botConcept.updateMany({
-    where: { botId: scope.botId, key: concept.key, probeCount: { lt: max } },
+    where: { botId: scope.botId, userId: scope.userId, key: concept.key, probeCount: { lt: max } },
     data: { probeCount: { increment: 1 } },
   });
   return count === 1;
@@ -53,8 +57,14 @@ export function markBotConceptTaught(
 ) {
   const fields = { taughtAt: new Date(), taughtRunId: runId };
   return prisma.botConcept.upsert({
-    where: { botId_key: { botId: scope.botId, key: concept.key } },
-    create: { spaceId: scope.spaceId, botId: scope.botId, ...concept, ...fields },
+    where: { botId_userId_key: { botId: scope.botId, userId: scope.userId, key: concept.key } },
+    create: {
+      spaceId: scope.spaceId,
+      botId: scope.botId,
+      userId: scope.userId,
+      ...concept,
+      ...fields,
+    },
     update: { label: concept.label, ...fields },
   });
 }
@@ -79,7 +89,7 @@ export async function recordBotConceptAnswer(
 ) {
   const before = conceptReview(await ensureBotConcept(db, scope, concept));
   const recorded = await db.botConcept.update({
-    where: { botId_key: { botId: scope.botId, key: concept.key } },
+    where: { botId_userId_key: { botId: scope.botId, userId: scope.userId, key: concept.key } },
     data: reviewAfterAnswer(before, answer, now, timeZone),
   });
   return { concept: recorded, before };
@@ -93,7 +103,7 @@ export function writeBotConceptReview(
   review: ConceptReview,
 ) {
   return db.botConcept.update({
-    where: { botId_key: { botId: scope.botId, key } },
+    where: { botId_userId_key: { botId: scope.botId, userId: scope.userId, key } },
     data: review,
   });
 }
@@ -101,7 +111,7 @@ export function writeBotConceptReview(
 /** This bot's concept keys and labels, to catch a concept renamed by a variant spelling. */
 export function listBotConceptKeys(prisma: PrismaClient, scope: BotConceptScope) {
   return prisma.botConcept.findMany({
-    where: { botId: scope.botId },
+    where: { botId: scope.botId, userId: scope.userId },
     orderBy: { updatedAt: "desc" },
     take: MAX_LISTED_CONCEPTS,
     select: { key: true, label: true },
@@ -111,7 +121,7 @@ export function listBotConceptKeys(prisma: PrismaClient, scope: BotConceptScope)
 /** When this bot last recorded teaching anything, which ends a run of diagnostic questions. */
 export async function lastTaughtAt(prisma: PrismaClient, scope: BotConceptScope) {
   const latest = await prisma.botConcept.findFirst({
-    where: { botId: scope.botId, taughtAt: { not: null } },
+    where: { botId: scope.botId, userId: scope.userId, taughtAt: { not: null } },
     orderBy: { taughtAt: "desc" },
     select: { taughtAt: true },
   });
@@ -138,7 +148,7 @@ export function listBotConceptProgress(
   scope: BotConceptScope,
 ): Promise<ConceptProgress[]> {
   return prisma.botConcept.findMany({
-    where: { botId: scope.botId },
+    where: { botId: scope.botId, userId: scope.userId },
     orderBy: { updatedAt: "desc" },
     take: MAX_LISTED_CONCEPTS,
     select: {

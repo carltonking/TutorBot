@@ -21,7 +21,7 @@ export async function loadCourseProgressContext(
   now: Date,
 ): Promise<string | undefined> {
   if (!hasCourseTutorInstructions(bot.instructions ?? undefined)) return undefined;
-  const scope = { spaceId: bot.spaceId, botId: bot.id };
+  const scope = { spaceId: bot.spaceId, botId: bot.id, userId: learnerId };
   const [concepts, debt, learner] = await Promise.all([
     listBotConceptProgress(prisma, scope),
     loadTeachingDebt(prisma, scope, now),

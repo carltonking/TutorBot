@@ -2050,8 +2050,11 @@ model BotConcept {
   misconception   String?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
+  /// The learner whose progress this is, so learners sharing a tutor keep their own. A row
+  /// inserted without one takes the session's user.
+  userId          String?   @default(dbgenerated("NULLIF(current_setting('app.user_id'::text, true), ''::text)"))
 
-  @@unique([botId, key])
+  @@unique([botId, userId, key])
   @@index([spaceId])
   @@map("bot_concepts")
 }
