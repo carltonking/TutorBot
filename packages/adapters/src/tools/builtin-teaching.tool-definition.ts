@@ -55,7 +55,8 @@ export const teachingTools: ConnectorTool[] = [
   },
   {
     name: MARK_TAUGHT_TOOL,
-    description: "Record that you have taught a concept, so practice questions on it can follow.",
+    description:
+      "Record that you taught a concept in this turn, right after writing the explanation, so practice questions on it can follow.",
     inputSchema: {
       type: "object",
       properties: { concept },

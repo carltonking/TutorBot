@@ -1,5 +1,5 @@
 import type { MessageBlock } from "@rakazo/contracts";
-import { COURSE_TUTOR_INSTRUCTIONS } from "@rakazo/core";
+import { COURSE_TUTOR_INSTRUCTIONS, MIN_TEACHING_LENGTH } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import { askBotQuizQuestion, asSystem, createDb, markBotConceptTaught } from "@rakazo/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -151,6 +151,24 @@ postgres("a course tutor's teaching tools (PostgreSQL)", () => {
       );
       await t.post("user", "Ready for another one.", new Date(now - 1_000));
       await expect(t.attempt().call("quiz", practice)).resolves.toEqual({ ok: true });
+    });
+  });
+
+  describe("mark_taught", () => {
+    const limits = { concept: "Limits" };
+
+    it("is refused when the tutor wrote no explanation this turn", async () => {
+      const t = await tutor();
+      const refused = await t.attempt(20).call("mark_taught", limits);
+      expect(refused.error).toContain("Explain Limits");
+    });
+
+    it("needs a new explanation for each concept it marks", async () => {
+      const t = await tutor();
+      const { call } = t.attempt(MIN_TEACHING_LENGTH);
+      await expect(call("mark_taught", limits)).resolves.toMatchObject({ ok: true });
+      const refused = await call("mark_taught", { concept: "Derivatives" });
+      expect(refused.error).toContain("Explain Derivatives");
     });
   });
 

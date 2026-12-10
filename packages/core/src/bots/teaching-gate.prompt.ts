@@ -20,6 +20,10 @@ export function teachFirstRefusal(concept: string): string {
   return `The learner wants each concept taught before any question on it: teach ${concept} and call mark_taught, then ask a practice question.`;
 }
 
+export function notTaughtRefusal(concept: string): string {
+  return `mark_taught records an explanation you just wrote in this turn. Explain ${concept} in plain words with an example first, then call mark_taught.`;
+}
+
 export function similarConceptRefusal(existing: string): string {
   return `Use the concept name you already use for this idea: "${existing}".`;
 }

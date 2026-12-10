@@ -167,6 +167,9 @@ export function askUserRefusal(input: {
   return owedBeforeAsking(input.debt) ?? (input.inLesson ? LESSON_ASK_REFUSAL : undefined);
 }
 
+/** The fewest characters a tutor writes in its turn that can teach a concept, with an example. */
+export const MIN_TEACHING_LENGTH = 150;
+
 /** The shortest feedback that can say whether an answer was right and why. */
 export const MIN_FEEDBACK_LENGTH = 15;
 

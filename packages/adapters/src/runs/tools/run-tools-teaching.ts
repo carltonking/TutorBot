@@ -7,6 +7,8 @@ import {
   hasCourseTutorInstructions,
   MAX_DIAGNOSTIC_PROBES,
   MIN_FEEDBACK_LENGTH,
+  MIN_TEACHING_LENGTH,
+  notTaughtRefusal,
   openQuestionSince,
   quizAnswerKeyError,
   quizRefusal,
@@ -118,6 +120,9 @@ async function unansweredConcept(
     : latest.concept;
 }
 
+/** How much the tutor had written in this attempt when it last marked a concept taught. */
+const writtenAtLastTaught = new WeakMap<RunContext["state"]["reply"], number>();
+
 async function signal(ctx: RunContext, shown: { threadId: string; seq: number } | undefined) {
   if (shown) await ctx.deps.events.notify(shown.threadId, shown.seq);
 }
@@ -142,7 +147,11 @@ export const teachingTools: ToolHandlers = {
     const label = parsed.data.concept;
     const key = conceptKey(label);
     if (!key) return call.finish({ error: "Name the concept in words." });
+    const { reply } = ctx.state;
+    if (reply.writtenChars - (writtenAtLastTaught.get(reply) ?? 0) < MIN_TEACHING_LENGTH)
+      return call.finish({ error: notTaughtRefusal(label) });
     await markBotConceptTaught(ctx.deps.prisma, conceptScope(ctx), { key, label }, ctx.runId);
+    writtenAtLastTaught.set(reply, reply.writtenChars);
     return call.finish({ ok: true, concept: label });
   },
   /** Decides whether the card may be shown; the runtime shows it when this answers ok. */
