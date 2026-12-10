@@ -4,6 +4,7 @@ import {
   autoSyncDue,
   findCounselor,
   hasSyncLogin,
+  holdSyncNotes,
   postRoutineNotice,
   SYNC_STOPPED_REASON,
   wakeRun,
@@ -159,16 +160,14 @@ export async function syncAssignmentsNow(
   try {
     const routine = await syncRoutine(deps, repos, actor, counselor.id, timezone);
     const target = await routineRunNowTarget(deps.prisma, repos, actor, routine.id);
-    const run = await deps.prisma.$transaction(async (tx) =>
-      createRoutineTestRun(
-        tx,
-        actor,
-        target,
-        routine.prompt + (await assignmentSyncAnnouncementsNote(tx, owner)),
-        undefined,
-      ),
-    );
+    const { run, notes } = await deps.prisma.$transaction(async (tx) => {
+      const notes = await assignmentSyncAnnouncementsNote(tx, owner);
+      const prompt = routine.prompt + notes.note;
+      return { run: await createRoutineTestRun(tx, actor, target, prompt, undefined), notes };
+    });
     await startAssignmentSync(deps.prisma, owner, run.id);
+    // Told once this run reports, so a run that fails leaves the note owed.
+    await holdSyncNotes(deps.prisma, owner, notes.pending);
     await wakeRun(deps.jobs, run.id);
   } catch (error) {
     // The sync was marked running above; say it stopped instead of leaving it "running".
