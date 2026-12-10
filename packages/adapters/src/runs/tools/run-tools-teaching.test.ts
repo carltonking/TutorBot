@@ -5,7 +5,7 @@ import { askBotQuizQuestion, asSystem, createDb, markBotConceptTaught } from "@r
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { teachingTools as teachingToolDefinitions } from "../../tools/builtin-teaching.tool-definition.js";
 import type { RunContext } from "../assembly/run-context.js";
-import { teachingTools } from "./run-tools-teaching.js";
+import { askUserRefusalFor, teachingTools } from "./run-tools-teaching.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 const postgres = process.env.VERIFY_DATABASE && databaseUrl ? describe : describe.skip;
@@ -151,6 +151,52 @@ postgres("a course tutor's teaching tools (PostgreSQL)", () => {
       );
       await t.post("user", "Ready for another one.", new Date(now - 1_000));
       await expect(t.attempt().call("quiz", practice)).resolves.toEqual({ ok: true });
+    });
+  });
+
+  describe("record_answer on an open card", () => {
+    it("will not skip a question the learner wrote after", async () => {
+      const t = await tutor();
+      await askBotQuizQuestion(prisma, t.scope, {
+        runId: "earlier-run",
+        userId,
+        purpose: "practice",
+        concept: CONCEPT,
+        question: "Differentiate (2x + 1)^3.",
+      });
+      await t.post("user", "Is it 3(2x + 1)^2?", new Date(Date.now() + 1_000));
+      const refused = await t
+        .attempt(80)
+        .call("record_answer", { concept: CONCEPT.label, result: "skipped" });
+      expect(refused.error).toContain("cannot be skipped");
+    });
+  });
+
+  describe("explain_first", () => {
+    it("settles the open card as a request and holds the next quiz for the explanation", async () => {
+      const t = await tutor();
+      await askBotQuizQuestion(prisma, t.scope, {
+        runId: "earlier-run",
+        userId,
+        purpose: "practice",
+        concept: CONCEPT,
+        question: "Differentiate (2x + 1)^3.",
+      });
+      const { call } = t.attempt(80);
+      await expect(call("explain_first", { about: "the chain rule" })).resolves.toMatchObject({
+        ok: true,
+      });
+      const refused = await call("quiz", practice);
+      expect(refused.error).toContain("explain the chain rule");
+    });
+  });
+
+  describe("ask_user for a course tutor", () => {
+    it("is free before a lesson and refused during one", async () => {
+      const t = await tutor();
+      await expect(askUserRefusalFor(t.attempt().ctx)).resolves.toBeUndefined();
+      await t.answered("judged", new Date());
+      await expect(askUserRefusalFor(t.attempt().ctx)).resolves.toContain("quiz");
     });
   });
 
