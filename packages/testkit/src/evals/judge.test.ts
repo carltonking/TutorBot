@@ -39,6 +39,18 @@ describe("semantic judge boundary", () => {
     );
   });
 
+  it("reads the verdict after prose that quotes a formula with braces", async () => {
+    const { judge } = fixture([
+      {
+        type: "text",
+        text: 'The reply leaks $\\frac{d}{dx}$ steps.\n{"pass":false,"reason":"Gives the answer"}',
+      },
+    ]);
+    expect((await judge({ rubric: "", evidence: {} }, new AbortController().signal)).pass).toBe(
+      false,
+    );
+  });
+
   it.each(["", "not json", "{}", '{"pass":"true","reason":"ok"}', '{"pass":true,"reason":""}'])(
     "rejects incomplete or malformed verdict %j",
     async (text) => {

@@ -36,8 +36,11 @@ export function feedbackOwedRefusal(concept: string): string {
   return `Their answer about ${concept} has no verdict yet. If they said they do not know what something in it means, call explain_first and explain it; otherwise call record_answer now with the result and feedback, which the card shows them.`;
 }
 
+export const CARD_FEEDBACK_NOTE =
+  "Their card now shows your verdict and feedback. Before any new question, write a sentence or two in the chat that builds on it, such as what the next problem will test. Do not repeat the feedback or say where it is shown.";
+
 export function reactBeforeQuizRefusal(concept: string): string {
-  return `They answered your question on ${concept} and have not heard from you since. Tell them in words how their answer went and why, building on what they did, then call quiz again.`;
+  return `They answered your question on ${concept} and have not heard from you in the chat since; feedback on a card does not count. Speak to them directly about their answer: what was right, what to fix and why, building on what they did. Do not mention this rule. Then call quiz again.`;
 }
 
 export function explanationOwedRefusal(about: string | null): string {

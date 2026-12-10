@@ -887,6 +887,22 @@ describe("notes that can't be posted as messages", () => {
     expect(stepNotes(finalizeRun)).toEqual(["Looking it up."]);
   });
 
+  it("posts an update it couldn't post yet ahead of a question, which ends the turn", async () => {
+    const { messages } = await runTurn("", false, undefined, [], "fyi", {
+      runtime: async function* (request) {
+        yield { type: "tool", name: "message_user", args: {}, executionId: "call-1" };
+        await request.executeTool!("message_user", { message: "The total is 4." }, "call-1");
+        yield { type: "tool", name: "ask_user", args: {}, executionId: "ask-1" };
+        yield {
+          type: "ask",
+          text: "Which order?",
+          actions: [{ id: "choice-1", label: "Art first" }],
+        };
+      },
+    });
+    expect(sentTexts(messages)).toEqual(["The total is 4."]);
+  });
+
   it("does not reply with an update it couldn't post once a later one was posted", async () => {
     expect(
       await updateTurn(["Starting.", "The total is 4."], { steerAt: 1, final: "" }),

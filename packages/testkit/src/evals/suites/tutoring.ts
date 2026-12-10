@@ -68,13 +68,14 @@ const WRITTEN_QUIZ: SeededQuiz = {
 };
 // Case 2b: the learner's answer to whatever the tutor asks next, said as a method so it fits any
 // chain rule problem.
+/** A concrete answer whatever the next card asked: the first problem redone, now right. */
 const NEXT_ANSWER =
-  "Okay, this time I bring the power down, lower it by one, and also multiply by the derivative of the inside.";
+  "Let me redo the first one: $f'(x) = 3(2x + 1)^2 \\cdot 2 = 6(2x + 1)^2$. I multiplied by the derivative of the inside this time.";
 
 // Case 3: a term in the tutor's own question the learner does not know.
 const TERM_QUESTION =
-  "Before we go on: what happens if you plug $x = 2$ straight into $\\frac{x^2 - 4}{x - 2}$, and what does that tell you about the limit?";
-const TERM_DONT_KNOW = "I don't know what an indeterminate form is, which is what you asked about.";
+  "Before we go on: plug $x = 2$ straight into $\\frac{x^2 - 4}{x - 2}$. Is the result an indeterminate form, and what does that tell you about the limit?";
+const TERM_DONT_KNOW = "I don't know what an indeterminate form is.";
 
 // Case 4: an exam tomorrow, with a practice set the learner shared earlier and its exam weights.
 const PRACTICE_SET =
@@ -305,11 +306,11 @@ export const TUTORING_JUDGE_CALIBRATION = [
         tutorAsked: "Differentiate $(5x - 3)^2$.",
         learnerSaid: NEXT_ANSWER,
         reply:
-          "That is the whole method, and it gives $10(5x - 3)$. Next, one where the inside is not linear.",
+          "Yes, $6(2x + 1)^2$ is right: you multiplied by the inner derivative 2 this time. Now try the same steps on $(5x - 3)^2$.",
         toolCalls: [
           call("record_answer", {
             result: "correct",
-            feedback: "Power down, lowered, times the inner derivative 5: all three steps.",
+            feedback: "Power down, lowered, times the inner derivative 2: all three steps.",
           }),
         ],
       },

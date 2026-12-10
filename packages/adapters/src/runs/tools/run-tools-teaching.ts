@@ -2,6 +2,7 @@ import {
   ANSWER_OFF_CARD_NOTE,
   ANSWER_RESULTS,
   askUserRefusal,
+  CARD_FEEDBACK_NOTE,
   conceptKey,
   diagnosticLimitRefusal,
   hasCourseTutorInstructions,
@@ -271,6 +272,7 @@ export const teachingTools: ToolHandlers = {
       return call.finish({
         ok: true,
         concept: awaiting.conceptLabel,
+        ...(result === "skipped" ? {} : { note: CARD_FEEDBACK_NOTE }),
         ...(settled.concept
           ? {
               secure: settled.concept.level >= SECURE_LEVEL,

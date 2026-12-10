@@ -1,5 +1,5 @@
 import type { MessageBlock } from "@rakazo/contracts";
-import { COURSE_TUTOR_INSTRUCTIONS, MIN_TEACHING_LENGTH } from "@rakazo/core";
+import { CARD_FEEDBACK_NOTE, COURSE_TUTOR_INSTRUCTIONS, MIN_TEACHING_LENGTH } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import { askBotQuizQuestion, asSystem, createDb, markBotConceptTaught } from "@rakazo/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -74,7 +74,11 @@ postgres("a course tutor's teaching tools (PostgreSQL)", () => {
         },
       });
     /** The tutor asked about the chain rule, and the learner answered at `answeredAt`. */
-    const answered = async (state: "judged" | "answered", answeredAt: Date) => {
+    const answered = async (
+      state: "judged" | "answered",
+      answeredAt: Date,
+      card?: { askMessageId: string },
+    ) => {
       const question = await askBotQuizQuestion(prisma, scope, {
         runId,
         userId,
@@ -84,7 +88,12 @@ postgres("a course tutor's teaching tools (PostgreSQL)", () => {
       });
       await prisma.botQuizQuestion.update({
         where: { id: question.id },
-        data: { state, answeredAt, ...(state === "judged" ? { result: "wrong" } : {}) },
+        data: {
+          state,
+          answeredAt,
+          ...(state === "judged" ? { result: "wrong" } : {}),
+          ...(card ?? {}),
+        },
       });
     };
     /** One attempt of the tutor's run, with the words it has written to the learner so far. */
@@ -138,6 +147,21 @@ postgres("a course tutor's teaching tools (PostgreSQL)", () => {
       const { call } = t.attempt();
       const refused = await call("quiz", practice);
       expect(refused.error).toContain(CONCEPT.label);
+    });
+
+    it("asks for words after a written card answer too, and tells the tutor what to write", async () => {
+      const t = await tutor();
+      const now = Date.now();
+      const card = await t.post("bot", "Differentiate (2x + 1)^3.", new Date(now - 2_000));
+      await t.answered("answered", new Date(now - 1_000), { askMessageId: card.id });
+      const { call } = t.attempt();
+      const recorded = await call("record_answer", {
+        concept: CONCEPT.label,
+        result: "wrong",
+        feedback: "The inner derivative, 2, is missing.",
+      });
+      expect(recorded).toMatchObject({ ok: true, note: CARD_FEEDBACK_NOTE });
+      expect((await call("quiz", practice)).error).toContain(CONCEPT.label);
     });
 
     it("lets a later turn quiz at once when the tutor already replied to the answer", async () => {

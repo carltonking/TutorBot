@@ -334,8 +334,17 @@ export async function publishNarrationBeforeAsk(ctx: RunContext) {
   const pending = redactSecretsAfter(reply.narrationSoFar, extracted.text, ctx.secrets).trim();
   reply.narrationSoFar += extracted.text;
   // Messages mode shows only the latest text, as at the end of a turn.
-  const held =
+  const notes =
     ctx.replyMode === "chat" ? reply.workingNotes : pending ? [] : reply.workingNotes.slice(-1);
+  // A message_user update that could not be posted yet waits to become the final reply, which a
+  // paused run never reaches; the question needs it now.
+  const kept = ctx.replyMode === "chat" ? reply.lastDiscardedMidTurnNarration : "";
+  const held =
+    kept &&
+    !notes.some((note) => clampUserProgressMessage(note) === kept) &&
+    reply.midTurnUserTexts.at(-1) !== kept
+      ? [kept, ...notes]
+      : notes;
   // Held notes were redacted against the secrets known when they were held; check them again.
   const text = redactSecrets([...held, pending].filter(Boolean).join("\n\n"), ctx.secrets);
   if (!text) return;

@@ -136,6 +136,8 @@ export async function runTrial(
   const seededPaths: Record<string, string> = {};
   const runIds: string[] = [];
   const runSteps = new Map<string, number>();
+  /** How many tool calls had been seen when each step began, by 1-based step. */
+  const stepCallStarts: number[] = [];
   const setupRunIds = new Set<string>();
   const actors: EvalActor[] = [];
   let pendingApproval: Evidence["pendingApproval"] = null;
@@ -732,6 +734,7 @@ export async function runTrial(
       clockShiftMs = 0;
       if (Date.now() >= deadline) throw new EvalFailure("incomplete", "Trial time budget exceeded");
       if (stepIndex === scenario.steps.length - 1) settingsBefore = await settingsSnapshot();
+      stepCallStarts[stepIndex + 1] = handles.toolCallObservations?.length ?? 0;
       if ("newWorkspace" in step) {
         priorMemory = (await rpc<Array<{ content: string }>>(app, cookie, "memory/list", { botId }))
           .map((m) => m.content)
@@ -1346,10 +1349,13 @@ export async function runTrial(
       pendingApproval,
       priorMemory,
       toolNames: [...seenTools.values()].map((event) => event.name),
-      toolCalls: (handles.toolCallObservations ?? []).flatMap((call) => {
-        const step = runSteps.get(call.runId);
+      toolCalls: (handles.toolCallObservations ?? []).flatMap((call, index) => {
+        if (!runSteps.has(call.runId)) return [];
+        // Answering a card resumes the paused run, so one run can span steps: a call belongs to
+        // the last step that began before it was made.
+        const step = stepCallStarts.findLastIndex((start) => start !== undefined && start <= index);
         const { runId: _runId, ...observed } = call;
-        return step === undefined ? [] : [{ step, ...observed }];
+        return step < 1 ? [] : [{ step, ...observed }];
       }),
       finalStep,
       settings: await settingsSnapshot(),

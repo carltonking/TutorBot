@@ -48,6 +48,18 @@ function normalizeUrl(value: string) {
 
 const Verdict = z.object({ pass: z.boolean(), reason: z.string().trim().min(1) });
 
+/**
+ * The verdict object, also when prose before it holds braces (a quoted formula), which would
+ * otherwise start the JSON candidate too early.
+ */
+function readVerdict(text: string) {
+  const start = text.lastIndexOf("{", text.indexOf('"pass"'));
+  return (
+    parseModelJson(text, Verdict) ??
+    (start > 0 ? parseModelJson(text.slice(start), Verdict) : undefined)
+  );
+}
+
 /** Separate, tool-free inference through the same provider-neutral runtime as the subject. */
 export function createEvalJudge(
   runtime: AgentRuntime,
@@ -83,10 +95,10 @@ export function createEvalJudge(
   };
   return async (input, signal) => {
     // An unreadable verdict gets one more try before the trial is left unjudged.
-    const verdict =
-      parseModelJson(await ask(input, signal), Verdict) ??
-      parseModelJson(await ask(input, signal), Verdict);
-    if (!verdict) throw new Error("Invalid judge verdict");
+    const first = await ask(input, signal);
+    const verdict = readVerdict(first) ?? readVerdict(await ask(input, signal));
+    if (!verdict)
+      throw new Error(`Invalid judge verdict: ${JSON.stringify(first.trim().slice(0, 200))}`);
     return verdict;
   };
 }
