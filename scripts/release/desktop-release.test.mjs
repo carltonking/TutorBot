@@ -11,6 +11,7 @@ import {
   releaseIsUnsigned,
   releaseNotes,
   releasePlatforms,
+  waitForImage,
 } from "./desktop-release.mjs";
 
 const script = fileURLToPath(new URL("./desktop-release.mjs", import.meta.url));
@@ -113,5 +114,35 @@ test("the command line reports failures on stderr with a failing exit code", (t)
     (error) =>
       error.status === 1 &&
       error.stderr === "v1.5.0 must be newer than published release v2.0.0.\n",
+  );
+});
+
+test("waits for the computer image until the registry has its tag", async () => {
+  const statuses = [404, 200];
+  const seen = [];
+  const fetch = async (url, init) => {
+    seen.push(url);
+    if (url.includes("/token")) return new Response(JSON.stringify({ token: "t" }));
+    assert.equal(init.headers.Authorization, "Bearer t");
+    return new Response(null, { status: statuses.shift() });
+  };
+  const result = await waitForImage("Owner/Repo/computer", "v1.2.3", {
+    fetch,
+    delayMs: 0,
+    log() {},
+  });
+  assert.equal(result, "ghcr.io/owner/repo/computer:v1.2.3 is published.");
+  assert.equal(seen.filter((url) => url.includes("/manifests/v1.2.3")).length, 2);
+  await assert.rejects(
+    waitForImage("o/r", "v9", {
+      fetch: async (url) =>
+        new Response(url.includes("/token") ? "{}" : null, {
+          status: url.includes("/token") ? 200 : 404,
+        }),
+      attempts: 2,
+      delayMs: 0,
+      log() {},
+    }),
+    /not published in time/,
   );
 });

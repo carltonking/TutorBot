@@ -79,6 +79,33 @@ export function releaseNotes(changelog, version) {
   return notes;
 }
 
+const MANIFEST_TYPES =
+  "application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json";
+
+/**
+ * Waits until `ghcr.io/<repository>:<tag>` is published. The app pins the computer image to its
+ * own tag, so a release made public before the image exists breaks the first computer start.
+ */
+export async function waitForImage(
+  repository,
+  tag,
+  { fetch = globalThis.fetch, attempts = 60, delayMs = 30_000, log = console.error } = {},
+) {
+  const name = repository.toLowerCase();
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    const auth = await fetch(`https://ghcr.io/token?scope=repository:${name}:pull`);
+    const { token } = auth.ok ? await auth.json() : {};
+    const response = await fetch(`https://ghcr.io/v2/${name}/manifests/${tag}`, {
+      method: "HEAD",
+      headers: { Accept: MANIFEST_TYPES, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    });
+    if (response.status === 200) return `ghcr.io/${name}:${tag} is published.`;
+    log(`Attempt ${attempt}: ghcr.io/${name}:${tag} answered ${response.status}; waiting.`);
+    if (attempt < attempts) await new Promise((resolve) => setTimeout(resolve, delayMs));
+  }
+  throw new Error(`ghcr.io/${name}:${tag} was not published in time.`);
+}
+
 function desktopVersion() {
   const manifest = path.join(repoRoot, "apps/desktop/package.json");
   return JSON.parse(readFileSync(manifest, "utf8")).version;
@@ -98,6 +125,8 @@ const commands = {
   },
   mode: ([variable = "", input = ""]) => String(releaseIsUnsigned(variable, input)),
   platforms: ([macOnly = ""]) => JSON.stringify(releasePlatforms(macOnly)),
+  // Exits non-zero unless the computer image for the tag is published.
+  "wait-image": ([repository, tag]) => waitForImage(repository, tag),
   notes: ([version]) =>
     releaseNotes(readFileSync(path.join(repoRoot, "CHANGELOG.md"), "utf8"), version),
 };
@@ -110,7 +139,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     process.exit(2);
   }
   try {
-    const output = command(args);
+    const output = await command(args);
     if (output !== undefined) process.stdout.write(name === "notes" ? output : `${output}\n`);
   } catch (error) {
     console.error(error.message);
