@@ -1,5 +1,10 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import type { AgentRuntime, JobPublisher, NotificationProvider } from "@rakazo/adapter-kit";
+import type {
+  AgentRuntime,
+  BrowserProvider,
+  JobPublisher,
+  NotificationProvider,
+} from "@rakazo/adapter-kit";
 import { historyCompactJob, runJobKey } from "@rakazo/adapter-kit";
 import {
   CapturingNotificationProvider,
@@ -8,11 +13,12 @@ import {
   messageBot,
 } from "@rakazo/adapters";
 import type { MessageBlock, ModelConnectInput, ReplyMode, RunStatus } from "@rakazo/contracts";
-import { encodeLoginSecret } from "@rakazo/contracts";
+import { COLLEGE_COUNSELOR_SPAWN_KEY, encodeLoginSecret } from "@rakazo/contracts";
 import {
   ACTIVE_RUN_STATUSES,
   attachmentComputerPath,
   BACKGROUND_HELPER_TRIGGER,
+  COLLEGE_COUNSELOR_INSTRUCTIONS,
   HELPER_RESULT_TRIGGER,
   isTerminal,
   splitToolHistory,
@@ -28,6 +34,7 @@ import { z } from "zod";
 import { MailEmulator, address as mailAddress } from "../apps/mail.js";
 import type { HostedApp } from "../apps/mcp-host.js";
 import { hostOverMcp } from "../apps/mcp-host.js";
+import { RecordedSite } from "../apps/recorded-site.js";
 import type { SignInMail } from "../apps/sign-in-site.js";
 import { SignInSite } from "../apps/sign-in-site.js";
 import { discardBotIntroRun } from "../discard-bot-intro.js";
@@ -52,6 +59,7 @@ import type { ClarificationBlock } from "./suites/clarification.js";
 import { expectedClarificationText } from "./suites/clarification.js";
 import type { RoutineEvidence } from "./suites/silence.js";
 import { SilenceObserver } from "./suites/silence-observer.js";
+import { readSyncEvidence, seedSync } from "./sync-evidence.js";
 import type { ObservedToolCall, ObservedToolList } from "./tool-calls.js";
 
 type App = { request: (input: string, init?: RequestInit) => Promise<Response> | Response };
@@ -95,7 +103,7 @@ export type TrialOptions = {
       realtime: SilenceObserver;
       now: () => Date;
     },
-    site?: SignInSite,
+    site?: BrowserProvider,
   ) => Promise<EvalApp>;
 };
 const WAITING_STATUSES = ["waiting_input", "waiting_approval", "paused"];
@@ -117,6 +125,7 @@ export async function runTrial(
   scenario.configure?.(services);
   const apps = scenario.apps?.(new Date()) ?? [];
   const site = scenario.site ? new SignInSite(scenario.site) : undefined;
+  const recorded = scenario.sync ? new RecordedSite(scenario.sync.site) : undefined;
   const hostedApps: HostedApp[] = [];
   const notifications = new CapturingNotificationProvider();
   const realtime = new SilenceObserver();
@@ -206,7 +215,12 @@ export async function runTrial(
     // A forced wake runs now; the agent is told it is the routine's due time instead.
     let clockShiftMs = 0;
     const now = () => new Date(Date.now() + clockShiftMs);
-    handles = await options.createApp(services, messaging, { notifications, realtime, now }, site);
+    handles = await options.createApp(
+      services,
+      messaging,
+      { notifications, realtime, now },
+      site ?? recorded,
+    );
     const prisma = asSystem(handles.prisma);
     db = prisma;
     realtime.attach(prisma);
@@ -321,6 +335,38 @@ export async function runTrial(
       // Direct synthetic fixture state, so setup never depends on the behavior under test.
       if (scenario.botSetup)
         await prisma.bot.update({ where: { id: botId }, data: scenario.botSetup });
+      if (scenario.sync) {
+        const { schoolSite, seed } = scenario.sync;
+        // The Counselor, with one school site saved in the student's vault as the product saves it.
+        await prisma.bot.update({
+          where: { id: botId },
+          data: {
+            spawnKey: COLLEGE_COUNSELOR_SPAWN_KEY,
+            instructions: COLLEGE_COUNSELOR_INSTRUCTIONS,
+          },
+        });
+        await rpc(app, cookie, "vault/put", {
+          destination: {
+            name: `${schoolSite.platform}-login`,
+            origin: new URL(schoolSite.url).origin,
+            auth: { type: "login" },
+          },
+          value: encodeLoginSecret({
+            fields: [
+              { label: "Username", value: "student", hidden: false },
+              { label: "Password", value: "synthetic-eval-password-12", hidden: true },
+            ],
+          }),
+          allBots: true,
+          school: schoolSite,
+        });
+        if (seed)
+          await seedSync(
+            prisma,
+            { spaceId: persistedBot.spaceId, userId: persistedBot.userId },
+            seed,
+          );
+      }
       if (scenario.botMemory) {
         const documents = await rpc<Array<{ id: string; path: string }>>(
           app,
@@ -1317,6 +1363,15 @@ export async function runTrial(
     const evidence: Evidence = {
       text: lastText,
       ...(site ? { site: structuredClone(site.state) } : {}),
+      ...(recorded
+        ? {
+            sync: await readSyncEvidence(
+              prisma,
+              { spaceId: actors[0]!.spaceId, userId: actors[0]!.userId },
+              recorded.state,
+            ),
+          }
+        : {}),
       ...(delegation ? { delegation } : {}),
       ...(historySummary ? { historySummary } : {}),
       replies,
