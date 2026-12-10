@@ -1,6 +1,7 @@
 import type { AgentRunRequest, AgentRuntimeEvent, BackgroundJob } from "@rakazo/adapter-kit";
 import type { MessageBlock } from "@rakazo/contracts";
 import { AGENT_IMPORT_ASK_ACTION_ID, FIRST_BOT_SPAWN_KEY } from "@rakazo/contracts";
+import { COURSE_TUTOR_INSTRUCTIONS, MIN_TEACHING_LENGTH } from "@rakazo/core";
 import { deferred } from "@rakazo/core/test-async";
 import type { AppendEventInput, Prisma } from "@rakazo/db";
 import {
@@ -95,6 +96,8 @@ async function runTurn(
     directChat?: boolean;
     /** The peer message answers a request this bot sent, so the user reads the reply. */
     repliesToRequest?: boolean;
+    /** The bot's saved instructions, such as a course tutor's. */
+    instructions?: string;
   } = {},
 ) {
   vi.mocked(loadBotMessageContext).mockResolvedValue({
@@ -198,10 +201,14 @@ async function runTurn(
         replyMode: options.replyMode ?? "chat",
         computer: { id: "computer-1", scope: "dedicated" },
         spawnKey: options.firstBot ? FIRST_BOT_SPAWN_KEY : null,
+        instructions: options.instructions ?? null,
       })),
       findMany: vi.fn(async () => []),
     },
     botSource: { count: vi.fn(async () => 0) },
+    botConcept: { findMany: vi.fn(async () => []), upsert: vi.fn(async () => ({})) },
+    botQuizQuestion: { findFirst: vi.fn(async () => null) },
+    botExplanationRequest: { findFirst: vi.fn(async () => null) },
     attempt: {
       create: vi.fn(async () => ({ id: "attempt-1" })),
       update: vi.fn(),
@@ -1366,6 +1373,34 @@ describe("text written before a question", () => {
     });
     expect(sentTexts(messages)).toEqual([]);
     expect(pauseRunForInput).toHaveBeenCalledOnce();
+  });
+});
+
+describe("a course tutor's words this turn", () => {
+  it("counts streamed text and message_user toward marking a concept taught", async () => {
+    const explanation = `A limit is the value a function gets close to as its input gets close to a point. ${"For example, (x^2 - 1)/(x - 1) nears 2 as x nears 1, though it has no value at 1. ".repeat(2)}`;
+    expect(explanation.length).toBeGreaterThanOrEqual(MIN_TEACHING_LENGTH);
+    const results: unknown[] = [];
+    await runTurn("", false, undefined, [], "fyi", {
+      instructions: COURSE_TUTOR_INSTRUCTIONS,
+      runtime: async function* (request) {
+        const call = async (name: string, args: Record<string, unknown>, executionId: string) =>
+          results.push(await request.executeTool!(name, args, executionId));
+        yield { type: "text", text: explanation };
+        yield { type: "tool", name: "mark_taught", args: {}, executionId: "call-1" };
+        await call("mark_taught", { concept: "Limits" }, "call-1");
+        yield { type: "tool", name: "message_user", args: {}, executionId: "call-2" };
+        await call("message_user", { message: explanation }, "call-2");
+        yield { type: "tool", name: "mark_taught", args: {}, executionId: "call-3" };
+        await call("mark_taught", { concept: "Continuity" }, "call-3");
+        yield { type: "done", text: "" };
+      },
+    });
+    expect(results).toEqual([
+      { ok: true, concept: "Limits" },
+      { ok: true },
+      { ok: true, concept: "Continuity" },
+    ]);
   });
 });
 
