@@ -230,7 +230,7 @@ export async function assignmentSyncCostReminder(
   const told = toldDailyCost(row, runs);
   const daily = runs * runCost;
   if (!unheard && daily < told * SYNC_COST_RISE_RETOLD) return NO_SYNC_NOTE;
-  // Told once the run that carries it reports (recordSyncNotesHeard), not when it is queued.
+  // Told once the run that carries it posts a message (recordSyncCostHeard), not when it is queued.
   return {
     note: unheard
       ? assignmentSyncScheduleCostPrompt(runs, runCost)
@@ -289,9 +289,10 @@ export async function holdSyncNotes(
 }
 
 /**
- * The run that carried the cost and announcement notes reported, so the student has heard them:
- * records them as told. A run that fails never gets here, so its notes stay owed and the next
- * run carries them again. A report from a run other than the one holding the notes leaves them.
+ * The run that carried the announcements ask reported, so it was asked: records that. A run that
+ * fails never gets here, so the ask stays owed and the next run carries it again. A report from a
+ * run other than the one holding the ask leaves it. The cost note is not recorded here: reporting
+ * is not telling, see recordSyncCostHeard.
  */
 export async function recordSyncNotesHeard(
   prisma: Pick<PrismaClient, "$transaction">,
@@ -300,21 +301,35 @@ export async function recordSyncNotesHeard(
 ): Promise<void> {
   await prisma.$transaction(async (tx) => {
     const row = await tx.assignmentSync.findUnique({ where: { spaceId_userId: owner } });
-    if (!row || row.runId !== runId) return;
-    const heard = {
-      ...(row.pendingCostRuns != null
-        ? { costNotedRuns: row.pendingCostRuns, costNotedUsd: row.pendingCostUsd }
-        : {}),
-      ...(row.pendingAnnouncementsAt ? { announcementsAskedAt: row.pendingAnnouncementsAt } : {}),
-    };
-    if (!Object.keys(heard).length) return;
+    if (!row || row.runId !== runId || !row.pendingAnnouncementsAt) return;
+    await tx.assignmentSync.update({
+      where: { spaceId_userId: owner },
+      data: { announcementsAskedAt: row.pendingAnnouncementsAt, pendingAnnouncementsAt: null },
+    });
+  });
+}
+
+/**
+ * The run that carried the cost note finished and posted a message to the student, so they have
+ * heard it: records the cost as told. A run that posted nothing (it reported, or failed, or kept
+ * quiet) leaves the note owed, and the next run carries it again. A run other than the one holding
+ * the note leaves it.
+ */
+export async function recordSyncCostHeard(
+  prisma: Pick<PrismaClient, "$transaction">,
+  owner: AssignmentOwner,
+  runId: string,
+): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    const row = await tx.assignmentSync.findUnique({ where: { spaceId_userId: owner } });
+    if (!row || row.runId !== runId || row.pendingCostRuns == null) return;
     await tx.assignmentSync.update({
       where: { spaceId_userId: owner },
       data: {
-        ...heard,
+        costNotedRuns: row.pendingCostRuns,
+        costNotedUsd: row.pendingCostUsd,
         pendingCostRuns: null,
         pendingCostUsd: null,
-        pendingAnnouncementsAt: null,
       },
     });
   });

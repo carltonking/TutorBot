@@ -1,5 +1,6 @@
 import { assignmentSourceKey, SCHOOL_PLATFORMS } from "@rakazo/core";
 import { describe, expect, it, vi } from "vitest";
+import { recordSyncCostHeard } from "./assignment-sync.js";
 import type { AssignmentToolDeps } from "./assignment-tools.js";
 import {
   NO_READER,
@@ -272,7 +273,7 @@ function syncingDeps(
 }
 
 describe("ending a sync", () => {
-  it("records the cost and announcement notes the run carried as told once it reports", async () => {
+  it("records the announcements ask once the run reports, but not the cost until it posts", async () => {
     const { deps, row } = syncingDeps([]);
     const askedAt = new Date();
     await deps.prisma.assignmentSync.upsert({
@@ -282,13 +283,33 @@ describe("ending a sync", () => {
     });
     expect(row()).not.toHaveProperty("costNotedUsd");
     await reportAssignmentSync(deps, run, { outcome: "done" });
+    // The run reported and said nothing to the student: the cost is still owed.
+    expect(row()).toMatchObject({
+      announcementsAskedAt: askedAt,
+      pendingAnnouncementsAt: null,
+      pendingCostRuns: 48,
+      pendingCostUsd: 12.5,
+    });
+    expect(row()).not.toHaveProperty("costNotedUsd");
+    await recordSyncCostHeard(deps.prisma, run.owner, run.runId);
     expect(row()).toMatchObject({
       costNotedRuns: 48,
       costNotedUsd: 12.5,
-      announcementsAskedAt: askedAt,
       pendingCostRuns: null,
-      pendingAnnouncementsAt: null,
+      pendingCostUsd: null,
     });
+  });
+
+  it("leaves the cost owed when another run than the one holding it posted", async () => {
+    const { deps, row } = syncingDeps([]);
+    await deps.prisma.assignmentSync.upsert({
+      where: { spaceId_userId: run.owner },
+      create: { ...run.owner },
+      update: { pendingCostRuns: 48, pendingCostUsd: 12.5 },
+    });
+    await recordSyncCostHeard(deps.prisma, run.owner, "another-run");
+    expect(row()).toMatchObject({ pendingCostRuns: 48 });
+    expect(row()).not.toHaveProperty("costNotedUsd");
   });
 
   it("leaves the notes owed when the run waits for a sign-in instead of reporting done", async () => {

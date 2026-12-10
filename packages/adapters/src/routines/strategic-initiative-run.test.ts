@@ -18,7 +18,15 @@ async function context(
   const finalizeRun = vi.fn(async () => ({}));
   const enqueue = vi.fn(async () => undefined);
   const updateMany = vi.fn(async (_args: { data?: object }) => ({ count: 1 }));
-  const tx = { usageRecord: { createMany } };
+  // The sync row this run holds a cost note on, which a posted message records as told.
+  const syncUpdate = vi.fn(async (_args: object) => ({}));
+  const tx = {
+    usageRecord: { createMany },
+    assignmentSync: {
+      findUnique: async () => ({ runId: "run-1", pendingCostRuns: 48, pendingCostUsd: 12.5 }),
+      update: syncUpdate,
+    },
+  };
   const deps = {
     prisma: {
       attempt: { count: async () => options.attempts ?? 1 },
@@ -73,7 +81,7 @@ async function context(
     settleRunningHelpers: async () => {},
     stopHeartbeatAfterCompletion: () => {},
   } as unknown as RunContext;
-  return { ctx, createMany, append, finalizeRun, enqueue, updateMany };
+  return { ctx, createMany, append, finalizeRun, enqueue, updateMany, syncUpdate };
 }
 
 async function* events(...items: AgentRuntimeEvent[]) {
@@ -129,6 +137,21 @@ describe("daily check-in routine execution", () => {
         markUnread: true,
       }),
     );
+  });
+
+  it("records a cost note as told only when the run posted a message to the student", async () => {
+    const quiet = await context();
+    await consumeRunEvents(quiet.ctx, events({ type: "done", text: "NO_RESPONSE" }));
+    await completeRun(quiet.ctx);
+    expect(quiet.syncUpdate).not.toHaveBeenCalled();
+
+    const posted = await context();
+    await consumeRunEvents(posted.ctx, events({ type: "done", text: "Checked. All is well." }));
+    await completeRun(posted.ctx);
+    expect(posted.syncUpdate).toHaveBeenCalledWith({
+      where: { spaceId_userId: { spaceId: "space-1", userId: "user-1" } },
+      data: expect.objectContaining({ costNotedRuns: 48, costNotedUsd: 12.5 }),
+    });
   });
 
   it("does not apply scripted files or memory on completion", async () => {

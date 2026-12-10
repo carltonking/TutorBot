@@ -418,7 +418,8 @@ export async function reportAssignmentSync(
     await finishAssignmentSync(deps.prisma, run.owner, { state: outcome, reason });
     result = { state: outcome };
   }
-  // The run got to its report, so the notes its task carried (cost, announcements) were heard.
+  // The run got to its report, so the announcements it was asked for were asked. The cost note
+  // waits for a message to the student (recordSyncCostHeard, at run completion).
   if (outcome !== "needs_sign_in") await recordSyncNotesHeard(deps.prisma, run.owner, run.runId);
   await deps.changed();
   await deps.classUpdates?.syncEnded(run.owner);

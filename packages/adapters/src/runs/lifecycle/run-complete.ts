@@ -12,6 +12,7 @@ import {
   withoutLastToolStepNotes,
 } from "@rakazo/core";
 import { getLogger } from "@rakazo/logging";
+import { recordSyncCostHeard } from "../../assignments/assignment-sync.js";
 import { resolveBotWorkspacePath } from "../../computers/screens/computer-support.js";
 import {
   answeredSteeringMessageIds,
@@ -158,6 +159,15 @@ export async function completeRun(ctx: RunContext) {
   });
   if (!completed) return;
   ctx.stopHeartbeatAfterCompletion();
+  // A sync run that posted to the student has told them the cost note it carried. Reporting is not
+  // telling: a run that reports and stays quiet, or fails, leaves the note owed.
+  if (run.trigger === "routine" && (reply.publishedMidTurnUserMessage || text.trim())) {
+    await recordSyncCostHeard(
+      deps.prisma,
+      { spaceId: run.spaceId, userId: run.userId },
+      runId,
+    ).catch((error) => getLogger().error("sync cost note record", error));
+  }
   if (run.trigger === "routine" && run.routineId) {
     await clearRoutineBackoff(deps, { routineId: run.routineId, userId: run.userId });
     await deleteSpentRoutine(deps, {
