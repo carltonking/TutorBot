@@ -2,7 +2,7 @@ import { ph, t } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { ChatMarkdown, MarkdownLongPressContext, withBlockMentions } from "@rakazo/chat-ui/native";
 import type { LoginFieldInput, MessageBlock } from "@rakazo/contracts";
-import { codeEditorBlockMarkdown, isAttachmentAudioMimeType } from "@rakazo/contracts";
+import { isAttachmentAudioMimeType } from "@rakazo/contracts";
 import type { ChildBotBlock, PeerExchange } from "@rakazo/core";
 import {
   isApprovalAskBlock,
@@ -37,6 +37,7 @@ import {
   hasMessageSenderContent,
   messagePresentationSegments,
   splitMessageBlocks,
+  withCodeEditorsAsText,
 } from "../../lib/messages/message-presentation";
 import type { RoutineEventBlock } from "../../lib/messages/routine-event-label";
 import type { UserBubble } from "../../lib/messages/user-bubble";
@@ -119,17 +120,6 @@ export const MessageBubble = memo(function MessageBubble({
     body
   );
 });
-
-/** The app has no code editor, so a code editor card reads as its task and a code block. */
-function withCodeEditorsAsText(message: MobileMessage): MobileMessage {
-  if (!message.blocks.some((block) => block.kind === "code_editor")) return message;
-  return {
-    ...message,
-    blocks: message.blocks.map((block) =>
-      block.kind === "code_editor" ? { kind: "text", text: codeEditorBlockMarkdown(block) } : block,
-    ),
-  };
-}
 
 function MessageBubbleWithMentions({
   mentions,

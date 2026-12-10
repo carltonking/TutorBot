@@ -1,7 +1,12 @@
 import type { MessageBlock } from "@rakazo/contracts";
-import { AGENT_IMPORT_ASK_ACTION_ID, QUIZ_EXPLAIN_FIRST_ACTION_ID } from "@rakazo/contracts";
+import {
+  AGENT_IMPORT_ASK_ACTION_ID,
+  codeEditorBlockMarkdown,
+  QUIZ_EXPLAIN_FIRST_ACTION_ID,
+} from "@rakazo/contracts";
 import { isRetiredImportSetup, isToolActivityBlock } from "@rakazo/core";
 import { MAX_QUOTABLE_SOURCE_LENGTH, visibleTextFromMarkdown } from "@rakazo/core/message-quote";
+import type { MobileMessage } from "../api/mobile-types";
 
 export function isCenteredAgentEvent(blocks: readonly MessageBlock[]): boolean {
   return blocks.some(
@@ -217,4 +222,15 @@ export function hasQuotableText(
         : !HIDING_MARKUP.test(block.text) && VISIBLE_LINE.test(block.text);
   }
   return visible || quotableMessageSegments(role, blocks).length > 0;
+}
+
+/** The app has no code editor, so a code editor card reads as its task and a code block. */
+export function withCodeEditorsAsText(message: MobileMessage): MobileMessage {
+  if (!message.blocks.some((block) => block.kind === "code_editor")) return message;
+  return {
+    ...message,
+    blocks: message.blocks.map((block) =>
+      block.kind === "code_editor" ? { kind: "text", text: codeEditorBlockMarkdown(block) } : block,
+    ),
+  };
 }

@@ -9,6 +9,7 @@ import {
   pageReply,
   resolveComposerSendPlan,
 } from "@rakazo/core";
+import { bestEffort } from "@rakazo/logging/best-effort";
 import { useNavigation, useRouter } from "expo-router";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -365,7 +366,8 @@ export function useThreadSend({
     });
     markCaughtUp();
     // The message is saved; a failed refresh is caught up by live events.
-    if (isCurrentTarget(targetBotId, targetGroupId)) await refresh().catch(() => {});
+    if (isCurrentTarget(targetBotId, targetGroupId))
+      await bestEffort("refresh after reply", refresh());
   }
 
   return {
