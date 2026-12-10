@@ -5,6 +5,7 @@ import {
   assignmentSyncCostNote,
   cronRunsPerDay,
   isAssignmentSyncRoutine,
+  measuredSyncRunCost,
   noteAssignmentSyncCost,
 } from "../../assignments/assignment-sync.js";
 import {
@@ -353,7 +354,13 @@ export async function withSyncCost<T extends object>(ctx: RunContext, result: T)
     where: { id: saved.routineId, botId: ctx.bot.id, active: true },
     select: { crons: true, timezone: true, spaceId: true, userId: true },
   });
-  const costNote = routine && assignmentSyncCostNote(routine.crons, routine.timezone);
+  if (!routine || !assignmentSyncCostNote(routine.crons, routine.timezone)) return result;
+  const costNote = assignmentSyncCostNote(
+    routine.crons,
+    routine.timezone,
+    new Date(),
+    await measuredSyncRunCost(ctx.deps.prisma, saved.routineId),
+  );
   if (!costNote) return result;
   // Heard here, so the next scheduled run doesn't tell it again.
   await noteAssignmentSyncCost(

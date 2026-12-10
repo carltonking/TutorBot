@@ -21,12 +21,14 @@ import {
   ASSIGNMENT_SYNC_DEFAULT_RUNS_PER_DAY,
   ASSIGNMENT_SYNC_ROUTINE_NAME,
   ASSIGNMENT_SYNC_ROUTINE_PROMPT,
+  ASSIGNMENT_SYNC_RUN_COST_USD,
   assignmentPlatformName,
   assignmentSyncDailyCost,
   assignmentSyncScheduleCostPrompt,
   isOneShotRoutineCron,
   nextCronDate,
   syncSiteFor,
+  withoutLinkSecrets,
 } from "@rakazo/core";
 import type { AssignmentOwner, AssignmentSiteRef, PrismaClient, StoredSyncSite } from "@rakazo/db";
 import {
@@ -133,10 +135,43 @@ export function assignmentSyncCostNote(
   crons: readonly string[],
   timezone: string,
   from = new Date(),
+  runCostUsd = ASSIGNMENT_SYNC_RUN_COST_USD,
 ): string | undefined {
   const runs = cronRunsPerDay(crons, timezone, from);
   if (runs <= ASSIGNMENT_SYNC_DEFAULT_RUNS_PER_DAY) return undefined;
-  return `This runs the assignment sync about ${runs} times a day, about ${assignmentSyncDailyCost(runs)} of model usage a day (every 2 hours is about ${assignmentSyncDailyCost(ASSIGNMENT_SYNC_DEFAULT_RUNS_PER_DAY)}). Tell the learner this daily cost when you confirm the change.`;
+  return `This runs the assignment sync about ${runs} times a day, about ${assignmentSyncDailyCost(runs, runCostUsd)} of model usage a day (every 2 hours is about ${assignmentSyncDailyCost(ASSIGNMENT_SYNC_DEFAULT_RUNS_PER_DAY, runCostUsd)}). Tell the learner this daily cost when you confirm the change.`;
+}
+
+/** The completed runs of the routine whose recorded usage gives its measured cost. */
+const MEASURED_RUNS = 10;
+
+/**
+ * What one run of the sync routine costs, measured: the median model cost recorded for its last
+ * completed runs. The constant until a run has recorded usage.
+ */
+export async function measuredSyncRunCost(
+  prisma: Pick<PrismaClient, "run" | "usageRecord">,
+  routineId: string,
+): Promise<number> {
+  const runs = await prisma.run.findMany({
+    where: { routineId, status: "completed" },
+    orderBy: { createdAt: "desc" },
+    take: MEASURED_RUNS,
+    select: { id: true },
+  });
+  if (!runs.length) return ASSIGNMENT_SYNC_RUN_COST_USD;
+  const records = await prisma.usageRecord.findMany({
+    where: { runId: { in: runs.map((run) => run.id) }, costUsd: { not: null } },
+    select: { runId: true, costUsd: true },
+  });
+  const perRun = new Map<string, number>();
+  for (const record of records)
+    if (record.runId)
+      perRun.set(record.runId, (perRun.get(record.runId) ?? 0) + (record.costUsd ?? 0));
+  const costs = [...perRun.values()].filter((cost) => cost > 0).sort((a, b) => a - b);
+  if (!costs.length) return ASSIGNMENT_SYNC_RUN_COST_USD;
+  const middle = Math.floor(costs.length / 2);
+  return costs.length % 2 ? costs[middle]! : (costs[middle - 1]! + costs[middle]!) / 2;
 }
 
 /**
@@ -161,16 +196,16 @@ export async function noteAssignmentSyncCost(
  * schedule tool gave costs. Empty otherwise.
  */
 export async function assignmentSyncCostReminder(
-  tx: Pick<PrismaClient, "assignmentSync">,
+  tx: Pick<PrismaClient, "assignmentSync" | "run" | "usageRecord">,
   owner: AssignmentOwner,
-  routine: { crons: readonly string[]; timezone: string },
+  routine: { id: string; crons: readonly string[]; timezone: string },
   from = new Date(),
 ): Promise<string> {
   const runs = cronRunsPerDay(routine.crons, routine.timezone, from);
   if (runs <= ASSIGNMENT_SYNC_DEFAULT_RUNS_PER_DAY) return "";
   if ((await getAssignmentSync(tx, owner))?.costNotedRuns === runs) return "";
   await noteAssignmentSyncCost(tx, owner, runs);
-  return assignmentSyncScheduleCostPrompt(runs);
+  return assignmentSyncScheduleCostPrompt(runs, await measuredSyncRunCost(tx, routine.id));
 }
 
 /**
@@ -365,7 +400,7 @@ export function assignmentView(row: AssignmentRow): Assignment {
     completed: row.done || isCompletedAssignmentStatus(status),
     score: row.score,
     points: row.points,
-    url: row.url,
+    url: row.url && withoutLinkSecrets(row.url),
     firstSeenAt: row.firstSeenAt.toISOString(),
     lastSeenAt: row.lastSeenAt.toISOString(),
     lastSyncedAt: row.lastSyncedAt.toISOString(),

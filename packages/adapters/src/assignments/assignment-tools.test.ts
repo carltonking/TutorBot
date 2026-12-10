@@ -28,6 +28,7 @@ function fakeDeps() {
     assignmentSync: {
       findUnique: vi.fn().mockResolvedValue(null),
       upsert: vi.fn().mockResolvedValue({}),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     vaultCredential: { findMany: vi.fn().mockResolvedValue([]) },
     spaceSettingOverride: { findUnique: vi.fn().mockResolvedValue(null) },
@@ -257,7 +258,7 @@ function syncingDeps(
   };
   prisma.assignmentSync.findUnique.mockImplementation(async () => row);
   prisma.assignmentSync.upsert.mockImplementation(write);
-  Object.assign(prisma.assignmentSync, { update: vi.fn(write) });
+  Object.assign(prisma.assignmentSync, { update: vi.fn(write), updateMany: vi.fn(write) });
   prisma.vaultCredential.findMany.mockResolvedValue(
     saved.map((site) => ({
       auth: { type: "login" },
@@ -286,12 +287,15 @@ describe("ending a sync", () => {
     expect(row()).toMatchObject({ state: "running" });
   });
 
-  it("reports a sync that read Gradescope but not the saved Brightspace as partial, given why", async () => {
+  it("sends a report with a reason back once, then takes it as partial", async () => {
     const { deps, row } = syncingDeps();
     await saveAssignmentsFromPage(deps, run, { url: "https://www.gradescope.com/courses/1" }, [
       item,
     ]);
     const reason = "Brightspace was down.";
+    expect(await reportAssignmentSync(deps, run, { outcome: "done", reason })).toMatchObject({
+      error: SITES_LEFT,
+    });
     const result = await reportAssignmentSync(deps, run, { outcome: "done", reason });
     expect(result).toEqual({ ok: true, state: "partial", not_synced: ["lms.example.edu"] });
     expect(row()).toMatchObject({
@@ -348,6 +352,44 @@ describe("ending a sync", () => {
       });
     },
   );
+
+  it("counts a saved Cengage login as read when its course opened on WebAssign", async () => {
+    const { deps } = syncingDeps([
+      { platform: "cengage", url: "https://account.cengage.com/login" },
+    ]);
+    const list = "https://www.webassign.net/web/Student/Assignment-Responses/last?dep=1";
+    await saveAssignmentsFromPage(deps, run, { url: list }, [{ ...item, url: list }]);
+    expect(await reportAssignmentSync(deps, run, { outcome: "done" })).toEqual({
+      ok: true,
+      state: "done",
+    });
+  });
+
+  it("counts a course read when its list was found empty, though its old work is not on it", async () => {
+    const { deps, prisma } = syncingDeps();
+    const list = "https://lms.example.edu/d2l/lms/dropbox/user/folders_list.d2l?ou=5";
+    prisma.assignment.findMany.mockImplementation(async (args: { where: object }) =>
+      "lastSeenAt" in args.where
+        ? [
+            {
+              courseId: "c5",
+              platform: "brightspace",
+              url: "https://lms.example.edu/d2l/lms/dropbox/user/folder_submit_files.d2l?db=9&ou=5",
+              listKey: null,
+              lastSeenAt: new Date(Date.now() - 7 * 24 * 60 * 60_000),
+              course: { name: "Urban Environment" },
+            },
+          ]
+        : [],
+    );
+    const empty = `<a class="d2l-navigation-s-link" href="/d2l/home/5">Urban Environment</a>
+      <table summary="List of assignments for this course"></table>`;
+    await syncAssignmentsFromHtml(deps, run, { url: list, html: empty }, "UTC");
+    expect(await reportAssignmentSync(deps, run, { outcome: "done" })).toEqual({
+      ok: true,
+      state: "done",
+    });
+  });
 
   it("does not count a sign-in page as reading its site, and names the saved login to fill", async () => {
     const { deps, row } = syncingDeps([
@@ -415,6 +457,7 @@ describe("ending a sync", () => {
 
   it("reports a sync that read no site as failed, whatever the bot says", async () => {
     const { deps, row } = syncingDeps();
+    await reportAssignmentSync(deps, run, { outcome: "done", reason: "All good." });
     const result = await reportAssignmentSync(deps, run, { outcome: "done", reason: "All good." });
     expect(result).toEqual({ ok: true, state: "failed" });
     expect(row()).toMatchObject({ state: "failed", reason: null });

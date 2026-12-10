@@ -137,8 +137,12 @@ postgres("class updates (PostgreSQL)", () => {
       catchUp: () => runAsTenant(owner, () => sendMissedReminders(deps, owner)),
       sync: (readings: AssignmentReading[], at?: Date) =>
         runAsTenant(owner, () => saveAssignmentReadings(prisma, owner, readings, at)),
-      /** A finished sync that started at `startedAt` and read these platforms. */
-      finishSync: (startedAt: Date, platforms: string[] = ["gradescope"]) =>
+      /** A finished sync that started at `startedAt` and read these platforms and lists. */
+      finishSync: (
+        startedAt: Date,
+        platforms: string[] = ["gradescope"],
+        lists: { key: string; complete: boolean }[] = [],
+      ) =>
         system(async () => {
           const row = {
             state: "done",
@@ -148,6 +152,7 @@ postgres("class updates (PostgreSQL)", () => {
               platform,
               lastSyncedAt: startedAt.toISOString(),
             })),
+            lists: lists.map((list) => ({ ...list, readAt: startedAt.toISOString() })),
           };
           await prisma.assignmentSync.upsert({
             where: { spaceId_userId: owner },
@@ -387,13 +392,15 @@ postgres("class updates (PostgreSQL)", () => {
   it("reports work gone from its list once, after two reads of the list leave it out", async () => {
     const s = await student();
     const tutor = await s.tutor("Calculus Tutor", calcBrief);
-    const lab = reading({ externalId: "lab", title: "Lab 2" });
-    await s.sync([reading(), lab], new Date("2026-12-07T13:00:00.000Z"));
-    await s.finishSync(new Date("2026-12-07T13:00:00.000Z"));
+    const listKey = "gradescope.com/courses/1";
+    const whole = [{ key: listKey, complete: true }];
+    const lab = reading({ externalId: "lab", title: "Lab 2", listKey });
+    await s.sync([reading({ listKey }), lab], new Date("2026-12-07T13:00:00.000Z"));
+    await s.finishSync(new Date("2026-12-07T13:00:00.000Z"), ["gradescope"], whole);
     await s.announce();
     const readWithoutLab = async (at: string, platforms?: string[]) => {
-      if (platforms?.length !== 0) await s.sync([reading()], new Date(at));
-      await s.finishSync(new Date(at), platforms);
+      if (platforms?.length !== 0) await s.sync([reading({ listKey })], new Date(at));
+      await s.finishSync(new Date(at), platforms, platforms?.length === 0 ? [] : whole);
       await s.announce();
     };
     // A sync that could not read Gradescope says nothing about what it lists.
@@ -406,6 +413,51 @@ postgres("class updates (PostgreSQL)", () => {
       "Updates in Calculus II:\n- No longer listed: Lab 2",
     ]);
     expect(s.cancelled).toContain(`assignments.reminder:${await s.assignmentId("Lab 2")}:1d`);
+    // Back on its list: listed again, not new.
+    await s.sync([reading({ listKey }), lab], new Date("2026-12-07T15:00:00.000Z"));
+    await s.finishSync(new Date("2026-12-07T15:00:00.000Z"), ["gradescope"], whole);
+    await s.announce();
+    expect((await s.texts(tutor.thread!.id)).at(-1)).toMatch(
+      /^Updates in Calculus II:\n- Listed again: Lab 2, due /,
+    );
+  });
+
+  // The judge's reproduction: a course keeps homework and quizzes on separate lists, and a list
+  // can run to a second page. Reading one list, or the first page, says nothing of the rest.
+  it("never reports work gone from a list the sync did not read whole", async () => {
+    const s = await student();
+    const tutor = await s.tutor("CS Tutor", "Tutor for CSCI-UA 101 Intro to Computer Science.");
+    const dropbox = "lms.example.edu/d2l/lms/dropbox/user/folders_list.d2l?ou=1";
+    const quizzes = "lms.example.edu/d2l/lms/quizzing/user/quizzes_list.d2l?ou=1";
+    const item = (title: string, listKey: string) =>
+      reading({
+        platform: "brightspace",
+        externalId: title,
+        courseName: "Intro to Computer Science",
+        courseCode: "CSCI-UA 101",
+        title,
+        listKey,
+      });
+    const read = async (at: string, items: AssignmentReading[], lists: string[], whole = true) => {
+      await s.sync(items, new Date(at));
+      await s.finishSync(
+        new Date(at),
+        ["brightspace"],
+        lists.map((key) => ({ key, complete: whole })),
+      );
+      await s.announce();
+    };
+    const homework = [item("Homework 1", dropbox), item("Homework 2", dropbox)];
+    await read("2026-12-07T13:00:00.000Z", [...homework, item("Quiz10", quizzes)], [dropbox]);
+    // Two syncs read only the homework list.
+    await read("2026-12-07T13:30:00.000Z", homework, [dropbox]);
+    await read("2026-12-07T14:00:00.000Z", homework, [dropbox]);
+    // Page 1 of a two-page homework list leaves Homework 3 out, twice.
+    await read("2026-12-07T14:30:00.000Z", [...homework, item("Homework 3", dropbox)], [dropbox]);
+    await read("2026-12-07T15:00:00.000Z", homework, [dropbox], false);
+    await read("2026-12-07T15:30:00.000Z", homework, [dropbox], false);
+    const texts = (await s.texts(tutor.thread!.id)).slice(1);
+    expect(texts.join("\n")).not.toMatch(/No longer listed|Listed again/);
   });
 
   it("catches up reminders that came due late in one message, dropping finished work", async () => {
@@ -461,7 +513,7 @@ postgres("class updates (PostgreSQL)", () => {
     await s.sync([reading({ status: "missing" })]);
     await s.announce();
     expect(await s.texts(tutor.thread!.id)).toEqual([
-      "Updates in Calculus II:\n- Marked missing: Problem Set 5",
+      "Updates in Calculus II:\n- Marked missing: Problem Set 5, due Fri, Dec 11, 2:00 PM",
     ]);
   });
 

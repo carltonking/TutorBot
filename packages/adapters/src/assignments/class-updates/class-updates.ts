@@ -138,22 +138,17 @@ function storedNotice(assignment: Assignment): ClassNotice | undefined {
 }
 
 /**
- * Whether each open assignment is still on its course's list. The last finished sync read the
- * list when it saved one of the assignment's course mates from the same platform, on a site it
- * read; an assignment that read left out is unlisted from that sync on, and gone once a later
- * sync's read leaves it out too. A site the sync could not read decides nothing.
+ * Whether each open assignment is still on its list. The last finished sync read the list only
+ * when a reader read the very list the assignment was last saved from, whole: one page with
+ * nothing after it. An assignment that read left out is unlisted from that sync on, and gone once
+ * a later sync's whole read leaves it out too. Another list of the same course (its quizzes beside
+ * its homework), part of a list, a page the bot read itself or a site not read decides nothing.
  */
 function listings(
   state: ClassUpdateState,
 ): Map<string, { unlistedAt: Date | null; gone: boolean }> {
   const result = new Map<string, { unlistedAt: Date | null; gone: boolean }>();
   const sync = state.lastSync;
-  const latest = new Map<string, number>();
-  const group = (assignment: Assignment) => `${assignment.courseId}\n${assignment.platform}`;
-  for (const assignment of state.assignments) {
-    const key = group(assignment);
-    latest.set(key, Math.max(latest.get(key) ?? 0, assignment.lastSeenAt.getTime()));
-  }
   for (const assignment of state.assignments) {
     const notice = assignment.notice;
     const kept = { unlistedAt: notice?.unlistedAt ?? null, gone: notice?.listed === false };
@@ -161,9 +156,7 @@ function listings(
       result.set(assignment.id, kept);
       continue;
     }
-    const listRead =
-      sync.platforms.has(assignment.platform) &&
-      (latest.get(group(assignment)) ?? 0) >= sync.startedAt.getTime();
+    const listRead = assignment.listKey !== null && sync.lists.has(assignment.listKey);
     const seen = assignment.lastSeenAt >= sync.startedAt;
     if (seen) result.set(assignment.id, { unlistedAt: null, gone: false });
     else if (!listRead || !isOpenWork(assignment)) result.set(assignment.id, kept);

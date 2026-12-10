@@ -2,13 +2,19 @@ import { AssignmentStatus, AssignmentType } from "@rakazo/contracts";
 import type { AssignmentReading } from "@rakazo/core";
 import {
   assignmentDeepLink,
+  assignmentListKey,
   assignmentTypeFromTitle,
   cleanAssignmentLink,
   courseCodeIn,
   platformForPage,
   syncSiteFor,
 } from "@rakazo/core";
-import type { AssignmentOwner, AssignmentSiteRef, PrismaClient } from "@rakazo/db";
+import type {
+  AssignmentOwner,
+  AssignmentSiteRef,
+  CourseUpdateReading,
+  PrismaClient,
+} from "@rakazo/db";
 import {
   assignmentSyncCoverage,
   finishAssignmentSync,
@@ -19,12 +25,14 @@ import {
   recordAssignmentSiteRead,
   reportJsonColumnOnce,
   saveAssignmentReadings,
+  saveCourseUpdateReadings,
   siteFullyRead,
   startAssignmentSync,
 } from "@rakazo/db";
 import { z } from "zod";
 import { loadSchoolSites, schoolSiteRefs } from "./assignment-sync.js";
 import type { ClassUpdateHooks } from "./class-updates/class-updates.js";
+import type { CourseUpdatePost } from "./platforms/announcements/announcements.js";
 import { readAssignmentPage } from "./platforms/assignment-page.js";
 import { isSignInPage, loginsForPage, signInHint, unreadSiteHints } from "./sync-coverage.js";
 
@@ -35,6 +43,7 @@ export interface AssignmentToolDeps {
     | "assignment"
     | "assignmentCourse"
     | "assignmentSync"
+    | "courseUpdate"
     | "vaultCredential"
     | "spaceSettingOverride"
     | "$transaction"
@@ -132,16 +141,27 @@ async function claimSync(deps: AssignmentToolDeps, run: AssignmentSyncRun) {
   await startAssignmentSync(deps.prisma, run.owner, run.runId);
 }
 
-/** The run read this site, so it counts toward what the sync covered. */
+/**
+ * The run read this site, so it counts toward what the sync covered, and the list page it read
+ * there, whole or not, so the courses it covers count as read and the work a whole list leaves out
+ * as no longer listed.
+ */
 async function siteRead(
   deps: AssignmentToolDeps,
   run: AssignmentSyncRun,
   site: AssignmentSiteRef | undefined,
+  list?: { key: string | undefined; complete: boolean },
 ) {
   if (!site) return;
   await claimSync(deps, run);
   try {
-    await recordAssignmentSiteRead(deps.prisma, run.owner, site);
+    await recordAssignmentSiteRead(
+      deps.prisma,
+      run.owner,
+      site,
+      new Date(),
+      list?.key ? { key: list.key, complete: list.complete } : undefined,
+    );
   } catch (error) {
     // The report then falls back to the bot's own outcome.
     if (!(error instanceof JsonColumnMismatchError)) throw error;
@@ -198,9 +218,14 @@ export async function saveAssignmentsFromPage(
   }
   const site = platformForPage(page.url, sites);
   if (!site) return { error: NOT_A_SCHOOL_SITE };
-  const { readings, rejected } = readingsFromItems(items, site);
+  const listKey = assignmentListKey(page.url);
+  const read = readingsFromItems(items, site);
+  const { rejected } = read;
+  // The bot may have read only part of the page, so its save never says the list is whole.
+  const readings = read.readings.map((reading) => (listKey ? { ...reading, listKey } : reading));
   const saved = await save(deps, run, readings);
-  if (readings.length) await siteRead(deps, run, syncSiteFor(page.url, sites));
+  if (readings.length)
+    await siteRead(deps, run, syncSiteFor(page.url, sites), { key: listKey, complete: false });
   return { ...saved, ...(rejected.length ? { rejected } : {}) };
 }
 
@@ -253,13 +278,27 @@ export async function syncAssignmentsFromHtml(
     ? signInHint(await loginsForPage(deps.prisma, run.owner, page.url, sites))
     : undefined;
   if (!result) return { error: signIn ?? NO_READER };
+  if (result.updates) {
+    const posts = await saveReadPosts(deps, run, result.updates, site);
+    return {
+      platform: result.platform,
+      ...posts,
+      ...(result.warnings.length ? { warnings: result.warnings } : {}),
+    };
+  }
+  const listKey = assignmentListKey(page.url);
   const readings = result.readings.map((reading) => {
     const url = reading.url ? assignmentDeepLink(reading.url, site.host) : undefined;
-    return { ...reading, url };
+    return { ...reading, url, ...(listKey ? { listKey } : {}) };
   });
   const saved = readings.length ? await save(deps, run, readings) : { added: 0, updated: 0 };
-  // Only a list counts as reading the site: a sign-in, home or account page does not.
-  if (readings.length || result.listFound) await siteRead(deps, run, syncSiteFor(page.url, sites));
+  // Only a list counts as reading the site: a sign-in, home or account page does not. A list cut
+  // short by the page browser is not whole.
+  if (readings.length || result.listFound)
+    await siteRead(deps, run, syncSiteFor(page.url, sites), {
+      key: listKey,
+      complete: !!result.listComplete && !page.note,
+    });
   // The page browser's note, such as a page cut short: assignments after the cut were not read.
   const warnings = [
     ...(signIn && !readings.length ? [signIn] : []),
@@ -273,19 +312,74 @@ export async function syncAssignmentsFromHtml(
   };
 }
 
+/**
+ * Announcements a reader found on the page, saved like the bot's save_course_updates. An API
+ * list names its course only by id, so the post joins the saved course whose assignments link
+ * into that course.
+ */
+async function saveReadPosts(
+  deps: AssignmentToolDeps,
+  run: AssignmentSyncRun,
+  posts: readonly CourseUpdatePost[],
+  site: { platform: AssignmentReading["platform"]; host: string },
+) {
+  const courses = await deps.prisma.assignment.findMany({
+    where: { ...run.owner, url: { not: null } },
+    select: { url: true, course: { select: { name: true, code: true } } },
+  });
+  const courseFor = (ref: CourseUpdatePost["courseRef"]) => {
+    const pattern = ref?.canvasCourseId
+      ? new RegExp(`/courses/${ref.canvasCourseId}(?:/|$)`)
+      : ref?.orgUnitId
+        ? new RegExp(`[?&]ou=${ref.orgUnitId}(?:&|$)`)
+        : undefined;
+    return pattern && courses.find((row) => row.url && pattern.test(row.url))?.course;
+  };
+  const readings: CourseUpdateReading[] = posts.map(({ courseRef, body, ...post }) => {
+    const course = courseRef ? courseFor(courseRef) : undefined;
+    const url = post.url ? assignmentDeepLink(post.url, site.host) : undefined;
+    return {
+      ...post,
+      ...(course ? { courseName: course.name, courseCode: course.code ?? undefined } : {}),
+      platform: site.platform,
+      url,
+      ...(body ? { body } : {}),
+    };
+  });
+  const { saved, unknownCourses } = await saveCourseUpdateReadings(
+    deps.prisma,
+    run.owner,
+    readings,
+  );
+  if (saved) await deps.classUpdates?.saved(run.owner);
+  return {
+    posts_saved: saved,
+    ...(unknownCourses.length
+      ? { not_saved: `Not on the dashboard yet, sync the course's assignments first.` }
+      : {}),
+  };
+}
+
 const ReportSchema = z.object({
   outcome: z.enum(["done", "failed", "needs_sign_in"]),
   reason: z.string().trim().max(300).optional(),
 });
 
 export const SITES_LEFT =
-  "Not every site was read whole this run. Read what is left below, then report again. For any you can't read, report done with a reason naming it and why.";
+  "Not every site was read whole this run. Read what is left below, then report again. For any you can't read, report again with a reason naming it and why.";
+
+/** Whether this run has not been sent back yet: the sync row was claimed when it started. */
+async function firstReportOfRun(deps: AssignmentToolDeps, run: AssignmentSyncRun) {
+  const row = await getAssignmentSync(deps.prisma, run.owner);
+  return !row?.bouncedAt || !row.startedAt || row.bouncedAt < row.startedAt;
+}
 
 /**
  * report_assignment_sync: how the sync ended, shown on the dashboard. The sites the run read
- * decide it (see finishAssignmentSyncCoverage); the bot's outcome only adds a sign-in wait. A
- * "done" that left sites or courses unread, with no reason, is sent back with where
- * each is, so a run never ends at a home or sign-in page it could have gone past.
+ * decide it (see finishAssignmentSyncCoverage); the bot's outcome only adds a sign-in wait. The
+ * first report of a run that left sites or courses unread, with a reason or not, is sent back once
+ * with where each is, so a run never ends at a home or sign-in page it could have gone past; the
+ * report after that is taken as it is.
  */
 export async function reportAssignmentSync(
   deps: AssignmentToolDeps,
@@ -300,10 +394,16 @@ export async function reportAssignmentSync(
   const expected = schoolSiteRefs(saved);
   let result: { state: string; not_synced?: string[] };
   try {
-    if (outcome === "done" && !reason) {
+    if (outcome !== "needs_sign_in" && (await firstReportOfRun(deps, run))) {
       const covered = await assignmentSyncCoverage(deps.prisma, run.owner, expected);
       const left = unreadSiteHints(covered.sites, covered.since, saved);
-      if (covered.state !== "done" && left.length) return { error: SITES_LEFT, left };
+      if (covered.state !== "done" && left.length) {
+        await deps.prisma.assignmentSync.updateMany({
+          where: run.owner,
+          data: { bouncedAt: new Date() },
+        });
+        return { error: SITES_LEFT, left };
+      }
     }
     const { state, sites, since } = await finishAssignmentSyncCoverage(deps.prisma, run.owner, {
       expected,
