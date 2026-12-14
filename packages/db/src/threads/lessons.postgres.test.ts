@@ -64,7 +64,11 @@ describePostgres("a course tutor's lessons (PostgreSQL)", () => {
     const again = await t.open("chapter 3 - limits ");
     expect(again).toMatchObject({ id: first.id, reused: true });
     expect(await listLessons(prisma, { spaceId, botId: t.botId, userId, open: true })).toEqual([
-      expect.objectContaining({ id: first.id, title: "Chapter 3: Limits", state: "working" }),
+      expect.objectContaining({
+        id: first.id,
+        title: "Chapter 3: Limits",
+        state: "waiting_on_learner",
+      }),
     ]);
   });
 

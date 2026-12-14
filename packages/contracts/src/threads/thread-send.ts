@@ -8,6 +8,8 @@ export const threadTarget = z
   .object({
     botId: Id.optional(),
     groupId: Id.optional(),
+    /** One of the bot's lessons instead of its own chat. */
+    lessonId: Id.optional(),
   })
   .superRefine((input, ctx) => {
     const hasBot = Boolean(input.botId);
@@ -18,6 +20,9 @@ export const threadTarget = z
         message: "Provide exactly one of botId or groupId",
         path: ["botId"],
       });
+    }
+    if (input.lessonId && !hasBot) {
+      ctx.addIssue({ code: "custom", message: "A lesson needs its botId", path: ["lessonId"] });
     }
   });
 

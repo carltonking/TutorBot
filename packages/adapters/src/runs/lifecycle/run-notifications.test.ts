@@ -11,6 +11,7 @@ const snoozing = vi.hoisted(() => new Set<string>());
 vi.mock("@rakazo/db", () => ({
   countUnreadInboxChats: async (_: unknown, { userId }: { userId: string }) =>
     userId === "user-1" ? 2 : 5,
+  isLessonThread: () => false,
   membersSnoozing: async (_: unknown, _threadId: string, userIds: string[]) =>
     new Set(userIds.filter((userId) => snoozing.has(userId))),
 }));

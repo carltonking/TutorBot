@@ -1357,6 +1357,8 @@ export interface NotificationMessage {
   runId?: string;
   /** Group chat that owns threadId, so a tap does not open the bot's direct thread. */
   groupId?: string;
+  /** Set when threadId is one of a course tutor's lessons, so a tap opens the lesson. */
+  lessonId?: string;
   /** Unread chats to show on the app icon, when the sender knows them. */
   badge?: number;
 }

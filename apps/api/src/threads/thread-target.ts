@@ -39,6 +39,7 @@ import {
   eligibleWaitingTextAnswer,
   findTextAnswerableAsks,
   IsolationError,
+  lessonsOf,
   loadMessageAuthor,
   lockSpaceGroup,
   requestTutorExplanationInTransaction,
@@ -65,8 +66,11 @@ export type ThreadTarget =
   | {
       kind: "bot";
       botId: string;
+      /** The bot's own chat, or the lesson's thread when `lessonId` is set. */
       threadId: string;
       bot: Awaited<ReturnType<ReturnType<typeof createRepos>["getBot"]>>;
+      /** One of a course tutor's lessons: everything else about the bot's chat applies to it. */
+      lessonId?: string;
     }
   | {
       kind: "group";
@@ -393,7 +397,7 @@ export function sendTargetBotIds(
 export async function resolveThreadTarget(
   prisma: PrismaClient,
   actor: Actor,
-  input: { botId?: string; groupId?: string },
+  input: { botId?: string; groupId?: string; lessonId?: string },
   options: { includeArchived?: boolean } = {},
 ): Promise<ThreadTarget> {
   const repos = createRepos(prisma);
@@ -401,6 +405,15 @@ export async function resolveThreadTarget(
   if (input.botId) {
     const bot = await repos.getBot(actor, input.botId, options);
     if (!bot.thread) throw new IsolationError();
+    if (input.lessonId) {
+      // A lesson is reachable by whoever can reach its tutor's chat, and only as that tutor's.
+      const lesson = await prisma.thread.findFirst({
+        where: { id: input.lessonId, spaceId: actor.spaceId, ...lessonsOf(bot.id) },
+        select: { id: true },
+      });
+      if (!lesson) throw new IsolationError();
+      return { kind: "bot", botId: bot.id, threadId: lesson.id, bot, lessonId: lesson.id };
+    }
     return {
       kind: "bot",
       botId: bot.id,

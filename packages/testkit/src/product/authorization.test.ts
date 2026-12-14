@@ -407,6 +407,11 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["botSections/remove", { sectionId: "missing-section" }],
       ["threads/get", { botId: "missing-bot" }],
       ["threads/get", { groupId: "missing-group" }],
+      ["lessons/list", {}],
+      ["lessons/get", { botId: "missing-bot", lessonId: "missing-lesson" }],
+      ["lessons/create", { botId: "missing-bot", title: "Chapter 3" }],
+      ["lessons/resolve", { botId: "missing-bot", lessonId: "missing-lesson" }],
+      ["lessons/reopen", { botId: "missing-bot", lessonId: "missing-lesson" }],
       ["threads/messages", { botId: "missing-bot", before: 1 }],
       ["threads/subscribe", { botId: "missing-bot", cursor: -1 }],
       ["threads/send", { botId: "missing-bot", text: "Nope" }],
@@ -859,6 +864,15 @@ describeWithDatabase("API authorization and resource isolation", () => {
       },
     });
 
+    const ownerLesson = await asSystem(handles.prisma).thread.create({
+      data: {
+        spaceId: ownerActor.spaceId,
+        userId: ownerActor.userId,
+        helperBotId: ownerBot.id,
+        kind: "lesson",
+      },
+    });
+
     const botIdCalls: Array<[string, unknown]> = [
       ["bots/get", { botId: ownerBot.id }],
       ["bots/duplicate", { botId: ownerBot.id }],
@@ -868,6 +882,13 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["bots/emailAddress", { botId: ownerBot.id }],
       ["bots/claimEmailAddress", { botId: ownerBot.id, name: "intruder-claim" }],
       ["threads/get", { botId: ownerBot.id }],
+      ["threads/get", { botId: ownerBot.id, lessonId: ownerLesson.id }],
+      ["threads/send", { botId: ownerBot.id, lessonId: ownerLesson.id, text: "intruder" }],
+      ["lessons/list", { botId: ownerBot.id }],
+      ["lessons/get", { botId: ownerBot.id, lessonId: ownerLesson.id }],
+      ["lessons/create", { botId: ownerBot.id, title: "Stolen lesson" }],
+      ["lessons/resolve", { botId: ownerBot.id, lessonId: ownerLesson.id }],
+      ["lessons/reopen", { botId: ownerBot.id, lessonId: ownerLesson.id }],
       ["threads/messages", { botId: ownerBot.id, before: 1 }],
       ["threads/subscribe", { botId: ownerBot.id, cursor: -1 }],
       ["threads/send", { botId: ownerBot.id, text: "intruder message" }],

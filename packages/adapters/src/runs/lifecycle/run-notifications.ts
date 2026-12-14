@@ -10,7 +10,7 @@ import {
   truncatePlainText,
 } from "@rakazo/core";
 import type { PrismaClient, ThreadEvents } from "@rakazo/db";
-import { countUnreadInboxChats, membersSnoozing } from "@rakazo/db";
+import { countUnreadInboxChats, isLessonThread, membersSnoozing } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
 import { notificationIdentity } from "../../notifications/notification-identity.js";
 import { messageBlocksText } from "../assembly/run-replies.prompt.js";
@@ -33,6 +33,7 @@ async function runNotice(
 ): Promise<{
   enabled: boolean;
   groupId: string | null;
+  lessonId?: string;
   bot?: { id: string; name: string; color: string; avatarSet: string };
 }> {
   // A routine carries its own notify setting, which decides on its failures.
@@ -48,13 +49,14 @@ async function runNotice(
     },
     select: {
       bot: { select: { id: true, name: true, color: true, avatarSet: true, notifyOnFinish: true } },
-      thread: { select: { groupId: true } },
+      thread: { select: { groupId: true, kind: true, helperBotId: true } },
     },
   });
   if (!source) return { enabled: false, groupId: null };
   return {
     enabled: routine ? routine.notify : Boolean(source.thread.groupId || source.bot.notifyOnFinish),
     groupId: source.thread.groupId,
+    ...(isLessonThread(source.thread) ? { lessonId: run.threadId } : {}),
     bot: source.bot,
   };
 }
@@ -107,7 +109,7 @@ export async function notifyRun(
   await deliverChatNotice(deps, {
     spaceId: run.spaceId,
     recipients,
-    message,
+    message: notice.lessonId ? { ...message, lessonId: notice.lessonId } : message,
     groupId: notice.groupId,
     bot: notice.bot,
     retryOnFailure: options.retryOnFailure,
@@ -297,6 +299,7 @@ export function publishChatAlert(
       botId: message.botId,
       threadId: message.threadId,
       ...(groupId ? { groupId } : {}),
+      ...(message.lessonId ? { lessonId: message.lessonId } : {}),
     }))().catch((error) => getLogger().error("chat alert publish", error));
 }
 

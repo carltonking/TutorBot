@@ -1,11 +1,6 @@
 import type { LessonDetail, LessonPlan, LessonState } from "@rakazo/contracts";
-import {
-  LessonPlanSchema,
-  LessonStateSchema,
-  MAX_OPEN_LESSONS,
-  normalizeLessonTitle,
-} from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
+import { LessonPlanSchema, MAX_OPEN_LESSONS, normalizeLessonTitle } from "@rakazo/contracts";
+import { ClientError, WORKING_RUN_STATUSES } from "@rakazo/core";
 import type { Prisma, PrismaClient } from "../database/client.js";
 import { readJsonColumn } from "../database/json-column.js";
 import { readStateFor, unreadFor } from "./thread-reads.js";
@@ -43,23 +38,33 @@ const lessonSelect = (userId: string) =>
     id: true,
     helperBotId: true,
     title: true,
-    lessonState: true,
     lessonPlan: true,
     resolvedAt: true,
     stateChangedAt: true,
     createdAt: true,
     reads: readStateFor(userId),
     messages: { orderBy: { seq: "desc" }, take: 1, select: { createdAt: true } },
+    ...workingRun,
   }) satisfies Prisma.ThreadSelect;
 
 type LessonRow = Prisma.ThreadGetPayload<{ select: ReturnType<typeof lessonSelect> }>;
 
+/** Selects whether the tutor has a turn under way in the lesson, which makes it working. */
+export const workingRun = {
+  runs: { where: { status: { in: [...WORKING_RUN_STATUSES] } }, take: 1, select: { id: true } },
+} satisfies Prisma.ThreadSelect;
+
+/**
+ * A lesson is done once resolved; otherwise working while the tutor has a turn under way in it,
+ * read from its runs so it is never stale, and waiting on the learner the rest of the time. The
+ * stored state records only the last open, finish or reopen.
+ */
 export function lessonStateOf(row: {
-  lessonState: string | null;
   resolvedAt: Date | null;
+  runs: ReadonlyArray<unknown>;
 }): LessonState {
   if (row.resolvedAt) return "done";
-  return LessonStateSchema.safeParse(row.lessonState).data ?? "waiting_on_learner";
+  return row.runs.length > 0 ? "working" : "waiting_on_learner";
 }
 
 export function lessonPlanOf(row: { id: string; lessonPlan: unknown }): LessonPlan {
@@ -87,15 +92,23 @@ function lessonDetail(row: LessonRow): LessonDetail {
   };
 }
 
-/** A tutor's lessons for one reader: open ones oldest first, or done ones newest first. */
+/**
+ * Lessons for one reader: open ones oldest first, or done ones newest first. Without a botId,
+ * the open lessons of every tutor in the Space that is not archived.
+ */
 export async function listLessons(
   prisma: PrismaClient,
-  input: { spaceId: string; botId: string; userId: string; open: boolean },
+  input: { spaceId: string; botId?: string; userId: string; open: boolean },
 ): Promise<LessonDetail[]> {
   const rows = await prisma.thread.findMany({
-    where: { spaceId: input.spaceId, ...lessonsOf(input.botId, input.open) },
+    where: {
+      spaceId: input.spaceId,
+      ...(input.botId
+        ? lessonsOf(input.botId, input.open)
+        : { kind: LESSON_THREAD_KIND, resolvedAt: null, helperBot: { archivedAt: null } }),
+    },
     orderBy: input.open ? { createdAt: "asc" } : { resolvedAt: "desc" },
-    take: input.open ? MAX_OPEN_LESSONS * 2 : 50,
+    ...(input.botId ? { take: input.open ? MAX_OPEN_LESSONS * 2 : 50 } : {}),
     select: lessonSelect(input.userId),
   });
   return rows.map(lessonDetail);
@@ -162,25 +175,6 @@ export async function openLessonInTransaction(
     select: { id: true },
   });
   return { id: lesson.id, title: input.title, courseChatId, reused: false };
-}
-
-/** Moves an open lesson to `state`; false when it is done or already there. */
-export async function setLessonState(
-  prisma: Pick<PrismaClient, "thread">,
-  threadId: string,
-  state: Exclude<LessonState, "done">,
-  now = new Date(),
-): Promise<boolean> {
-  const { count } = await prisma.thread.updateMany({
-    where: {
-      id: threadId,
-      kind: LESSON_THREAD_KIND,
-      resolvedAt: null,
-      OR: [{ lessonState: null }, { lessonState: { not: state } }],
-    },
-    data: { lessonState: state, stateChangedAt: now },
-  });
-  return count > 0;
 }
 
 export function saveLessonPlan(prisma: PrismaClient, threadId: string, plan: LessonPlan) {

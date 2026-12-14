@@ -283,6 +283,7 @@ function blockHistoryText(block: MessageBlock): string {
   if (block.kind === "file") {
     return `[file: ${block.name} (${block.mimeType}, ${block.size} bytes)]`;
   }
+  if (block.kind === "lesson") return `[lesson: ${block.title}]`;
   // Keep attribution on peer messages: without it a later turn cannot tell
   // which lines came from another bot rather than the user.
   if (block.kind === "bot_message_received") return `[from ${block.fromBotName}] ${block.text}`;

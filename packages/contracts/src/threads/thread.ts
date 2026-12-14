@@ -14,6 +14,8 @@ export const ChatAlertSchema = z.object({
   botId: Id,
   threadId: Id,
   groupId: Id.optional(),
+  /** Set when threadId is one of a course tutor's lessons, so opening the alert opens it. */
+  lessonId: Id.optional(),
 });
 export type ChatAlert = z.infer<typeof ChatAlertSchema>;
 

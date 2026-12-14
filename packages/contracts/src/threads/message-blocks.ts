@@ -438,6 +438,12 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     title: z.string().max(PAGE_TITLE_MAX_LENGTH),
   }),
   z.object({
+    /** A link to one of a course tutor's lessons, posted in its course chat. */
+    kind: z.literal("lesson"),
+    lessonId: Id,
+    title: z.string(),
+  }),
+  z.object({
     kind: z.literal("handoff"),
     fromBotId: Id,
     toBotId: Id,

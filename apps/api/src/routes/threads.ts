@@ -297,6 +297,9 @@ export function threadsRoutes(ctx: RouterContext) {
       }),
       clear: authed.threads.clear.handler(async ({ context, input }) => {
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);
+        // A lesson ends with finish or close, and clearing the course chat leaves it alone.
+        if (target.kind === "bot" && target.lessonId)
+          throw new ClientError("BAD_REQUEST", "A lesson cannot be cleared.");
         const contextBotId = target.kind === "bot" ? target.botId : target.memberBotIds[0];
         if (!contextBotId) throw new IsolationError();
         const { cancelledRunIds, historyCompactionGeneration, removedStorageKeys } =
