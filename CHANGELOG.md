@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.33] - 2026-12-14
+
+### Added
+
+- Course tutors teach in lessons: each lesson is its own chat under the tutor in the sidebar, with a short plan checklist at the top. Start one with New lesson, or ask the tutor to teach you something and it opens one. When a lesson ends, it posts a short summary in the course chat. Quick questions and class updates stay in the course chat.
+- Finished lessons are listed in the tutor's panel and can be reopened. A course can have 6 lessons open at once.
+- On mobile you can open, read and reply in a lesson and see its plan.
+
+### Changed
+
+- A tutor's question rules apply per chat, so a quiz waiting in one lesson does not hold another.
+
 ## [0.17.32] - 2026-12-10
 
 ### Added
