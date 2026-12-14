@@ -9,6 +9,8 @@ import { RoutineEditor } from "../routines/RoutineEditor";
 import type { RoutineList } from "../routines/RoutineList";
 import { CreateGroupForm, GroupSettings } from "../space/GroupPanel";
 import { BotSettings } from "./bots/bot-panel";
+import { FinishedLessons } from "./lessons/finished-lessons";
+import { lessonPath } from "./lessons/lesson-route";
 import { ResizableSidePanel } from "./resizable-side-panel";
 import type { Panel } from "./right-panel-state";
 import { firstThreadRoute } from "./use-shell-navigation";
@@ -156,6 +158,12 @@ export function ShellSidePanel({
               onViewChange={setPanel}
               onClose={() => setPanel(null)}
               computer={computerPanel}
+              lessons={
+                <FinishedLessons
+                  bot={active}
+                  onOpen={(lesson) => navigate(lessonPath(lesson.botId, lesson.id))}
+                />
+              }
               routines={routineList}
               focusModel={modelFocusRequest}
               onSave={async ({ computerMode, ...patch }) => {

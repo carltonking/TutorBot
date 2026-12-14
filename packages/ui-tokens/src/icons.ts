@@ -13,7 +13,13 @@ export const iconRoles = {
   check: { lucide: "check", sf: "checkmark", exact: "checkmark" },
   close: { lucide: "x", sf: "xmark", exact: "close" },
   document: { lucide: "file-text", sf: "doc", exact: "document" },
+  /** A course tutor's lesson, or a step in its plan, that is finished. */
+  done: { lucide: "circle-check-big", sf: "checkmark.circle" },
   forward: { lucide: "chevron-right", sf: "chevron.right", exact: "forward-chevron" },
+  /** A lesson the tutor is working on, or the plan step under way. */
+  inProgress: { lucide: "loader-circle", sf: "circle.dotted" },
+  /** A course tutor's lesson: a thread of its own beside the course chat. */
+  lesson: { lucide: "book-open", sf: "book" },
   more: { lucide: "ellipsis", sf: "ellipsis", exact: "more" },
   people: { lucide: "users", sf: "person.2", exact: "people" },
   person: { lucide: "circle-user", sf: "person.crop.circle", exact: "person" },
@@ -26,6 +32,24 @@ export const iconRoles = {
   server: { lucide: "globe", sf: "globe", exact: "globe" },
   sparkles: { lucide: "sparkles", sf: "sparkles", exact: "sparkles" },
   stop: { lucide: "square", sf: "stop.fill", exact: "stop" },
+  /** A lesson plan step still to do. */
+  todo: { lucide: "circle-dashed", sf: "circle.dashed" },
+  /** A lesson waiting on the learner's reply. */
+  yourTurn: { lucide: "message-circle", sf: "bubble.left" },
 } as const satisfies Record<string, { lucide: string; sf?: string; exact?: string }>;
 
 export type IconRole = keyof typeof iconRoles;
+
+/** The icon beside a lesson's title, by its state. */
+export const lessonStateIcon = {
+  working: "inProgress",
+  waiting_on_learner: "yourTurn",
+  done: "done",
+} as const satisfies Record<string, IconRole>;
+
+/** The icon beside a lesson plan step, by its status. */
+export const lessonStepIcon = {
+  todo: "todo",
+  doing: "inProgress",
+  done: "done",
+} as const satisfies Record<string, IconRole>;

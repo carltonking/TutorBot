@@ -3,6 +3,7 @@ import type { Bot, Group, ThreadSnapshot } from "@rakazo/contracts";
 import { MEETING_CALENDAR_RETURN_PARAM } from "@rakazo/contracts";
 import { BotAvatar, Button, cn, GroupAvatar } from "@rakazo/ui-web";
 import { Gift, Menu, Phone, Video } from "lucide-react";
+import type { ReactNode } from "react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useBilling } from "../../../components/billing/SubscriptionGate";
@@ -29,6 +30,9 @@ export function ChatHeader({
   onOpenNavigation,
   onTogglePanel,
   onCall,
+  lessonTitle,
+  lessonActions,
+  lessonPlan,
 }: {
   counselor?: Bot;
   onOpenCounselor?: (id: string) => void;
@@ -45,6 +49,12 @@ export function ChatHeader({
   onOpenNavigation: () => void;
   onTogglePanel: () => void;
   onCall: (bot: Bot) => void;
+  /** Set in one of the bot's lessons, whose title then names the chat. */
+  lessonTitle?: string;
+  /** New lesson in a course tutor's chat, or Finish and Reopen in one of its lessons. */
+  lessonActions?: ReactNode;
+  /** The open lesson's plan, under the chat's name. */
+  lessonPlan?: ReactNode;
 }) {
   const { t } = useLingui();
   const referral = useBilling().status?.referral;
@@ -53,7 +63,7 @@ export function ChatHeader({
   const counselorActive = counselor !== undefined && !inGroup && active?.id === counselor.id;
   const chatName = inGroup
     ? (activeGroup?.name ?? activeSnapshot?.groupName ?? t`Group`)
-    : active?.name;
+    : (lessonTitle ?? active?.name);
   const settingsButton =
     inGroup || active ? (
       <Button
@@ -138,6 +148,7 @@ export function ChatHeader({
         settingsButton
       )}
       <div className="flex items-center justify-self-end gap-2">
+        {lessonActions}
         {phoneCallsEnabled && !inGroup && active ? (
           <IconTooltip label={inCall ? t`Open call` : t`Call`}>
             <Button
@@ -171,6 +182,9 @@ export function ChatHeader({
           </IconTooltip>
         ) : null}
       </div>
+      {lessonPlan ? (
+        <div className="col-span-3 flex min-w-0 justify-center">{lessonPlan}</div>
+      ) : null}
       {referral ? (
         <InviteDialog referral={referral} open={inviteOpen} onOpenChange={setInviteOpen} />
       ) : null}

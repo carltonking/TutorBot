@@ -51,11 +51,16 @@ import type { createSpaceRpc } from "../../../lib/query/rpc";
 import { clearActiveThreadRuns, threadRunError } from "../../../lib/query/thread-events";
 import { errorText } from "../../../lib/query/user-error";
 import type { PendingAttachment } from "../chat/chat-shared";
+import { botThread } from "../lessons/lesson-route";
+import type { ActiveLesson } from "../use-active-chat";
 import type { useShellNavigation } from "../use-shell-navigation";
 
 type ThreadRefresh = RefObject<(id: string) => Promise<ThreadSnapshot>>;
 
-type RetryTarget = ({ botId: string; groupId?: never } | { groupId: string; botId?: never }) & {
+type RetryTarget = (
+  | { botId: string; lessonId?: string; groupId?: never }
+  | { groupId: string; botId?: never }
+) & {
   runId: string;
 };
 
@@ -71,6 +76,7 @@ export function useComposerActions({
   groupId,
   activeBotId,
   activeGroupId,
+  lesson: { id: lessonId, ref: activeLessonId },
   botsRef,
   bootstrapMe,
   activeSnapshot,
@@ -93,6 +99,8 @@ export function useComposerActions({
   groupId: string | undefined;
   activeBotId: RefObject<string | undefined>;
   activeGroupId: RefObject<string | undefined>;
+  /** One of the open bot's lessons, which the composer writes to instead of its own chat. */
+  lesson: ActiveLesson;
   botsRef: RefObject<Bot[]>;
   bootstrapMe: Me | null | undefined;
   activeSnapshot: ThreadSnapshot | null;
@@ -114,7 +122,7 @@ export function useComposerActions({
   const [replyQuote, setReplyQuote] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [pendingSends, setPendingSends] = useState<PendingSend[]>([]);
-  const activeThreadKey = inGroup ? groupId : activeId;
+  const activeThreadKey = inGroup ? groupId : (lessonId ?? activeId);
   // Reselecting the same chat starts a new selection.
   const chatSelection = useRef({ threadKey: activeThreadKey, inGroup });
   if (
@@ -167,8 +175,8 @@ export function useComposerActions({
   const focusPromptBotIdRef = useRef<string | null>(null);
 
   const activePendingAttachments = useMemo(
-    () => attachmentsForThread(pendingAttachments, inGroup ? groupId : activeId),
-    [activeId, groupId, inGroup, pendingAttachments],
+    () => attachmentsForThread(pendingAttachments, activeThreadKey),
+    [activeThreadKey, pendingAttachments],
   );
   // Keep the armed reply even when its parent leaves the loaded page: the
   // server resolves a paged-out target and degrades a deleted one to a plain
@@ -200,13 +208,16 @@ export function useComposerActions({
   const isActiveTarget = (target: RetryTarget) =>
     target.groupId !== undefined
       ? activeGroupId.current === target.groupId
-      : activeBotId.current === target.botId;
+      : activeBotId.current === target.botId && activeLessonId.current === target.lessonId;
   const queries = useSpaceQueries();
   const retrySave = useSave({
     save: (target: RetryTarget, client) => client.threads.retry(target),
     stale: (target) => [
       queries.threads.get.queryKey({
-        input: target.groupId !== undefined ? { groupId: target.groupId } : { botId: target.botId },
+        input:
+          target.groupId !== undefined
+            ? { groupId: target.groupId }
+            : botThread(target.botId, target.lessonId),
       }),
     ],
     onSaved: (_, target) => {
@@ -278,7 +289,7 @@ export function useComposerActions({
     clearReply();
     setAttachmentNotice(null);
     setSendError(null);
-  }, [activeId, clearReply, groupId, inGroup]);
+  }, [activeId, clearReply, groupId, inGroup, lessonId]);
 
   const answerMessage = useCallback(
     async (
@@ -290,10 +301,11 @@ export function useComposerActions({
     ) => {
       const botId = activeBotId.current;
       const groupId = activeGroupId.current;
+      const lesson = activeLessonId.current;
       if (!botId && !groupId) return;
       clearReadBoundary();
       await rpc.threads.answer({
-        ...(groupId ? { groupId } : { botId: botId! }),
+        ...(groupId ? { groupId } : botThread(botId!, lesson)),
         runId: message.runId ?? "",
         messageId: message.id,
         answer: text,
@@ -317,10 +329,11 @@ export function useComposerActions({
     async (message: ThreadMessage, text: string, options?: { explainFirst?: true }) => {
       const botId = activeBotId.current;
       const groupId = activeGroupId.current;
+      const lesson = activeLessonId.current;
       if (!botId && !groupId) return;
       clearReadBoundary();
       await rpc.threads.send({
-        ...(groupId ? { groupId } : { botId: botId! }),
+        ...(groupId ? { groupId } : botThread(botId!, lesson)),
         clientNonce: newClientId(),
         text,
         replyToMessageId: message.id,
@@ -341,10 +354,11 @@ export function useComposerActions({
     async (message: ThreadMessage, reaction: MessageReaction) => {
       const botId = activeBotId.current;
       const groupId = activeGroupId.current;
+      const lesson = activeLessonId.current;
       if (!botId && !groupId) return;
       try {
         const result = await rpc.threads.react({
-          ...(groupId ? { groupId } : { botId: botId! }),
+          ...(groupId ? { groupId } : botThread(botId!, lesson)),
           messageId: message.id,
           reaction,
           clientNonce: newClientId(),
@@ -371,7 +385,7 @@ export function useComposerActions({
   );
   const onAttachmentPick = useCallback(
     (files: FileList | readonly File[] | null) => {
-      const threadKey = activeGroupId.current ?? activeBotId.current;
+      const threadKey = activeGroupId.current ?? activeLessonId.current ?? activeBotId.current;
       if (!threadKey || !files?.length) return false;
       const ATTACHMENT_MAX_COUNT = attachmentMaxCount(bootstrapMe);
       const existing = attachmentsForThread(pendingAttachments, threadKey);
@@ -435,6 +449,7 @@ export function useComposerActions({
     ) => {
       const initialBotTarget = activeBotId.current;
       const initialGroupTarget = activeGroupId.current;
+      const lessonTarget = initialGroupTarget ? undefined : activeLessonId.current;
       if ((!initialBotTarget && !initialGroupTarget) || sending) return false;
       const selectionAtSend = chatSelection.current;
       const originStillOpen = () => chatSelection.current === selectionAtSend;
@@ -443,7 +458,7 @@ export function useComposerActions({
       // a re-pick of the same message still carries the armed one; a reply picked
       // after this point is for the next message.
       const { target: replyAtSend, quote: replyQuoteAtSend } = armedReply.current;
-      const originThreadKey = initialGroupTarget ?? initialBotTarget;
+      const originThreadKey = initialGroupTarget ?? lessonTarget ?? initialBotTarget;
       const attachments = attachmentsForThread(pendingAttachments, originThreadKey);
       const plan = resolveComposerSendPlan({
         text: draft,
@@ -517,7 +532,7 @@ export function useComposerActions({
         if (!plan.shouldSend) {
           if (plan.shouldRunRoutines) {
             await rpc.threads.sendWithRoutines({
-              ...(groupTarget ? { groupId: groupTarget } : { botId: botTarget! }),
+              ...(groupTarget ? { groupId: groupTarget } : botThread(botTarget!, lessonTarget)),
               clientNonce,
               routineIds: plan.routineIds,
             });
@@ -577,7 +592,7 @@ export function useComposerActions({
                   clientNonce: uploadNonce,
                 }
               : {
-                  botId: botTarget!,
+                  ...botThread(botTarget!, lessonTarget),
                   name: pending.file.name,
                   mimeType,
                   contentBase64,
@@ -588,7 +603,7 @@ export function useComposerActions({
           artifactIds.push(artifact.id);
         }
         const payload = {
-          ...(groupTarget ? { groupId: groupTarget } : { botId: botTarget! }),
+          ...(groupTarget ? { groupId: groupTarget } : botThread(botTarget!, lessonTarget)),
           clientNonce,
           imageHandling: imageHandling ?? "confirm",
           text: trimmed || undefined,
@@ -678,6 +693,7 @@ export function useComposerActions({
     try {
       const botTarget = activeBotId.current;
       const groupTarget = activeGroupId.current;
+      const lessonTarget = activeLessonId.current;
       if (groupTarget) {
         setSendError(null);
         try {
@@ -700,7 +716,7 @@ export function useComposerActions({
       if (!botTarget) return;
       setSendError(null);
       try {
-        await rpc.threads.stop({ botId: botTarget });
+        await rpc.threads.stop(botThread(botTarget, lessonTarget));
       } catch (error) {
         if (activeBotId.current === botTarget) {
           setSendError(errorText(error, t`Failed to stop`));
@@ -743,7 +759,7 @@ export function useComposerActions({
     const groupId = activeGroupId.current;
     if (!runId || sendingRef.current) return;
     if (groupId) retrySave.run({ groupId, runId });
-    else if (botId) retrySave.run({ botId, runId });
+    else if (botId) retrySave.run({ ...botThread(botId, activeLessonId.current), runId });
   }
 
   return {

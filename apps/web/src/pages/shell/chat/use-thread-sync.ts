@@ -46,6 +46,8 @@ import {
 } from "../../../lib/query/thread-events";
 import { useEventListener } from "../../../lib/use-event-listener";
 import type { ComputerState } from "../computers/use-computer";
+import { botThread, snapshotIsBotChat } from "../lessons/lesson-route";
+import type { ActiveLesson } from "../use-active-chat";
 import type { useBrowserNotifications } from "../use-browser-notifications";
 import type { ThreadState } from "./use-thread-state";
 
@@ -79,6 +81,7 @@ export function useThreadSync({
   activeGroup,
   activeBotId,
   activeGroupId,
+  lesson: { id: lessonId, ref: activeLessonId },
   botsRef,
   searchParamsRef,
   refreshBots,
@@ -98,6 +101,8 @@ export function useThreadSync({
   activeGroup: Group | undefined;
   activeBotId: RefObject<string | undefined>;
   activeGroupId: RefObject<string | undefined>;
+  /** One of the open bot's lessons, shown instead of its own chat. */
+  lesson: ActiveLesson;
   botsRef: RefObject<Bot[]>;
   searchParamsRef: RefObject<URLSearchParams>;
   refreshBots: (includeArchived?: boolean) => Promise<void>;
@@ -172,7 +177,7 @@ export function useThreadSync({
    * Each chat's last snapshot, so reopening it paints at once. The live load and
    * subscription still run and replace it, so it is only ever a first frame.
    */
-  function cachedThreadKey(target: { botId: string } | { groupId: string }) {
+  function cachedThreadKey(target: { botId: string; lessonId?: string } | { groupId: string }) {
     return queries.threads.get.queryKey({ input: target });
   }
 
@@ -184,13 +189,15 @@ export function useThreadSync({
     const readerEpoch = readerScrollEpoch.current;
     const botId = activeBotId.current;
     const groupId = activeGroupId.current;
+    const lesson = activeLessonId.current;
     const frame = window.requestAnimationFrame(() => {
       pendingSnaps.current.delete(frame);
       if (
         epoch !== historyEpoch.current ||
         readerEpoch !== readerScrollEpoch.current ||
         botId !== activeBotId.current ||
-        groupId !== activeGroupId.current
+        groupId !== activeGroupId.current ||
+        lesson !== activeLessonId.current
       )
         return;
       const element = messageScroll.current;
@@ -255,12 +262,15 @@ export function useThreadSync({
     markOnce("rk:renderer:thread-request-start");
     const epoch = historyEpoch.current;
     const request = ++threadRefreshEpoch.current;
+    // The bot's chat that is open now: its own, or one of its lessons.
+    const lesson = activeBotId.current === id ? activeLessonId.current : undefined;
     // Apply threads.get as soon as it returns so stop/takeover status is not held behind
     // routines/skills/screen fetches (progress can advance the cursor meanwhile).
-    const snap = await rpc.threads.get({ botId: id }, signal ? { signal } : undefined);
+    const snap = await rpc.threads.get(botThread(id, lesson), signal ? { signal } : undefined);
     markOnce("rk:renderer:thread-response");
     if (
       activeBotId.current !== id ||
+      activeLessonId.current !== lesson ||
       epoch !== historyEpoch.current ||
       request !== threadRefreshEpoch.current
     ) {
@@ -301,6 +311,7 @@ export function useThreadSync({
     ]).then(([routines, skills]) => {
       if (
         activeBotId.current !== id ||
+        activeLessonId.current !== lesson ||
         epoch !== historyEpoch.current ||
         request !== threadRefreshEpoch.current
       ) {
@@ -333,9 +344,10 @@ export function useThreadSync({
   async function loadOlderMessages() {
     const targetBotId = inGroup ? undefined : active?.id;
     const targetGroupId = inGroup ? groupId : undefined;
+    const targetLessonId = inGroup ? undefined : lessonId;
     const snapshotMatchesTarget = targetGroupId
       ? snapshot?.groupId === targetGroupId
-      : snapshot?.botId === targetBotId;
+      : snapshotIsBotChat(snapshot, active, targetLessonId);
     if (
       (!targetBotId && !targetGroupId) ||
       !snapshotMatchesTarget ||
@@ -355,11 +367,12 @@ export function useThreadSync({
     const stillCurrent = () =>
       epoch === historyEpoch.current &&
       activeBotId.current === targetBotId &&
-      activeGroupId.current === targetGroupId;
+      activeGroupId.current === targetGroupId &&
+      activeLessonId.current === targetLessonId;
     setLoadingOlder(true);
     try {
       const page = await rpc.threads.messages({
-        ...(targetGroupId ? { groupId: targetGroupId } : { botId: targetBotId! }),
+        ...(targetGroupId ? { groupId: targetGroupId } : botThread(targetBotId!, targetLessonId)),
         before,
       });
       if (!stillCurrent()) return;
@@ -388,15 +401,18 @@ export function useThreadSync({
     showCachedComputer(active.id);
     expandedHistoryThread.current = null;
     historyEpoch.current += 1;
-    const threadKey = cachedThreadKey({ botId: active.id });
+    const target = botThread(active.id, lessonId);
+    const threadKey = cachedThreadKey(target);
     const cachedThread = pendingJump
       ? undefined
       : (queryClient.getQueryData(threadKey) ??
-        (seed?.thread?.botId === active.id ? seed.thread : undefined));
+        (seed?.thread?.botId === active.id && !lessonId ? seed.thread : undefined));
     if (
       cachedThread &&
-      snapshotRef.current?.botId !== active.id &&
-      (active.threadStatus === undefined ||
+      !snapshotIsBotChat(snapshotRef.current, active, lessonId) &&
+      // The bot's status is its own chat's, so a lesson's cached snapshot is only a first frame.
+      (lessonId ||
+        active.threadStatus === undefined ||
         activeThreadRuns(cachedThread).some((run) => isRunWorking(run.status)) ===
           isRunWorking(active.threadStatus))
     )
@@ -411,18 +427,18 @@ export function useThreadSync({
         const primed = bootstrappedThread.current;
         bootstrappedThread.current = null;
         // Pending search jumps load the around-page separately; avoid replacing it with latest.
-        return primed?.botId === active.id
+        return primed?.botId === active.id && !lessonId
           ? primed
           : pendingJump
-            ? rpc.threads.get({ botId: active.id }, { signal: abort.signal })
+            ? rpc.threads.get(target, { signal: abort.signal })
             : refreshThread(active.id, abort.signal);
       },
-      loadHead: () => rpc.threads.head({ botId: active.id }, { signal: abort.signal }),
+      loadHead: () => rpc.threads.head(target, { signal: abort.signal }),
       refresh: () => refreshThread(active.id, abort.signal),
       currentSnapshot: () => snapshotRef.current,
       subscribe: (cursor, signal) =>
         openLogoAvatarActivityFeed(avatarSource, snapshotRef.current, cursor, signal, () =>
-          rpc.threads.subscribe({ botId: active.id, cursor }, { signal }),
+          rpc.threads.subscribe({ ...target, cursor }, { signal }),
         ),
       beforeEvent: (event) => {
         webLogoAvatarActivity.apply(avatarSource, event);
@@ -442,6 +458,11 @@ export function useThreadSync({
           undefined,
         );
         if (event.type === "thread.cleared") resetHistory();
+        if (lessonId && event.type === "lesson.updated") {
+          void queryClient.invalidateQueries({
+            queryKey: queries.lessons.get.queryKey({ input: { botId: active.id, lessonId } }),
+          });
+        }
         if (event.type === "bot.archived") {
           void refreshBots(true).catch(() => undefined);
         } else if (
@@ -488,9 +509,9 @@ export function useThreadSync({
       abort.abort();
       webLogoAvatarActivity.resetSource(avatarSource);
       const left = snapshotRef.current;
-      if (left?.botId === active.id && !left.groupId) queryClient.setQueryData(threadKey, left);
+      if (snapshotIsBotChat(left, active, lessonId)) queryClient.setQueryData(threadKey, left);
     };
-  }, [active?.id, markBotReadIfVisible, notifyBrowserForEvent, meId]);
+  }, [active?.id, lessonId, markBotReadIfVisible, notifyBrowserForEvent, meId]);
 
   useEffect(() => {
     if (!groupId || !activeGroup) return;

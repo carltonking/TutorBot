@@ -30,7 +30,9 @@ type ChatAlertOptions = {
   rpc: Pick<RpcClient, "notifications">;
   activeBotId: RefObject<string | undefined>;
   activeGroupId: RefObject<string | undefined>;
-  openChat: (chat: Pick<ChatAlert, "botId" | "groupId">) => void;
+  /** The open lesson, whose alerts its own thread stream shows instead. */
+  activeLessonId?: RefObject<string | undefined>;
+  openChat: (chat: Pick<ChatAlert, "botId" | "groupId" | "lessonId">) => void;
   /** The signed-in person, whose own messages never notify them. */
   meId: string | undefined;
   notificationSounds?: boolean;
@@ -94,6 +96,7 @@ export function useBrowserNotifications(
     rpc,
     activeBotId,
     activeGroupId,
+    activeLessonId,
     openChat,
     meId,
     groupsRef,
@@ -125,7 +128,9 @@ export function useBrowserNotifications(
       if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
       const isOpen = alert.groupId
         ? alert.groupId === activeGroupId.current
-        : !activeGroupId.current && alert.botId === activeBotId.current;
+        : !activeGroupId.current &&
+          alert.botId === activeBotId.current &&
+          alert.lessonId === activeLessonId?.current;
       const desktop = Boolean(desktopBridge());
       const playSound = desktop && soundEnabled.current && chatAlertNeedsAttention(alert.kind);
       // Leave the open chat to its thread stream, except for takeovers and opted-in sounds
@@ -210,8 +215,13 @@ export function useBrowserNotifications(
             ...(icon ? { icon } : {}),
             ...(desktopBridge() ? { silent: true } : {}),
           });
+          // A thread of the bot's other than its own chat is one of its lessons.
+          const lessonId =
+            !pending.groupId && pending.event.threadId !== currentBot.threadId
+              ? pending.event.threadId
+              : undefined;
           openChatOnClick(notification, shown.current, () =>
-            openChatRef.current({ botId: pending.botId, groupId: pending.groupId }),
+            openChatRef.current({ botId: pending.botId, groupId: pending.groupId, lessonId }),
           );
         },
       },

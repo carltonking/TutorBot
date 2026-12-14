@@ -307,6 +307,7 @@ function OpenChat() {
     inGroup: false,
     activeBotId: ref("bot-1"),
     activeGroupId: ref(undefined),
+    lesson: { id: undefined, ref: ref(undefined) },
     botsRef: ref([]),
     searchParamsRef: ref(new URLSearchParams()),
     refreshBots: async () => {},

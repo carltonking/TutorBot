@@ -1,7 +1,15 @@
 import { i18n } from "@lingui/core";
 import { plural, t } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { Bot, BotSection, Group, Me, Space, ThreadSnapshot } from "@rakazo/contracts";
+import type {
+  Bot,
+  BotSection,
+  Group,
+  LessonSummary,
+  Me,
+  Space,
+  ThreadSnapshot,
+} from "@rakazo/contracts";
 import {
   BotAvatar,
   Button,
@@ -27,6 +35,7 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
+import { Fragment } from "react";
 import { IconTooltip } from "../../../components/IconTooltip";
 import {
   compactRosterStatusLabel,
@@ -37,6 +46,8 @@ import type { BotsSidebarDensity } from "../../../lib/preferences/bots-sidebar-d
 import type { ChatMenuState } from "../chat/chat-context-menu";
 import { ChatMenu } from "../chat/chat-context-menu";
 import { useRedrawAtMidnight } from "../chat/use-redraw-at-midnight";
+import { lessonPath } from "../lessons/lesson-route";
+import { SidebarLessons } from "../lessons/sidebar-lessons";
 import type { RosterDropAction, RosterDropTarget } from "./roster-drop";
 import type { sidebarGroupsForSpaces } from "./space-sidebar";
 
@@ -66,6 +77,8 @@ export function SidebarRoster({
   chatMenu,
   reorderRosterBot,
   activeSnapshot,
+  lessonsByBot,
+  activeLessonId,
   mini = false,
 }: {
   sidebarGroups: ReturnType<
@@ -95,6 +108,10 @@ export function SidebarRoster({
   chatMenu: ChatMenuState;
   reorderRosterBot: (sourceId: string, targetId: string, groupBotIds: string[]) => void;
   activeSnapshot: ThreadSnapshot | null;
+  /** Each course tutor's open lessons, nested under its row. */
+  lessonsByBot?: ReadonlyMap<string, readonly LessonSummary[]>;
+  /** The open lesson, which is selected instead of its tutor. */
+  activeLessonId?: string;
   mini?: boolean;
 }) {
   useRedrawAtMidnight();
@@ -260,7 +277,10 @@ export function SidebarRoster({
             >
               {group.bots.map((item) => {
                 const selected =
-                  (item.kind === "bot" && !inGroup && active?.id === item.chat.id) ||
+                  (item.kind === "bot" &&
+                    !inGroup &&
+                    active?.id === item.chat.id &&
+                    !activeLessonId) ||
                   (item.kind === "group" && inGroup && activeGroup?.id === item.chat.id);
                 const compact = botsSidebarDensity === "compact";
                 const workStatusLabel =
@@ -540,69 +560,82 @@ export function SidebarRoster({
                   </ContextMenuTrigger>
                 );
                 return (
-                  <div
-                    key={`${item.kind}:${item.chat.id}`}
-                    className={`group/row relative min-w-0 ${group.counselor && !mini ? "mx-auto w-full max-w-36" : ""}`}
-                    style={{
-                      opacity: item.kind === "bot" && draggedBotId === item.chat.id ? 0.55 : 1,
-                    }}
-                  >
-                    <ChatMenu
-                      target={{ kind: item.kind, id: item.chat.id }}
-                      state={chatMenu}
-                      disabled={item.chat.spaceId !== bootstrapMe?.spaceId}
+                  <Fragment key={`${item.kind}:${item.chat.id}`}>
+                    <div
+                      className={`group/row relative min-w-0 ${group.counselor && !mini ? "mx-auto w-full max-w-36" : ""}`}
+                      style={{
+                        opacity: item.kind === "bot" && draggedBotId === item.chat.id ? 0.55 : 1,
+                      }}
                     >
-                      {mini ? (
-                        <Tooltip>
-                          <TooltipTrigger render={chatTrigger} />
-                          <TooltipContent
-                            side="inline-end"
-                            sideOffset={8}
-                            arrow={false}
-                            className="w-64 max-w-64 flex-col items-stretch gap-1 rounded-xl border border-border bg-popover px-3 py-2.5 text-popover-foreground shadow-md"
-                          >
-                            <span className="flex min-w-0 items-center gap-2">
-                              {item.kind === "bot" ? (
-                                <BotAvatar
-                                  avatarSet={item.chat.avatarSet}
-                                  color={item.chat.color}
-                                  identity={item.chat.id}
-                                  size={18}
-                                  status={item.chat.status}
-                                />
-                              ) : (
-                                <GroupAvatar members={groupMembers} size={18} />
-                              )}
-                              <span
-                                dir="auto"
-                                className="truncate text-body-sm font-medium text-foreground"
-                              >
-                                {item.chat.name}
+                      <ChatMenu
+                        target={{ kind: item.kind, id: item.chat.id }}
+                        state={chatMenu}
+                        disabled={item.chat.spaceId !== bootstrapMe?.spaceId}
+                      >
+                        {mini ? (
+                          <Tooltip>
+                            <TooltipTrigger render={chatTrigger} />
+                            <TooltipContent
+                              side="inline-end"
+                              sideOffset={8}
+                              arrow={false}
+                              className="w-64 max-w-64 flex-col items-stretch gap-1 rounded-xl border border-border bg-popover px-3 py-2.5 text-popover-foreground shadow-md"
+                            >
+                              <span className="flex min-w-0 items-center gap-2">
+                                {item.kind === "bot" ? (
+                                  <BotAvatar
+                                    avatarSet={item.chat.avatarSet}
+                                    color={item.chat.color}
+                                    identity={item.chat.id}
+                                    size={18}
+                                    status={item.chat.status}
+                                  />
+                                ) : (
+                                  <GroupAvatar members={groupMembers} size={18} />
+                                )}
+                                <span
+                                  dir="auto"
+                                  className="truncate text-body-sm font-medium text-foreground"
+                                >
+                                  {item.chat.name}
+                                </span>
                               </span>
-                            </span>
-                            {compactStatusLabel || previewLine ? (
-                              <span
-                                dir="auto"
-                                className={`line-clamp-2 text-body-sm ${
-                                  rowError
-                                    ? "text-destructive"
-                                    : workStatusLabel
-                                      ? "font-medium text-status-working"
-                                      : compactStatusLabel
-                                        ? "font-medium text-foreground"
-                                        : "text-muted-foreground"
-                                }`}
-                              >
-                                {compactStatusLabel ?? previewLine}
-                              </span>
-                            ) : null}
-                          </TooltipContent>
-                        </Tooltip>
-                      ) : (
-                        chatTrigger
-                      )}
-                    </ChatMenu>
-                  </div>
+                              {compactStatusLabel || previewLine ? (
+                                <span
+                                  dir="auto"
+                                  className={`line-clamp-2 text-body-sm ${
+                                    rowError
+                                      ? "text-destructive"
+                                      : workStatusLabel
+                                        ? "font-medium text-status-working"
+                                        : compactStatusLabel
+                                          ? "font-medium text-foreground"
+                                          : "text-muted-foreground"
+                                  }`}
+                                >
+                                  {compactStatusLabel ?? previewLine}
+                                </span>
+                              ) : null}
+                            </TooltipContent>
+                          </Tooltip>
+                        ) : (
+                          chatTrigger
+                        )}
+                      </ChatMenu>
+                    </div>
+                    {item.kind === "bot" && !mini && !tiles && lessonsByBot ? (
+                      <SidebarLessons
+                        lessons={lessonsByBot.get(item.chat.id) ?? []}
+                        activeLessonId={
+                          !inGroup && active?.id === item.chat.id ? activeLessonId : undefined
+                        }
+                        compact={compact}
+                        onOpen={(lesson) =>
+                          openSpaceChat(item.chat.spaceId, lessonPath(lesson.botId, lesson.id))
+                        }
+                      />
+                    ) : null}
+                  </Fragment>
                 );
               })}
             </CollapsibleContent>

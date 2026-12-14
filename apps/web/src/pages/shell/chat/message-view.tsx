@@ -55,6 +55,7 @@ import { useOpenPage } from "../../../lib/pages/pages";
 import type { createSpaceRpc } from "../../../lib/query/rpc";
 import type { ImportSetupTarget } from "../bots/import-setup-card";
 import { ImportSetupCard } from "../bots/import-setup-card";
+import { LessonLinkCard } from "../lessons/lesson-link-card";
 import { ReplyLine } from "./chat-context";
 import { FALLBACK_BOT_COLOR, previewMessageText } from "./chat-shared";
 import type { GalleryImage } from "./image-gallery";
@@ -527,6 +528,16 @@ export const MessageView = memo(function MessageView({
                 />
               </div>
             );
+          }
+          if (block.kind === "lesson") {
+            // The tutor that posted the link owns the lesson, even when a group shows it.
+            const lessonBotId =
+              message.botId ?? ("botId" in artifactTarget ? artifactTarget.botId : undefined);
+            return lessonBotId ? (
+              <div key={i} className="flex justify-start">
+                <LessonLinkCard block={block} botId={lessonBotId} />
+              </div>
+            ) : null;
           }
           if (block.kind === "page") {
             return (

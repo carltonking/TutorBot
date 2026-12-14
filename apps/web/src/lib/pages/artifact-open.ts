@@ -1,6 +1,7 @@
 import { rpc } from "../query/rpc";
 
-export type ArtifactTarget = { botId: string } | { groupId: string };
+/** A chat whose files these are: a bot's own chat or one of its lessons, or a group. */
+export type ArtifactTarget = { botId: string; lessonId?: string } | { groupId: string };
 
 export function decodeArtifactBase64(contentBase64: string): Uint8Array {
   const binary = atob(contentBase64);

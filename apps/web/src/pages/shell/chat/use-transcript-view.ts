@@ -11,6 +11,7 @@ import {
 import type { GroupAvatarMember } from "@rakazo/ui-web";
 import { useCallback, useMemo } from "react";
 import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
+import { snapshotIsBotChat } from "../lessons/lesson-route";
 import { FALLBACK_BOT_COLOR } from "./chat-shared";
 import { resolveTranscriptMemberName as groupTranscriptMemberName } from "./transcript-member-name";
 
@@ -21,6 +22,7 @@ export function useTranscriptView({
   groupId,
   active,
   activeGroup,
+  lessonId,
   bots,
   archivedBots,
   meId,
@@ -30,6 +32,8 @@ export function useTranscriptView({
   groupId: string | undefined;
   active: Bot | undefined;
   activeGroup: Group | undefined;
+  /** One of the open bot's lessons, shown instead of its own chat. */
+  lessonId?: string;
   bots: Bot[];
   archivedBots: Bot[];
   meId: string | undefined;
@@ -38,7 +42,7 @@ export function useTranscriptView({
     ? snapshot?.groupId === groupId
       ? snapshot
       : null
-    : snapshot?.botId === active?.id
+    : snapshotIsBotChat(snapshot, active, lessonId)
       ? snapshot
       : null;
   const currentRuns = activeThreadRuns(activeSnapshot);
@@ -56,8 +60,11 @@ export function useTranscriptView({
     [activeSnapshot?.messages],
   );
   const artifactTarget = useMemo<ArtifactTarget>(
-    () => (inGroup ? { groupId: groupId ?? "" } : { botId: active?.id ?? "" }),
-    [active?.id, groupId, inGroup],
+    () =>
+      inGroup
+        ? { groupId: groupId ?? "" }
+        : { botId: active?.id ?? "", ...(lessonId ? { lessonId } : {}) },
+    [active?.id, groupId, inGroup, lessonId],
   );
   const transcriptMembers = activeSnapshot?.members ?? activeGroup?.members;
   const resolveBot = useCallback(

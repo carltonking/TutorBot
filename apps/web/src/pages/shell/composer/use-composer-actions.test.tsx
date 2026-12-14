@@ -55,6 +55,7 @@ let activeSnapshot: ThreadSnapshot | null;
 const activeBotId = ref<string | undefined>(undefined);
 const activeGroupId = ref<string | undefined>(undefined);
 const botsRef = ref<Bot[]>([]);
+const lesson = { id: undefined, ref: ref<string | undefined>(undefined) };
 const terminalRunReceipts = ref(new Set<string>());
 const computerRef = ref<ComputerStatus | null>(null);
 const refreshBots = async () => undefined;
@@ -78,6 +79,7 @@ function Harness({ extras }: { extras?: Record<string, unknown> }) {
     groupId: undefined,
     activeBotId,
     activeGroupId,
+    lesson,
     botsRef,
     bootstrapMe: me,
     activeSnapshot,

@@ -1,14 +1,13 @@
 import { Trans } from "@lingui/react/macro";
 import type { Bot } from "@rakazo/contracts";
 import { DEFAULT_NEW_BOT_AVATAR_SET, hasLab } from "@rakazo/contracts";
-import { chatWoke } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import { Button } from "@rakazo/ui-web";
 import { useIsMobile } from "@rakazo/ui-web/hooks/use-mobile";
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import type { Ref } from "react";
-import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { CallCard } from "../components/call/CallCard";
 import { IncomingCall } from "../components/call/IncomingCall";
@@ -35,7 +34,7 @@ import { ChatColumn } from "./shell/chat/chat-column";
 import { useChatMenu } from "./shell/chat/chat-context-menu";
 import { ChatHeader } from "./shell/chat/chat-header";
 import { Transcript } from "./shell/chat/transcript";
-import { useChatRead } from "./shell/chat/use-chat-read";
+import { useChatRead, useReadOnWake } from "./shell/chat/use-chat-read";
 import { useMessageActions } from "./shell/chat/use-message-actions";
 import { useMessageJump } from "./shell/chat/use-message-jump";
 import { useReadAloud } from "./shell/chat/use-read-aloud";
@@ -51,6 +50,8 @@ import { ComputerPanel } from "./shell/computers/computer-panel";
 import { useComputerControls, useComputerState } from "./shell/computers/use-computer";
 import { HostComputerPrompt } from "./shell/host-computer-prompt";
 import { KeyboardShortcutsDialog } from "./shell/keyboard-shortcuts-dialog";
+import { chatPath } from "./shell/lessons/lesson-route";
+import { useShellLessons } from "./shell/lessons/use-shell-lessons";
 import { rightPanelStorageKey } from "./shell/right-panel-state";
 import { ShellDialogs, useShellDialogs } from "./shell/shell-dialogs";
 import { AppOverlays, SettingsOverlays } from "./shell/shell-overlays";
@@ -100,7 +101,7 @@ export function ShellPage() {
 }
 
 function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement> }) {
-  const { botId, groupId } = useParams();
+  const { botId, groupId, lessonId } = useParams();
   const [shellSpaceId] = useState(selectedSpaceId);
   const [rpc] = useState(() => createSpaceRpc(shellSpaceId));
   const session = authClient.useSession();
@@ -201,8 +202,8 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     searchQuery: search.query,
     now: snoozeNow,
   });
-  const { inGroup, routeChat, active, activeGroup, activeBotId, activeGroupId, userBubble } =
-    useActiveChat({ botId, groupId, startChat, bots, groups, now: snoozeNow });
+  const chat = useActiveChat({ botId, groupId, lessonId, startChat, bots, groups, now: snoozeNow });
+  const { inGroup, routeChat, active, activeGroup, activeBotId, activeGroupId, lesson } = chat;
   const selectBot = useCallback(
     (id: string) => {
       setMobileSidebarOpen(false);
@@ -230,6 +231,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     redirectKeepingOverlay,
     openSpaceChat: openSpaceChatRef,
   });
+  const lessons = useShellLessons({ queries, bots, active, lesson, rosterSignals, navigate });
   const { notifyBrowserForEvent, flushPendingBrowserNotifications } = useBrowserNotifications(
     bots,
     botsRef,
@@ -237,14 +239,15 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
       rpc,
       activeBotId,
       activeGroupId,
+      activeLessonId: lesson.ref,
       notificationSounds: me?.chatPreferences?.notificationSounds,
       openChat: (alert) => {
         setMobileSidebarOpen(false);
-        navigate(alert.groupId ? `/app/g/${alert.groupId}` : `/app/${alert.botId}`);
+        navigate(chatPath(alert));
       },
       meId: userId,
       groupsRef,
-      roster: rosterSignals,
+      roster: lessons.roster,
       spaceId: shellSpaceId,
     },
   );
@@ -256,18 +259,8 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     openVoiceSettings: () => openSettings("voice"),
   });
   useSourceFolderSync();
-  const read = useChatRead({ rpc, active, groupId, activeGroup, setBots, setGroups });
-  // A chat that wakes while it is open is already seen: read it, which ends the snooze.
-  const openChatWoke = active
-    ? chatWoke(active, snoozeNow)
-    : activeGroup
-      ? chatWoke(activeGroup, snoozeNow)
-      : false;
-  useEffect(() => {
-    if (!openChatWoke) return;
-    if (groupId) read.markGroupReadOnReply(groupId);
-    else if (active) read.markBotReadIfVisible(active.id);
-  }, [openChatWoke]);
+  const read = useChatRead({ rpc, active, groupId, activeGroup, setBots, setGroups, lessons });
+  useReadOnWake({ read, active, activeGroup, groupId, now: snoozeNow });
   const {
     refreshThread,
     refreshGroupThread,
@@ -289,6 +282,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     activeGroup,
     activeBotId,
     activeGroupId,
+    lesson,
     botsRef,
     searchParamsRef,
     refreshBots,
@@ -404,6 +398,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     groupId,
     active,
     activeGroup,
+    lessonId: lesson.id,
     bots,
     archivedBots,
     meId: userId,
@@ -432,17 +427,14 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
       spaces.some((space) => space.hasContent) ||
       // Someone who has chatted before, in a new organization: nothing is on its way to them.
       !firstBotDue);
-  const shellReady =
-    initialBotsLoaded &&
-    (inGroup
-      ? Boolean(activeGroup && activeSnapshot)
-      : bots.length === 0 || Boolean(active && activeSnapshot));
-
-  useShellReadyMarks({
+  const shellReady = useShellReadyMarks({
     botsLoaded: initialBotsLoaded,
+    inGroup,
     active,
+    activeGroup,
+    activeSnapshot,
+    noBots: bots.length === 0,
     snapshotBotId: snapshot?.botId,
-    ready: shellReady,
   });
 
   const { scrollRequest, clearScrollRequest, jumpToReplyMessage } = useMessageJump({
@@ -488,6 +480,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     groupId,
     activeBotId,
     activeGroupId,
+    lesson,
     botsRef,
     bootstrapMe,
     activeSnapshot,
@@ -699,6 +692,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
             chatMenu={chatMenu}
             reorderRosterBot={roster.reorderRosterBot}
             activeSnapshot={activeSnapshot}
+            {...lessons.sidebar}
           />
         }
         archived={
@@ -747,14 +741,15 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
             active={active}
             activeGroup={activeGroup}
             activeSnapshot={activeSnapshot}
-            phoneCallsEnabled={Boolean(bootstrapMe?.phoneCallsEnabled)}
-            meetingsEnabled={Boolean(bootstrapMe?.meetingsEnabled)}
+            phoneCallsEnabled={Boolean(bootstrapMe?.phoneCallsEnabled && !lesson.id)}
+            meetingsEnabled={Boolean(bootstrapMe?.meetingsEnabled && !lesson.id)}
             voiceReady={Boolean(voiceStatus?.ready)}
             inCall={Boolean(active) && call?.botId === active?.id}
             panelOpen={chatPanelOpen}
             onOpenNavigation={() => setMobileSidebarOpen(true)}
             onTogglePanel={toggleChatPanel}
             onCall={openCall}
+            {...lessons.header}
           />
         }
         composer={
@@ -770,7 +765,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
             recordingSkill={Boolean(recordingSkill)}
             running={composerRunning}
             enterToSend={enterToSend}
-            sendColors={userBubble}
+            sendColors={chat.userBubble}
             modelPicker={chatPreferences.composerModelPicker ? modelShortcuts.pickerProps : null}
             onBotSaved={(updated) =>
               setBots((current) => current.map((bot) => (bot.id === updated.id ? updated : bot)))
@@ -808,7 +803,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
             showToolActivity={showToolActivity}
             unreadAfterSeq={read.unreadAfterSeq}
             loadingOlder={loadingOlder}
-            userBubble={userBubble}
+            userBubble={chat.userBubble}
             onCallBack={
               bootstrapMe?.phoneCallsEnabled && !inGroup && active
                 ? () => callBot(active)

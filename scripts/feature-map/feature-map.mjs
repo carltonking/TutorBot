@@ -334,6 +334,20 @@ export const areas = [
         status: "missing",
       },
       {
+        id: "tutor-lessons",
+        name: "Course tutor lessons: start one, follow its plan, finish or reopen it",
+        web: [
+          "/app/:botId/l/:lessonId",
+          "pages/shell/lessons/new-lesson-dialog.tsx",
+          "pages/shell/lessons/finished-lessons.tsx",
+        ],
+        mobile: ["thread"],
+        mobileGap:
+          "The phone opens a lesson, reads and replies in it and shows its plan. Starting, finishing and reopening one is left to the web.",
+        exact: [],
+        status: "missing",
+      },
+      {
         id: "bot-knowledge",
         name: "Bot knowledge, description, tools and scratchpad",
         web: ["panel:settings"],

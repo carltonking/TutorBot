@@ -79,6 +79,7 @@ export function BotSettings({
   onClose,
   computer,
   routines,
+  lessons,
   onSave,
   onExport,
   onClear,
@@ -89,6 +90,8 @@ export function BotSettings({
   onViewChange?: (view: BotPanelView) => void;
   onClose?: () => void;
   computer?: ReactNode;
+  /** A course tutor's finished lessons. */
+  lessons?: ReactNode;
   routines?: Omit<ComponentProps<typeof RoutineList>, "preview">;
   focusModel?: number;
   onSave: (patch: {
@@ -646,6 +649,7 @@ export function BotSettings({
             </PanelSection>
           ) : null}
           <PagesList botId={bot.id} preview={{ onOpenAll: () => onViewChange?.("pages") }} />
+          {lessons}
         </div>
         <div className="mt-6" data-testid="bot-sources-section">
           <ErrorBoundary fallback={<SectionLoadFailed />}>

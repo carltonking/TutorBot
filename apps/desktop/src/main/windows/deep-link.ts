@@ -12,6 +12,8 @@ export type ParsedDeepLink = {
   botId: string;
   /** A group chat, opened by the main process from one of its alerts; links name bots only. */
   groupId?: string;
+  /** One of the bot's lessons, opened by the main process from one of its alerts. */
+  lessonId?: string;
   search: string;
   hash: string;
 };
@@ -52,7 +54,11 @@ export function resolveDeepLinkTarget(
 
   const target = new URL(base.origin);
   target.pathname =
-    deepLink.groupId === undefined ? `/app/${deepLink.botId}` : `/app/g/${deepLink.groupId}`;
+    deepLink.groupId !== undefined
+      ? `/app/g/${deepLink.groupId}`
+      : deepLink.lessonId !== undefined
+        ? `/app/${deepLink.botId}/l/${deepLink.lessonId}`
+        : `/app/${deepLink.botId}`;
   target.search = deepLink.search;
   target.hash = deepLink.hash;
   return target.href;
@@ -86,12 +92,18 @@ export function navigateWindowToDeepLink(
 }
 
 /** The chat an alert is about, or null when its ids could not name a chat route. */
-export function alertChatLink(alert: { botId: string; groupId?: string }): ParsedDeepLink | null {
+export function alertChatLink(alert: {
+  botId: string;
+  groupId?: string;
+  lessonId?: string;
+}): ParsedDeepLink | null {
   if (!isBotChatRouteId(alert.botId)) return null;
   if (alert.groupId !== undefined && !isBotChatRouteId(alert.groupId)) return null;
+  if (alert.lessonId !== undefined && !isBotChatRouteId(alert.lessonId)) return null;
   return {
     botId: alert.botId,
     ...(alert.groupId === undefined ? {} : { groupId: alert.groupId }),
+    ...(alert.lessonId === undefined ? {} : { lessonId: alert.lessonId }),
     search: "",
     hash: "",
   };

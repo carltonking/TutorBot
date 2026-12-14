@@ -3,6 +3,7 @@ import { getLogger } from "@rakazo/logging";
 import type { BrowserWindow } from "electron";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  alertChatLink,
   extractDeepLinkFromArgv,
   navigateWindowToDeepLink,
   parseDeepLink,
@@ -108,6 +109,13 @@ describe("resolveDeepLinkTarget", () => {
     expect(resolveDeepLinkTarget(link, "not-a-url")).toBeNull();
     expect(resolveDeepLinkTarget(link, "file:///tmp/index.html")).toBeNull();
     expect(resolveDeepLinkTarget(link, "data:text/html,hi")).toBeNull();
+  });
+
+  it("opens the lesson an alert is about, not its tutor's own chat", () => {
+    const link = alertChatLink({ botId: "bot-123", lessonId: "lesson-7" });
+    expect(resolveDeepLinkTarget(link!, "http://127.0.0.1:45173")).toBe(
+      "http://127.0.0.1:45173/app/bot-123/l/lesson-7",
+    );
   });
 });
 
