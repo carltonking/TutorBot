@@ -220,6 +220,7 @@ function modelTurnRequest(
     ownerStartedRun,
     pageBrowserAllowed,
     replyMode,
+    lessonChat,
     sourceMessage,
     userComputer,
   } = turn.capabilities;
@@ -295,7 +296,7 @@ function modelTurnRequest(
     contextStrategy: deps.contextStrategy,
     instructions: userTurnInstructions({
       botInstructions: [
-        runIdentityInstruction(bot, run.trigger),
+        runIdentityInstruction(bot, run.trigger, lessonChat),
         botEmail
           ? botEmailInstruction(botEmail, {
               // Only the tools this bot has: its owner may turn any of them off.

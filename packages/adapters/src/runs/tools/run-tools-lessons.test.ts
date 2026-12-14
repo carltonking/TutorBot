@@ -3,6 +3,7 @@ import { COURSE_TUTOR_INSTRUCTIONS } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import { askBotQuizQuestion, asSystem, createDb, storedMessageBlocks } from "@rakazo/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { loadCourseProgressContext } from "../../bots/course-progress-context.js";
 import {
   courseChatLessonTools,
   lessonThreadTools,
@@ -208,5 +209,22 @@ postgres("a course tutor's lesson tools (PostgreSQL)", () => {
     expect((await t.call("finish_lesson", { summary: "Again" }, lessonId)).error).toContain(
       "open lesson",
     );
+  });
+
+  it("gives a lesson's turns its title and plan, and the course chat's none", async () => {
+    const t = await tutor();
+    const { lessonId } = await t.open("Chain rule");
+    await t.call(
+      "update_lesson_plan",
+      { steps: [{ text: "Practice", status: "doing" }] },
+      lessonId,
+    );
+    const context = (id: string, lesson: boolean) =>
+      loadCourseProgressContext(prisma, t.bot, userId, { id, lesson }, new Date());
+
+    expect(await context(lessonId!, true)).toContain(
+      "<lesson>\nTitle: Chain rule\nPlan:\n1. [doing] Practice\n</lesson>",
+    );
+    expect((await context(t.chat.id, false)) ?? "").not.toContain("<lesson>");
   });
 });

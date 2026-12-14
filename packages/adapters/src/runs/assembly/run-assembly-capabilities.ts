@@ -551,6 +551,13 @@ export async function resolveRunCapabilities(
   const pageBrowserAllowed = graphical && browser.describe().capabilities.page && !heldForTakeover;
   const disabledBuiltinTools = disabledBuiltinToolSet(bot.disabledBuiltinTools);
   const replyMode = runReplyMode(run.trigger, bot.replyMode, disabledBuiltinTools);
+  // Where a course tutor's run is: its course chat or one of its lessons. Its tools and
+  // guidance differ between them.
+  const lessonChat: "course" | "lesson" | undefined = isLessonThread(conversationThread)
+    ? "lesson"
+    : conversationThread.botId === bot.id
+      ? "course"
+      : undefined;
   const emailName = deps.inboundEmailDomain
     ? await deps.prisma.botEmailAddress.findUnique({
         where: { botId: bot.id },
@@ -633,6 +640,7 @@ export async function resolveRunCapabilities(
     pageBrowserAllowed,
     disabledBuiltinTools,
     replyMode,
+    lessonChat,
     emailName,
     botEmail,
     emailInbox,
@@ -784,11 +792,7 @@ export async function selectRunTools(
       emailInbox,
       sources,
       teaching: !nonOwnerChatRun && hasCourseTutorInstructions(bot.instructions),
-      lessonChat: isLessonThread(conversationThread)
-        ? "lesson"
-        : conversationThread.botId === bot.id
-          ? "course"
-          : undefined,
+      lessonChat: parts.capabilities.lessonChat,
       assignments:
         !nonOwnerChatRun &&
         run.userId === bot.userId &&

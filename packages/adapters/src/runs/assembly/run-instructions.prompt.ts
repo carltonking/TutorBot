@@ -5,6 +5,7 @@ import {
   withCourseManagerGuidance,
   withCurrentTutorGuidance,
   withCurrentTutorMethod,
+  withLessonGuidance,
 } from "@rakazo/core";
 import { MODEL_CANNOT_SEE_MESSAGE } from "../../models/model-vision.prompt.js";
 import { SCHEDULE_TOOL_NAMES } from "../../tools/schedule-tools.js";
@@ -634,12 +635,16 @@ export function runIdentityInstruction(
     instructions?: string | null;
   },
   trigger: string,
+  lessonChat?: "course" | "lesson",
 ): string {
   const description = bot.description?.trim() ?? "";
   // A tutor made before newer teaching or class manager guidance existed gets it here, without
-  // editing its saved text.
-  const rawInstructions = withCourseManagerGuidance(
-    withCurrentTutorMethod(withCurrentTutorGuidance(bot.instructions ?? "")),
+  // editing its saved text. Its lesson guidance depends on the chat, so it is never saved.
+  const rawInstructions = withLessonGuidance(
+    withCourseManagerGuidance(
+      withCurrentTutorMethod(withCurrentTutorGuidance(bot.instructions ?? "")),
+    ),
+    lessonChat,
   );
   const instructions = rawInstructions.trim();
   if (trigger !== "created") {
