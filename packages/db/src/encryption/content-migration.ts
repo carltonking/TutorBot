@@ -152,6 +152,28 @@ const TABLES: TableSpec[] = [
       Prisma.sql`UPDATE threads SET "historyCompactionSummary" = ${row.historyCompactionSummary as string} WHERE id = ${id}`,
   },
   {
+    model: "Thread",
+    delegate: "thread",
+    columns: ["title"],
+    json: false,
+    scan: (cursor, limit) => Prisma.sql`
+      SELECT id, jsonb_build_array(title) AS values, "spaceId", "userId" AS owner FROM threads
+      WHERE id > ${cursor} AND title IS NOT NULL ORDER BY id LIMIT ${limit}`,
+    writePlaintext: (id, row) =>
+      Prisma.sql`UPDATE threads SET title = ${row.title as string} WHERE id = ${id}`,
+  },
+  {
+    model: "Thread",
+    delegate: "thread",
+    columns: ["lessonPlan"],
+    json: true,
+    scan: (cursor, limit) => Prisma.sql`
+      SELECT id, jsonb_build_array("lessonPlan") AS values, "spaceId", "userId" AS owner FROM threads
+      WHERE id > ${cursor} AND "lessonPlan" IS NOT NULL ORDER BY id LIMIT ${limit}`,
+    writePlaintext: (id, row) =>
+      Prisma.sql`UPDATE threads SET "lessonPlan" = ${JSON.stringify(row.lessonPlan)}::jsonb WHERE id = ${id}`,
+  },
+  {
     model: "Task",
     delegate: "task",
     columns: ["prompt"],
@@ -413,6 +435,12 @@ export async function contentEncryptionStatus(
     UNION ALL
     SELECT 'threads', count(*) FILTER (WHERE "historyCompactionSummary" IS NOT NULL),
       count(*) FILTER (WHERE "historyCompactionSummary" NOT LIKE 'rkz1:%') FROM threads
+    UNION ALL
+    SELECT 'threads.title', count(*) FILTER (WHERE title IS NOT NULL),
+      count(*) FILTER (WHERE title NOT LIKE 'rkz1:%') FROM threads
+    UNION ALL
+    SELECT 'threads.lessonPlan', count(*) FILTER (WHERE "lessonPlan" IS NOT NULL),
+      count(*) FILTER (WHERE NOT jsonb_exists("lessonPlan", '$sealed')) FROM threads
     UNION ALL
     SELECT 'tasks', count(*), count(*) FILTER (WHERE prompt NOT LIKE 'rkz1:%') FROM tasks
     UNION ALL

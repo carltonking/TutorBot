@@ -644,6 +644,7 @@ class AccountImporter implements ArchiveSink {
           const helperBotId = space.bots.get(record.helperBotId)?.id;
           if (!helperBotId) throw missingRecord();
           if (space.ids.has(record.id)) throw unreadable();
+          const lesson = record.kind === "lesson";
           const thread = await prisma.thread.create({
             data: {
               spaceId,
@@ -651,6 +652,16 @@ class AccountImporter implements ArchiveSink {
               helperBotId,
               historyCompactedUpToSeq: record.historyCompactedUpToSeq,
               historyCompactionSummary: record.historyCompactionSummary,
+              ...(lesson
+                ? {
+                    kind: "lesson",
+                    title: record.title ?? null,
+                    lessonState: record.lessonState ?? null,
+                    ...(record.lessonPlan == null ? {} : { lessonPlan: record.lessonPlan }),
+                    resolvedAt: record.resolvedAt ? new Date(record.resolvedAt) : null,
+                    stateChangedAt: record.stateChangedAt ? new Date(record.stateChangedAt) : null,
+                  }
+                : {}),
               createdAt: new Date(record.createdAt),
             },
           });

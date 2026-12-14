@@ -100,6 +100,7 @@ export * from "./threads/code-editor.js";
 export * from "./threads/events.js";
 export * from "./threads/external-conversations.js";
 export * from "./threads/history.js";
+export * from "./threads/lessons.js";
 export * from "./threads/message-blocks.js";
 export * from "./threads/reactions.js";
 export * from "./threads/search.js";

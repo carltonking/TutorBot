@@ -26,10 +26,10 @@ export * from "./billing/spending.js";
 export * from "./billing/usage.js";
 export * from "./bots/approval-settings.js";
 export * from "./bots/bot-concepts.js";
-export * from "./bots/bot-explanation-requests.js";
 export * from "./bots/bot-email-address.js";
 export * from "./bots/bot-email-attachments.js";
 export * from "./bots/bot-email-sends.js";
+export * from "./bots/bot-explanation-requests.js";
 export * from "./bots/bot-instructions.js";
 export * from "./bots/bot-quiz-questions.js";
 export * from "./bots/bot-repository.js";
@@ -96,6 +96,7 @@ export {
   observeThreadChanges,
 } from "./threads/event-stream.js";
 export * from "./threads/events.js";
+export * from "./threads/lessons.js";
 export * from "./threads/message-blocks.js";
 export * from "./threads/messages.js";
 export * from "./threads/thread-ask.js";

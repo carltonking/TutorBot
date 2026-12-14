@@ -579,6 +579,43 @@ describePostgres("account import (PostgreSQL)", () => {
     expect(board.tickets[0]!.comments[0]).toMatchObject({ authorUserId: userId, body: "On it" });
   });
 
+  it("keeps a lesson's title, state and plan", async () => {
+    const plan = { steps: [{ text: "Limits from tables", status: "done" }] };
+    const result = await runImport(
+      archive([
+        ...sourceRecords(),
+        {
+          type: "thread",
+          id: "src-thread-lesson",
+          botId: null,
+          groupId: null,
+          helperBotId: "src-bot-child",
+          historyCompactedUpToSeq: null,
+          historyCompactionSummary: null,
+          kind: "lesson",
+          title: "Chapter 3",
+          lessonState: "done",
+          lessonPlan: plan,
+          resolvedAt: at,
+          stateChangedAt: at,
+          createdAt: at,
+        },
+      ]),
+    );
+    const spaceId = result.spaces[0]!.id;
+    expect(
+      await system.thread.findFirstOrThrow({
+        where: { spaceId, kind: "lesson" },
+        select: { title: true, lessonState: true, lessonPlan: true, resolvedAt: true },
+      }),
+    ).toEqual({
+      title: "Chapter 3",
+      lessonState: "done",
+      lessonPlan: plan,
+      resolvedAt: new Date(at),
+    });
+  });
+
   it("imports the same archive twice as two independent copies", async () => {
     const bytes = archive();
     const first = await runImport(bytes);

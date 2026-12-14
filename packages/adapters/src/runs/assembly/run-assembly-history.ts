@@ -1,5 +1,6 @@
 import { botMessageAllowsSilence, userTurnMessageForRun } from "@rakazo/core";
 import {
+  isLessonThread,
   isPartialReplyClientNonce,
   loadCurrentRunImageMessages,
   storedMessageBlocks,
@@ -278,7 +279,10 @@ export async function loadTurnContext(
           deps.prisma,
           bot,
           run.userId,
-          { id: parts.records.conversationThread.id, lesson: false },
+          {
+            id: parts.records.conversationThread.id,
+            lesson: isLessonThread(parts.records.conversationThread),
+          },
           deps.now?.() ?? new Date(),
         ),
   ]);

@@ -4,6 +4,7 @@ import { BotSchema } from "../bots/bot.js";
 import { BotAvatarSetSchema } from "../bots/bot-avatar.js";
 import { Id, IsoDate, ReplyModeSchema } from "../ids.js";
 import { RoutineSchema } from "../routines/routine.js";
+import { LessonStateSchema } from "../threads/lessons.js";
 import { ThreadMessageSchema } from "../threads/thread-message.js";
 
 /**
@@ -109,6 +110,13 @@ export const AccountExportRecordSchema = z.discriminatedUnion("type", [
     helperBotId: Id.nullable().optional(),
     historyCompactedUpToSeq: z.number().int().nullable(),
     historyCompactionSummary: z.string().nullable(),
+    /** The rest are absent from archives written before course tutors had lessons. */
+    kind: z.enum(["chat", "helper", "lesson"]).optional(),
+    title: z.string().nullable().optional(),
+    lessonState: LessonStateSchema.nullable().optional(),
+    lessonPlan: json.nullable().optional(),
+    resolvedAt: IsoDate.nullable().optional(),
+    stateChangedAt: IsoDate.nullable().optional(),
     createdAt: IsoDate,
   }),
   z.object({

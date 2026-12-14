@@ -8,6 +8,7 @@ import {
   redactSecrets,
   renderBotDirectory,
 } from "@rakazo/core";
+import { isLessonThread } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
 import { loadClassNote } from "../../assignments/class-updates/class-note.js";
 import { loadBotGroupDirectory } from "../../bots/group-handoff.js";
@@ -201,6 +202,7 @@ export async function createRunContext(
       channelId,
       historySearchBeforeSeq,
       conversationThreadId: conversationThread.id,
+      lessonThread: isLessonThread(conversationThread),
       myChatsAllowed,
       voiceCall,
       callEndRun,

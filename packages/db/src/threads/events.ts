@@ -59,6 +59,7 @@ import {
   notifyCommittedEvent,
   notifyRealtime,
 } from "./event-stream.js";
+import { LESSON_THREAD_KIND } from "./lessons.js";
 import { readMessageBlocks } from "./message-blocks.js";
 import type { RunLease } from "./messages.js";
 import {
@@ -348,7 +349,9 @@ export async function clearThread(
               },
             },
           },
-          ...(!input.groupId ? [{ helperBotId: input.botId, runs: { none: {} } }] : []),
+          ...(!input.groupId
+            ? [{ helperBotId: input.botId, kind: { not: LESSON_THREAD_KIND }, runs: { none: {} } }]
+            : []),
         ],
       },
       select: { id: true },

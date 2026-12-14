@@ -5,6 +5,7 @@ import type { PrismaClient } from "../database/client.js";
 import { retryWhileDatabaseUnavailable } from "../database/database-outage.js";
 import { runAsSystem } from "../database/row-security.js";
 import { ChangeLatch, threadTopic } from "../threads/event-stream.js";
+import { LESSON_THREAD_KIND } from "../threads/lessons.js";
 
 /** Who may see a roster change: every member of these Spaces, and these people. */
 export type RosterChange = { spaceIds?: readonly string[]; userIds?: readonly string[] };
@@ -53,7 +54,10 @@ export function loadRosterScope(prisma: PrismaClient, userId: string): Promise<R
     });
     const spaceIds = memberships.map((membership) => membership.spaceId);
     const threads = await prisma.thread.findMany({
-      where: { spaceId: { in: spaceIds }, helperBotId: null },
+      where: {
+        spaceId: { in: spaceIds },
+        OR: [{ helperBotId: null }, { kind: LESSON_THREAD_KIND, resolvedAt: null }],
+      },
       select: { id: true },
     });
     return { spaceIds, threadIds: threads.map((thread) => thread.id) };

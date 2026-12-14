@@ -98,10 +98,14 @@ export const ENCRYPTED_MODELS: Record<string, ModelSpec> = {
     space: { parent: "memory_documents" },
     ownerRelation: "document",
   },
-  /** The compacted summary of older history is derived message content. */
+  /** The compacted summary of older history is derived message content, and so is a lesson's title and plan. */
   Thread: {
     table: "threads",
-    fields: { historyCompactionSummary: {} },
+    fields: {
+      historyCompactionSummary: {},
+      title: {},
+      lessonPlan: { plainKeys: NO_PLAINTEXT_KEYS },
+    },
     space: { column: "spaceId" },
     ownerRelation: "user",
   },

@@ -1,5 +1,5 @@
 import type { AccountExportManifest, AccountExportRecord } from "@rakazo/contracts";
-import { PageIconColorSchema } from "@rakazo/contracts";
+import { LessonStateSchema, PageIconColorSchema } from "@rakazo/contracts";
 import type { Prisma, PrismaClient } from "../database/client.js";
 import { runAsTenant } from "../database/row-security.js";
 
@@ -252,12 +252,32 @@ async function* spaceRecords(
         helperBotId: true,
         historyCompactedUpToSeq: true,
         historyCompactionSummary: true,
+        kind: true,
+        title: true,
+        lessonState: true,
+        lessonPlan: true,
+        resolvedAt: true,
+        stateChangedAt: true,
         createdAt: true,
       },
     });
     for (const thread of threads) {
       threadIds.add(thread.id);
-      yield { type: "thread", ...thread, createdAt: iso(thread.createdAt) };
+      const { kind, lessonState, lessonPlan, resolvedAt, stateChangedAt, ...rest } = thread;
+      yield {
+        type: "thread",
+        ...rest,
+        ...(kind === "lesson"
+          ? {
+              kind,
+              lessonState: LessonStateSchema.safeParse(lessonState).data ?? null,
+              lessonPlan: lessonPlan === null ? null : json(lessonPlan),
+              resolvedAt: resolvedAt ? iso(resolvedAt) : null,
+              stateChangedAt: stateChangedAt ? iso(stateChangedAt) : null,
+            }
+          : {}),
+        createdAt: iso(thread.createdAt),
+      };
       for (let seq = -1; ; ) {
         const messages = await prisma.message.findMany({
           where: { threadId: thread.id, seq: { gt: seq } },

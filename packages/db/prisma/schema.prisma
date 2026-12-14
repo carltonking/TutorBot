@@ -1449,6 +1449,18 @@ model Thread {
   historyCompactionGeneration Int        @default(0)
   /// After a summary came back over the size limit, compaction waits until nextMessageSeq reaches this.
   historyCompactionRetryAfterSeq Int?
+  /// chat (a bot's or group's own), helper (a background helper's work) or lesson (one of a course
+  /// tutor's lessons, with helperBotId the tutor). The previous release made helper threads as chat.
+  kind                        String     @default("chat")
+  /// A lesson's title. Encrypted.
+  title                       String?
+  /// A lesson's state: working, waiting_on_learner or done (LESSON_STATES).
+  lessonState                 String?
+  /// A lesson's plan, `{ steps: [{ text, status }] }` (LessonPlanSchema). Encrypted.
+  lessonPlan                  Json?
+  /// When a lesson was finished or closed; it leaves the sidebar until reopened.
+  resolvedAt                  DateTime?
+  stateChangedAt              DateTime?
   reads                       ThreadRead[]
   messages                    Message[]
   prunedMessageNonces         PrunedMessageNonce[]
@@ -1460,6 +1472,7 @@ model Thread {
   @@index([spaceId])
   @@index([spaceId, userId])
   @@index([helperBotId])
+  @@index([helperBotId, kind, resolvedAt])
   @@map("threads")
 }
 
