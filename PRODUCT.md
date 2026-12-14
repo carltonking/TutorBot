@@ -15,6 +15,9 @@ Keep implementation gaps explicit when adding a capability, and keep technical p
 ## Conversation
 
 One bot has one continuous visible thread because continuity is part of its identity, while internal runs and attempts remain implementation detail.
+A course tutor is the one exception: beside its course chat it keeps up to six open lessons, each a thread of its own with a title and a plan of done, current and remaining steps, because real teaching on one topic gets lost among setup, quick questions and class updates.
+A lesson is the same bot with the same sources, memory and record of what the learner knows, and anyone who can see the tutor's chat can see its lessons. The learner starts one from the tutor, or the tutor opens one from the course chat when asked to be taught and links it there.
+Nothing relays between a lesson and the course chat while it runs: a lesson does not see the course chat, and when it finishes it posts one short summary there. A finished lesson leaves the chat list and can be reopened from the tutor's panel.
 A pending question or approval card never blocks a chat: the user can always keep chatting and new work still runs, and the card stays answerable until someone replies.
 A bot's model and thinking level belong to the bot and change in its settings. A Chat setting, off by default and kept per device, also shows them in the message box of a one-to-one chat, where a pick saves to the bot the same way. It is opt-in because most people rarely change models and the message box stays minimal, and group chats leave it out because each bot in a group can use a different model.
 
@@ -39,6 +42,8 @@ Results return to the parent, which combines relevant results and continues the 
 The parent accounts for changed instructions and cancellation before acting on a late result.
 
 For example, a bot comparing three options can delegate their research, answer a new question while that research continues, and give its recommendation once the needed results arrive.
+
+A course tutor's lesson is not a subagent: it is the same bot teaching in a thread the learner reads and writes in, so it is a conversation surface of its own rather than delegated work.
 
 Subagents inherit the originating conversation's context, tool permissions and privacy boundaries in app, group and connected messaging chats.
 Approvals and results return to that conversation; delegation never grants access to private context that the parent could not use there.

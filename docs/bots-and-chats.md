@@ -52,6 +52,15 @@ When a bot needs something from you, it posts a card in the chat: a question, an
 [approval](./approvals.md), or a request to take over its screen. Cards never block the chat; you
 can answer later.
 
+### Course tutor lessons
+
+A course tutor can teach in **lessons**: chats of their own, one per topic, listed under the
+tutor in the sidebar with whose turn it is and a dot for anything unread. Start one with **New
+lesson** at the top of the course chat, or ask the tutor to teach you something. A lesson shows
+its plan under the chat's name; **Finish lesson** ends it and **Reopen lesson** brings it back.
+Finished lessons are listed in the tutor's panel. On mobile, open a lesson from the **Lessons**
+menu at the top of the tutor's chat, read it, reply and see its plan. See [How TutorBot's tutors teach](./teaching.md#lessons).
+
 ## Bot settings
 
 On web and desktop, click the bot's name at the top of the chat to open its settings. On mobile,

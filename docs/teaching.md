@@ -60,6 +60,25 @@ why, and brings ideas back on later days so they stick.
    graded work for you: it teaches the idea with a different problem and guides you through
    yours while you do the work.
 
+## Lessons
+
+A tutor's course chat is for quick questions, setup, class updates and reminders. Real teaching
+on one topic happens in a **lesson**: a chat of its own beside the course chat, with a title and
+a short plan the tutor keeps up to date, each step shown as done, under way or still to do.
+
+- **Starting one.** Ask the tutor to teach you something that takes more than a few exchanges
+  and it opens a lesson, or offers to, and links it in the course chat. You can also start one
+  yourself with **New lesson** at the top of the course chat; the tutor begins once you write.
+  Asking for a lesson that is already open sends you back to it.
+- **What it knows.** A lesson is the same tutor with the same course materials, memory and record
+  of what you know, so spaced review carries across lessons. It does not see the course chat, so
+  the tutor carries what the lesson needs into it when it opens one.
+- **Finishing.** When the goal is met the tutor finishes the lesson and posts a short summary in
+  the course chat: what you can now do, what is still shaky and what to review next. You can
+  also finish it yourself. A finished lesson leaves the sidebar and is listed under **Finished
+  lessons** in the tutor's panel, where you can read or reopen it.
+- **Limits.** A course has at most six open lessons; finish one to start another.
+
 ## What the app guarantees
 
 - **A record of every answer.** Each answer is recorded as right on your own, right with help,
@@ -118,6 +137,9 @@ why, and brings ideas back on later days so they stick.
   correct recall cuts what people remember a week later by more than half [1].
 - **Secure means spaced.** A concept counts as secure only after correct answers on your own on
   four separate days spanning at least ten days.
+- **Each lesson keeps its own question rules.** The verdict, explanation and check limits above
+  apply in the chat where the question was asked, so a question owed in one lesson never holds
+  up another. A lesson cannot be finished while a verdict or explanation is still owed in it.
 - **Every session starts from the record.** Each time you write to a tutor it sees what is due
   for review, what you are still learning with your last mistake on each, what is secure, and
   anything it still owes you, so it can start with a few quick review questions.
