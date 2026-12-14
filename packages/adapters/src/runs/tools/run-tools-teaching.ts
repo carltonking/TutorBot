@@ -21,6 +21,7 @@ import {
   SECURE_LEVEL,
   similarConcept,
 } from "@rakazo/core";
+import type { TeachingThread } from "@rakazo/db";
 import {
   askBotQuizQuestion,
   botWroteSince,
@@ -109,6 +110,11 @@ function threadOf(ctx: RunContext) {
   return ctx.source.conversationThreadId ?? ctx.run.threadId;
 }
 
+/** The chat whose questions and requests hold this run's next question. */
+export function teachingThread(ctx: RunContext): TeachingThread {
+  return { id: threadOf(ctx), lesson: ctx.source.lessonThread === true };
+}
+
 /**
  * The concept of the learner's latest answer while the tutor has written them nothing since it:
  * no words in this attempt, which starts after the answer it resumes on, and no message after
@@ -178,7 +184,12 @@ async function signal(ctx: RunContext, shown: { threadId: string; seq: number } 
  */
 export async function askUserRefusalFor(ctx: RunContext): Promise<string | undefined> {
   if (!hasCourseTutorInstructions(ctx.bot.instructions ?? undefined)) return undefined;
-  const debt = await loadTeachingDebt(ctx.deps.prisma, conceptScope(ctx), now(ctx));
+  const debt = await loadTeachingDebt(
+    ctx.deps.prisma,
+    conceptScope(ctx),
+    teachingThread(ctx),
+    now(ctx),
+  );
   const refused = askUserRefusal({ debt, inLesson: Boolean(debt.latest) });
   return refused && questionHeld(refused);
 }
@@ -219,11 +230,12 @@ export const teachingTools: ToolHandlers = {
     if (!key) return call.finish({ error: "Name the concept in words." });
     const { prisma } = ctx.deps;
     const scope = conceptScope(ctx);
+    const thread = teachingThread(ctx);
     const at = now(ctx);
     const since = openQuestionSince(at);
     const [concept, debt, learner, taughtAt] = await Promise.all([
       getBotConcept(prisma, scope, key),
-      loadTeachingDebt(prisma, scope, at),
+      loadTeachingDebt(prisma, scope, thread, at),
       learnerTeaching(prisma, ctx.run.userId),
       lastTaughtAt(prisma, scope),
     ]);
@@ -241,7 +253,9 @@ export const teachingTools: ToolHandlers = {
       missed: Boolean(concept && concept.answerCount > 0 && concept.correctCount === 0),
       probeCount: concept?.probeCount ?? 0,
       diagnosticStreak:
-        purpose === "diagnostic" ? await countBotDiagnosticsSince(prisma, scope, streakSince) : 0,
+        purpose === "diagnostic"
+          ? await countBotDiagnosticsSince(prisma, scope, thread, streakSince)
+          : 0,
       teachFirst: learner.teachFirst,
       ...(similar ? { similar: similar.label } : {}),
       ...(unanswered ? { unanswered } : {}),
@@ -268,6 +282,7 @@ export const teachingTools: ToolHandlers = {
     await askBotQuizQuestion(prisma, scope, {
       runId: ctx.runId,
       userId: ctx.run.userId,
+      threadId: thread.id,
       purpose,
       concept: { key, label },
       question,
@@ -287,8 +302,9 @@ export const teachingTools: ToolHandlers = {
     const { prisma } = ctx.deps;
     const scope = conceptScope(ctx);
     const at = now(ctx);
+    const thread = teachingThread(ctx);
     const [latest, learner] = await Promise.all([
-      latestBotQuizQuestion(prisma, scope, openQuestionSince(at)),
+      latestBotQuizQuestion(prisma, scope, thread, openQuestionSince(at)),
       learnerTeaching(prisma, ctx.run.userId),
     ]);
     // The card already judged and recorded a picked option; the tutor's first call about it
@@ -314,7 +330,7 @@ export const teachingTools: ToolHandlers = {
       const answered =
         result === "skipped" &&
         (awaiting.state === "answered" ||
-          (await learnerWroteSince(prisma, threadOf(ctx), awaiting.createdAt)));
+          (await learnerWroteSince(prisma, thread.id, awaiting.createdAt)));
       const refused = recordAnswerRefusal({ result, ...(feedback ? { feedback } : {}), answered });
       if (refused) return call.finish({ error: refused });
       const settled = await recordQuizResult(prisma, awaiting, {
@@ -354,6 +370,7 @@ export const teachingTools: ToolHandlers = {
       : await recordOffCardAnswer(prisma, scope, {
           runId: ctx.runId,
           userId: ctx.run.userId,
+          threadId: thread.id,
           concept: { key, label },
           ...answer,
           ...(feedback ? { feedback } : {}),
@@ -376,7 +393,8 @@ export const teachingTools: ToolHandlers = {
     const { prisma } = ctx.deps;
     const scope = conceptScope(ctx);
     const at = now(ctx);
-    const latest = await latestBotQuizQuestion(prisma, scope, openQuestionSince(at));
+    const thread = teachingThread(ctx);
+    const latest = await latestBotQuizQuestion(prisma, scope, thread, openQuestionSince(at));
     await prisma.$transaction(async (tx) => {
       // Their answer to the open question was that they cannot answer it yet: it waits on the
       // explanation, and its concept counts as not taught.
@@ -398,7 +416,7 @@ export const teachingTools: ToolHandlers = {
         spaceId: scope.spaceId,
         userId: ctx.run.userId,
         botId: scope.botId,
-        threadId: threadOf(ctx),
+        threadId: thread.id,
         about: parsed.data.about,
         requestedAt: at,
       });

@@ -85,7 +85,13 @@ describePostgres("course tutor teaching records (PostgreSQL)", () => {
           createdAt,
         },
       });
-    return { scope: { spaceId, botId: id, userId }, threadId: thread.id, post };
+    return {
+      scope: { spaceId, botId: id, userId },
+      threadId: thread.id,
+      chat: { id: thread.id, lesson: false },
+      explanationChat: { botId: id, threadId: thread.id },
+      post,
+    };
   }
 
   const card = (question: string, options: string[] = []): MessageBlock => ({
@@ -104,6 +110,7 @@ describePostgres("course tutor teaching records (PostgreSQL)", () => {
   ) {
     await askBotQuizQuestion(prisma, t.scope, {
       runId: `run-${question}`,
+      threadId: t.threadId,
       userId,
       purpose: "practice",
       concept: { key: "sums", label: "Sums" },
@@ -259,7 +266,7 @@ describePostgres("course tutor teaching records (PostgreSQL)", () => {
     const message = await askedCard(t, "2 + 2?", { correctOption: "Four", explanation: "Sum." });
     const outcome = await settle(t, message.id, "2 + 2?", { id: "choice-1", label: "Two" });
     expect(outcome?.verdict).toEqual({ correct: false, answer: "Four", explanation: "Sum." });
-    expect(await latestBotQuizQuestion(prisma, t.scope, new Date(0))).toMatchObject({
+    expect(await latestBotQuizQuestion(prisma, t.scope, t.chat, new Date(0))).toMatchObject({
       state: "judged",
       result: "wrong",
       askMessageId: message.id,
@@ -270,7 +277,7 @@ describePostgres("course tutor teaching records (PostgreSQL)", () => {
     const t = await tutor();
     const message = await askedCard(t, "Why is 2 + 2 four?");
     expect(await settle(t, message.id, "Why is 2 + 2 four?")).toEqual({});
-    const question = await latestBotQuizQuestion(prisma, t.scope, new Date(0));
+    const question = await latestBotQuizQuestion(prisma, t.scope, t.chat, new Date(0));
     expect(question?.state).toBe("answered");
     await recordQuizResult(prisma, question!, {
       userId,
@@ -293,6 +300,7 @@ describePostgres("course tutor teaching records (PostgreSQL)", () => {
     const remark = await t.post("user", [{ kind: "text", text: "Wait, is this about sums?" }]);
     await askBotQuizQuestion(prisma, t.scope, {
       runId: `run-${asked}`,
+      threadId: t.threadId,
       userId,
       purpose: "practice",
       concept: { key: "sums", label: "Sums" },
@@ -314,7 +322,7 @@ describePostgres("course tutor teaching records (PostgreSQL)", () => {
       `run-${asked}`,
     );
     await settle(t, message.id, asked);
-    const question = await latestBotQuizQuestion(prisma, t.scope, new Date(0));
+    const question = await latestBotQuizQuestion(prisma, t.scope, t.chat, new Date(0));
     await recordQuizResult(prisma, question!, {
       userId,
       result: "correct",
@@ -333,7 +341,7 @@ describePostgres("course tutor teaching records (PostgreSQL)", () => {
   it("puts the verdict on a card still waiting when the answer came in chat", async () => {
     const t = await tutor();
     const message = await askedCard(t, "What is 3 + 3?");
-    const question = await latestBotQuizQuestion(prisma, t.scope, new Date(0));
+    const question = await latestBotQuizQuestion(prisma, t.scope, t.chat, new Date(0));
     await recordQuizResult(prisma, question!, {
       userId,
       result: "correct",
@@ -342,7 +350,7 @@ describePostgres("course tutor teaching records (PostgreSQL)", () => {
       now,
     });
     expect((await verdictOn(message.id))?.correct).toBe(true);
-    expect(await latestBotQuizQuestion(prisma, t.scope, new Date(0))).toMatchObject({
+    expect(await latestBotQuizQuestion(prisma, t.scope, t.chat, new Date(0))).toMatchObject({
       state: "answered",
       result: "correct",
     });
@@ -352,7 +360,7 @@ describePostgres("course tutor teaching records (PostgreSQL)", () => {
     const t = await tutor();
     const message = await askedCard(t, "4 + 0?", { correctOption: "Two", explanation: "Oops." });
     await settle(t, message.id, "4 + 0?", { id: "choice-2", label: "Four" });
-    const judged = await latestBotQuizQuestion(prisma, t.scope, new Date(0));
+    const judged = await latestBotQuizQuestion(prisma, t.scope, t.chat, new Date(0));
     const corrected = await correctQuizVerdict(prisma, judged!, {
       userId,
       result: "correct",
@@ -367,7 +375,7 @@ describePostgres("course tutor teaching records (PostgreSQL)", () => {
     const t = await tutor();
     const message = await askedCard(t, "5 + 0?", { correctOption: "Five", explanation: "Zero." });
     await settle(t, message.id, "5 + 0?", { id: "choice-1", label: "Two" });
-    const judged = await latestBotQuizQuestion(prisma, t.scope, new Date(0));
+    const judged = await latestBotQuizQuestion(prisma, t.scope, t.chat, new Date(0));
     await recordBotConceptAnswer(
       prisma,
       t.scope,
@@ -395,12 +403,12 @@ describePostgres("course tutor teaching records (PostgreSQL)", () => {
     expect(outcome?.verdict).toBeUndefined();
     expect((await getBotConcept(prisma, t.scope, "sums"))?.taughtAt).toBeNull();
     const since = openQuestionSince(now);
-    expect(await owedBotExplanation(prisma, t.scope.botId, since)).toEqual({ about: "Sums" });
+    expect(await owedBotExplanation(prisma, t.explanationChat, since)).toEqual({ about: "Sums" });
     const later = (minutes: number) => new Date(now.getTime() + minutes * 60_000);
     await t.post("bot", [{ kind: "text", text: "Carrying means..." }], later(1));
-    expect(await owedBotExplanation(prisma, t.scope.botId, since)).toBeDefined();
+    expect(await owedBotExplanation(prisma, t.explanationChat, since)).toBeDefined();
     await t.post("user", [{ kind: "text", text: "Got it" }], later(2));
-    expect(await owedBotExplanation(prisma, t.scope.botId, since)).toBeUndefined();
+    expect(await owedBotExplanation(prisma, t.explanationChat, since)).toBeUndefined();
   });
 
   it("owes an explanation when the typed answer says they do not know what it means", async () => {
@@ -419,8 +427,10 @@ describePostgres("course tutor teaching records (PostgreSQL)", () => {
       }),
     );
     expect(outcome?.verdict).toBeUndefined();
-    expect((await latestBotQuizQuestion(prisma, t.scope, new Date(0)))?.state).toBe("explain");
-    expect(await owedBotExplanation(prisma, t.scope.botId, openQuestionSince(now))).toEqual({
+    expect((await latestBotQuizQuestion(prisma, t.scope, t.chat, new Date(0)))?.state).toBe(
+      "explain",
+    );
+    expect(await owedBotExplanation(prisma, t.explanationChat, openQuestionSince(now))).toEqual({
       about: "Sums",
     });
   });
@@ -428,7 +438,7 @@ describePostgres("course tutor teaching records (PostgreSQL)", () => {
   it("sees the learner write in the chat after a question, so it is not skipped", async () => {
     const t = await tutor();
     await askedCard(t, "What is 5 + 5?");
-    const asked = await latestBotQuizQuestion(prisma, t.scope, new Date(0));
+    const asked = await latestBotQuizQuestion(prisma, t.scope, t.chat, new Date(0));
     expect(await learnerWroteSince(prisma, t.threadId, asked!.createdAt)).toBe(false);
     await t.post("user", [{ kind: "text", text: "ten" }], new Date());
     expect(await learnerWroteSince(prisma, t.threadId, asked!.createdAt)).toBe(true);
@@ -438,7 +448,7 @@ describePostgres("course tutor teaching records (PostgreSQL)", () => {
     const t = await tutor();
     const message = await askedCard(t, "What is 3 + 3?");
     await settle(t, message.id, "What is 3 + 3?");
-    const question = await latestBotQuizQuestion(prisma, t.scope, new Date(0));
+    const question = await latestBotQuizQuestion(prisma, t.scope, t.chat, new Date(0));
     await recordQuizResult(prisma, question!, {
       userId,
       result: "helped",
@@ -462,13 +472,16 @@ describePostgres("course tutor teaching records (PostgreSQL)", () => {
     for (const question of ["a?", "b?"]) {
       await askBotQuizQuestion(prisma, t.scope, {
         runId: "run-probe",
+        threadId: t.threadId,
         userId,
         purpose: "diagnostic",
         concept: { key: "sums", label: "Sums" },
         question,
       });
     }
-    expect(await countBotDiagnosticsSince(prisma, t.scope, new Date(0))).toBe(2);
-    expect(await countBotDiagnosticsSince(prisma, t.scope, new Date(Date.now() + 60_000))).toBe(0);
+    expect(await countBotDiagnosticsSince(prisma, t.scope, t.chat, new Date(0))).toBe(2);
+    expect(
+      await countBotDiagnosticsSince(prisma, t.scope, t.chat, new Date(Date.now() + 60_000)),
+    ).toBe(0);
   });
 });

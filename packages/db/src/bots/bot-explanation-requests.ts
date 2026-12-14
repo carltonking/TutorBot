@@ -74,23 +74,24 @@ async function explainedAndAnswered(
 }
 
 /**
- * The explanation this bot still owes, asked for since `since`, or undefined. A request is met
- * once the tutor has replied with text and the learner has written after that reply; it is then
- * marked resolved.
+ * The explanation this bot still owes in the chat, asked for since `since`, or undefined. A
+ * request is met once the tutor has replied there with text and the learner has written after
+ * that reply; it is then marked resolved.
  */
 export async function owedBotExplanation(
   prisma: PrismaClient,
-  botId: string,
+  chat: { botId: string; threadId: string },
   since: Date,
 ): Promise<{ about: string | null } | undefined> {
+  const where = { botId: chat.botId, threadId: chat.threadId, resolvedAt: null };
   const open = await prisma.botExplanationRequest.findFirst({
-    where: { botId, resolvedAt: null, requestedAt: { gte: since } },
+    where: { ...where, requestedAt: { gte: since } },
     orderBy: { requestedAt: "desc" },
   });
   if (!open) return undefined;
   if (!(await explainedAndAnswered(prisma, open))) return { about: open.about };
   await prisma.botExplanationRequest.updateMany({
-    where: { botId, resolvedAt: null, requestedAt: { lte: open.requestedAt } },
+    where: { ...where, requestedAt: { lte: open.requestedAt } },
     data: { resolvedAt: new Date() },
   });
   return undefined;

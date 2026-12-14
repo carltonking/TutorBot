@@ -25,6 +25,7 @@ export async function seedQuizAsked(
   const asked = await askBotQuizQuestion(prisma, scope, {
     runId: SEEDED_RUN_ID,
     userId: input.userId,
+    threadId: input.threadId,
     purpose: "practice",
     concept,
     question: quiz.question,

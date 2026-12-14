@@ -65,6 +65,9 @@ postgres("a course tutor's teaching tools (PostgreSQL)", () => {
     const thread = await prisma.thread.create({
       data: { id: `teach-tools-thread-${suffix}-${made}`, spaceId, userId, botId },
     });
+    const lesson = await prisma.thread.create({
+      data: { id: `teach-tools-lesson-${suffix}-${made}`, spaceId, userId, helperBotId: botId },
+    });
     const scope = { spaceId, botId, userId };
     await markBotConceptTaught(prisma, scope, CONCEPT, runId);
     let seq = 0;
@@ -88,6 +91,7 @@ postgres("a course tutor's teaching tools (PostgreSQL)", () => {
       const question = await askBotQuizQuestion(prisma, scope, {
         runId,
         userId,
+        threadId: thread.id,
         purpose: "practice",
         concept: CONCEPT,
         question: "Differentiate (2x + 1)^3.",
@@ -102,14 +106,17 @@ postgres("a course tutor's teaching tools (PostgreSQL)", () => {
         },
       });
     };
-    /** One attempt of the tutor's run, with the words it has written to the learner so far. */
-    const attempt = (writtenChars = 0) => {
+    /**
+     * One attempt of the tutor's run, with the words it has written to the learner so far, in
+     * its course chat or its lesson.
+     */
+    const attempt = (writtenChars = 0, chat: "course" | "lesson" = "course") => {
       const ctx = {
         deps: { prisma, events: { notify: async () => {} } },
         bot: { id: botId, spaceId, instructions: COURSE_TUTOR_INSTRUCTIONS },
-        run: { userId, threadId: thread.id },
+        run: { userId, threadId: chat === "lesson" ? lesson.id : thread.id },
         runId,
-        source: {},
+        source: chat === "lesson" ? { lessonThread: true } : {},
         tools: { offered: teachingToolDefinitions },
         state: { reply: { writtenChars } },
       } as unknown as RunContext;
@@ -122,7 +129,22 @@ postgres("a course tutor's teaching tools (PostgreSQL)", () => {
         } as never) as Promise<{ ok?: boolean; error?: string; held?: string }>;
       return { ctx, call };
     };
-    return { scope, post, answered, attempt };
+    /** A question the tutor asked in a chat that is still waiting for its answer. */
+    const asked = (threadId: string | null) =>
+      prisma.botQuizQuestion.create({
+        data: {
+          spaceId,
+          botId,
+          userId,
+          runId: "earlier-run",
+          threadId,
+          purpose: "practice",
+          conceptKey: CONCEPT.key,
+          conceptLabel: CONCEPT.label,
+          question: "Differentiate (2x + 1)^3.",
+        },
+      });
+    return { scope, threadId: thread.id, lessonId: lesson.id, post, answered, attempt, asked };
   }
 
   const practice = {
@@ -228,6 +250,7 @@ postgres("a course tutor's teaching tools (PostgreSQL)", () => {
       await askBotQuizQuestion(prisma, t.scope, {
         runId: "earlier-run",
         userId,
+        threadId: t.threadId,
         purpose: "practice",
         concept: CONCEPT,
         question: "Differentiate (2x + 1)^3.",
@@ -246,6 +269,7 @@ postgres("a course tutor's teaching tools (PostgreSQL)", () => {
       await askBotQuizQuestion(prisma, t.scope, {
         runId: "earlier-run",
         userId,
+        threadId: t.threadId,
         purpose: "practice",
         concept: CONCEPT,
         question: "Differentiate (2x + 1)^3.",
@@ -265,6 +289,31 @@ postgres("a course tutor's teaching tools (PostgreSQL)", () => {
       await expect(askUserRefusalFor(t.attempt().ctx)).resolves.toBeUndefined();
       await t.answered("judged", new Date());
       await expect(askUserRefusalFor(t.attempt().ctx)).resolves.toContain("quiz");
+    });
+  });
+
+  describe("a lesson thread and the course chat", () => {
+    it("lets the course chat ask while a question waits in a lesson", async () => {
+      const t = await tutor();
+      await t.asked(t.lessonId);
+      expect((await t.attempt(0, "lesson").call("quiz", practice)).held).toContain(CONCEPT.label);
+      await expect(askUserRefusalFor(t.attempt().ctx)).resolves.toBeUndefined();
+      await expect(t.attempt().call("quiz", practice)).resolves.toEqual({ ok: true });
+    });
+
+    it("lets a lesson ask while a question waits in the course chat", async () => {
+      const t = await tutor();
+      await t.asked(t.threadId);
+      expect((await t.attempt().call("quiz", practice)).held).toContain(CONCEPT.label);
+      await expect(askUserRefusalFor(t.attempt(0, "lesson").ctx)).resolves.toBeUndefined();
+      await expect(t.attempt(0, "lesson").call("quiz", practice)).resolves.toEqual({ ok: true });
+    });
+
+    it("holds only the course chat for a question from before chats were recorded", async () => {
+      const t = await tutor();
+      await t.asked(null);
+      await expect(askUserRefusalFor(t.attempt().ctx)).resolves.toContain(CONCEPT.label);
+      await expect(askUserRefusalFor(t.attempt(0, "lesson").ctx)).resolves.toBeUndefined();
     });
   });
 
@@ -320,6 +369,7 @@ postgres("a course tutor's teaching tools (PostgreSQL)", () => {
       await askBotQuizQuestion(prisma, t.scope, {
         runId: "earlier-run",
         userId,
+        threadId: t.threadId,
         purpose: "practice",
         concept: { key: "limits", label: "Limits" },
         question: "What is the limit of 1/x as x grows?",

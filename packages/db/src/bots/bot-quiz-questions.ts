@@ -57,6 +57,21 @@ function reviewFromRow(question: QuizQuestionRow): ConceptReview | undefined {
   };
 }
 
+/**
+ * The chat a tutor's teaching gates read: a lesson thread sees only its own questions, while any
+ * other chat also sees questions from before their chat was recorded.
+ */
+export interface TeachingThread {
+  id: string;
+  lesson: boolean;
+}
+
+function askedIn(thread: TeachingThread): Prisma.BotQuizQuestionWhereInput {
+  return thread.lesson
+    ? { threadId: thread.id }
+    : { OR: [{ threadId: thread.id }, { threadId: null }] };
+}
+
 /** A tutor's quiz card: every one offers asking for an explanation first. */
 export function isQuizAsk(ask: { actions?: ReadonlyArray<{ id: string }> }): boolean {
   return Boolean(ask.actions?.some((action) => action.id === QUIZ_EXPLAIN_FIRST_ACTION_ID));
@@ -69,6 +84,7 @@ export function askBotQuizQuestion(
   question: {
     runId: string;
     userId: string;
+    threadId: string;
     purpose: QuizPurpose;
     concept: { key: string; label: string };
     question: string;
@@ -82,6 +98,7 @@ export function askBotQuizQuestion(
       botId: scope.botId,
       userId: question.userId,
       runId: question.runId,
+      threadId: question.threadId,
       purpose: question.purpose,
       conceptKey: question.concept.key,
       conceptLabel: question.concept.label,
@@ -92,26 +109,36 @@ export function askBotQuizQuestion(
   });
 }
 
-/** The bot's latest question asked since `since`, which the next one waits on. */
+/** The bot's latest question in the chat asked since `since`, which the next one waits on. */
 export function latestBotQuizQuestion(
   prisma: PrismaClient,
   scope: Omit<BotConceptScope, "userId">,
+  thread: TeachingThread,
   since: Date,
 ) {
   return prisma.botQuizQuestion.findFirst({
-    where: { botId: scope.botId, createdAt: { gte: since } },
+    where: { botId: scope.botId, createdAt: { gte: since }, ...askedIn(thread) },
     orderBy: { createdAt: "desc" },
   });
 }
 
-/** Diagnostic questions this bot asked after `after`: how long it has probed without teaching. */
+/**
+ * Diagnostic questions this bot asked in the chat after `after`: how long it has probed there
+ * without teaching.
+ */
 export function countBotDiagnosticsSince(
   prisma: PrismaClient,
   scope: BotConceptScope,
+  thread: TeachingThread,
   after: Date,
 ) {
   return prisma.botQuizQuestion.count({
-    where: { botId: scope.botId, purpose: "diagnostic", createdAt: { gt: after } },
+    where: {
+      botId: scope.botId,
+      purpose: "diagnostic",
+      createdAt: { gt: after },
+      ...askedIn(thread),
+    },
   });
 }
 
@@ -350,6 +377,7 @@ export function recordOffCardAnswer(
   input: {
     runId: string;
     userId: string;
+    threadId: string;
     concept: { key: string; label: string };
     result: Exclude<AnswerResult, "skipped">;
     feedback?: string;
@@ -376,6 +404,7 @@ export function recordOffCardAnswer(
         botId: scope.botId,
         userId: input.userId,
         runId: input.runId,
+        threadId: input.threadId,
         conceptKey: input.concept.key,
         conceptLabel: input.concept.label,
         question: "",

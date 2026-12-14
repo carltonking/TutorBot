@@ -2069,6 +2069,9 @@ model BotQuizQuestion {
   bot           Bot       @relation(fields: [botId], references: [id], onDelete: Cascade)
   /// The run that asked it, which waits on its card.
   runId         String
+  /// The chat it was asked in, so a question open in one lesson never holds another. Null only
+  /// on rows from before it was recorded, which count for the course chat.
+  threadId      String?
   conceptKey    String
   conceptLabel  String
   question      String
