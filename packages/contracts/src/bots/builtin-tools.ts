@@ -39,15 +39,14 @@ export const LESSON_TOOL_NAMES = [
   ...LESSON_THREAD_TOOL_NAMES,
 ] as const;
 
+/** A course tutor's own tools: teaching, and its lessons. */
+export const COURSE_TUTOR_TOOL_NAMES = [...TEACHING_TOOL_NAMES, ...LESSON_TOOL_NAMES] as const;
+
 /**
  * A learner's own tools: teaching and lessons, and the assignment sync that writes only their
  * dashboard.
  */
-export const LEARNER_TOOL_NAMES = [
-  ...TEACHING_TOOL_NAMES,
-  ...LESSON_TOOL_NAMES,
-  ...ASSIGNMENT_TOOL_NAMES,
-] as const;
+export const LEARNER_TOOL_NAMES = [...COURSE_TUTOR_TOOL_NAMES, ...ASSIGNMENT_TOOL_NAMES] as const;
 
 /** Built-in tool names a bot may disable. Kept aligned with the adapter tool list. */
 export const BUILTIN_TOOL_NAMES = [

@@ -1,4 +1,3 @@
-import { runContinueJob } from "@rakazo/adapter-kit";
 import type { MessageBlock } from "@rakazo/contracts";
 import { LessonPlanSchema, LessonTitleSchema } from "@rakazo/contracts";
 import { hasCourseTutorInstructions, lessonOpeningPrompt, owedBeforeAsking } from "@rakazo/core";
@@ -131,7 +130,8 @@ export const lessonTools: ToolHandlers = {
         ]);
         if (lesson.reused) return { lesson, card, started: undefined };
         // The lesson's first turn is the learner's own, as if they had asked there: the tutor
-        // teaches at once with every tool a turn of theirs has.
+        // teaches at once with every tool a turn of theirs has. The queued run is the durable
+        // record: the wake after commit starts it, and recovery starts it if that wake is lost.
         const task = await tx.task.create({
           data: {
             spaceId: ctx.bot.spaceId,
@@ -154,7 +154,6 @@ export const lessonTools: ToolHandlers = {
           },
           select: { id: true },
         });
-        await deps.jobs.enqueueIn(tx, runContinueJob(run.id));
         return { lesson, card, started: run.id };
       }, THREAD_LOCK_TRANSACTION_OPTIONS);
     } catch (error) {

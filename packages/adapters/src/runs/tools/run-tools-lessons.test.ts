@@ -73,7 +73,6 @@ postgres("a course tutor's lesson tools (PostgreSQL)", () => {
           trigger: "user",
         },
       });
-    const queued: BackgroundJob[] = [];
     const woken: BackgroundJob[] = [];
     const roster: unknown[] = [];
     /** One tool call from a turn in the course chat, or in a lesson. */
@@ -87,7 +86,6 @@ postgres("a course tutor's lesson tools (PostgreSQL)", () => {
             publishRosterChange: async (change: unknown) => void roster.push(change),
           },
           jobs: {
-            enqueueIn: async (_tx: unknown, job: BackgroundJob) => void queued.push(job),
             enqueue: async (job: BackgroundJob) => void woken.push(job),
           },
         },
@@ -115,7 +113,7 @@ postgres("a course tutor's lesson tools (PostgreSQL)", () => {
       (await prisma.message.findMany({ where: { threadId }, orderBy: { seq: "asc" } })).map(
         storedMessageBlocks,
       );
-    return { bot, chat, call, open, posted, queued, woken, roster };
+    return { bot, chat, call, open, posted, woken, roster };
   }
 
   it("opens a lesson that starts teaching at once, linked from the course chat", async () => {
@@ -133,7 +131,6 @@ postgres("a course tutor's lesson tools (PostgreSQL)", () => {
     });
     expect(first).toMatchObject({ status: "queued", trigger: "user", userId });
     expect(first.task.prompt).toContain("Use the chain rule");
-    expect(t.queued.map((job) => job.payload)).toEqual([{ runId: first.id }]);
     expect(t.woken.map((job) => job.payload)).toEqual([{ runId: first.id }]);
     expect(t.roster).toEqual([{ spaceIds: [spaceId] }]);
   });
