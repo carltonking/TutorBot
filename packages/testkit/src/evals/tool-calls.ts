@@ -1,9 +1,12 @@
 import type { AgentRunRequest, AgentRuntime } from "@rakazo/adapter-kit";
 import { FIND_TOOL, findBuiltinTools, partitionTools } from "@rakazo/adapters";
-import { TEACHING_TOOL_NAMES } from "@rakazo/contracts";
+import { LESSON_TOOL_NAMES, TEACHING_TOOL_NAMES } from "@rakazo/contracts";
 
-/** Tools whose results graders read: a teaching tool's result says what the learner was shown. */
-const RESULT_TOOLS: ReadonlySet<string> = new Set(TEACHING_TOOL_NAMES);
+/**
+ * Tools whose results graders read: a teaching tool's result says what the learner was shown, a
+ * lesson tool's whether it opened, reused or finished a lesson.
+ */
+const RESULT_TOOLS: ReadonlySet<string> = new Set([...TEACHING_TOOL_NAMES, ...LESSON_TOOL_NAMES]);
 
 /**
  * A call through use_tool is recorded as the tool it ran, flagged `viaUseTool`, and `loaded`
@@ -20,7 +23,7 @@ export type ObservedToolCall = {
   loaded?: boolean;
   /** The call showed the learner a card and paused the run; a refused call shows none. */
   shown?: true;
-  /** What a teaching tool returned to the model. */
+  /** What a teaching or lesson tool returned to the model. */
   result?: unknown;
 };
 /** What the model was offered on a run's first call: tool count and serialized definition size. */

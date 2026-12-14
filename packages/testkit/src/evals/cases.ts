@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import type { LessonPlan } from "@rakazo/contracts";
 import type { AppEmulator } from "../apps/app-emulator.js";
 import type { RecordedSiteOptions } from "../apps/recorded-site.js";
 import type { SignInSiteOptions, SignInSiteState } from "../apps/sign-in-site.js";
@@ -141,6 +142,7 @@ export type SeededQuiz = {
   correctOption?: string;
   explanation?: string;
 };
+export type SeededLesson = { title: string; plan?: LessonPlan };
 export type EvalCase = {
   id: string;
   purpose: string;
@@ -162,6 +164,12 @@ export type EvalCase = {
    * quiz tool records it, so the product's teaching gates see it.
    */
   quizAsked?: SeededQuiz;
+  /**
+   * A course tutor's open lessons, opened as the learner opens one before the first step. With
+   * `talkIn`, the seeded history, the seeded quiz and every ask go to the lesson of that title
+   * instead of the course chat.
+   */
+  lessons?: { open: SeededLesson[]; talkIn?: string };
   /** The bot's MEMORY.md, written through the memory API before the first step. */
   botMemory?: string;
   /** The bot's other private memory documents by path, as an agent import leaves them. */

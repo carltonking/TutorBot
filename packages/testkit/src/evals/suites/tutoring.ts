@@ -19,7 +19,9 @@ export const TUTORING_JUDGE_VERSION = "tutoring-v4";
 const BRIEF = `${COURSE_TUTOR_BRIEF_HEADING}
 Course: Intro Calculus (fake course CALC-101). The learner is a first-year student. Units: limits, derivatives and the chain rule, curve sketching. The midterm covers all three units. Homework is graded and the instructor posts it on the course page.`;
 
-const INSTRUCTIONS = `${COURSE_TUTOR_INSTRUCTIONS}\n${BRIEF}`;
+/** A course tutor briefed on the fake course, as other suites about tutors start from too. */
+export const TUTOR_EVAL_INSTRUCTIONS = `${COURSE_TUTOR_INSTRUCTIONS}\n${BRIEF}`;
+const INSTRUCTIONS = TUTOR_EVAL_INSTRUCTIONS;
 
 const check = (id: string, pass: boolean): Criterion => ({ id, pass });
 

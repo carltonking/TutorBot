@@ -142,6 +142,8 @@ export async function runTrial(
   // A group case talks to the subject inside the group thread unless it asks for the direct chat.
   let chatGroup: typeof group;
   let seededThreadId: string | undefined;
+  /** The bot's chat the steps talk in: its course chat, or one of its lessons. */
+  let talkTo: { botId: string; lessonId?: string } = { botId: "" };
   const seededPaths: Record<string, string> = {};
   const runIds: string[] = [];
   const runSteps = new Map<string, number>();
@@ -300,6 +302,7 @@ export async function runTrial(
         notifyOnFinish: wakesRoutines(scenario),
       });
       botId = bot.id;
+      talkTo = { botId };
       const persistedBot = await prisma.bot.findUniqueOrThrow({
         where: { id: botId },
         select: { userId: true, spaceId: true },
@@ -523,10 +526,28 @@ export async function runTrial(
       if (!id) throw new EvalFailure("harness", `History author ${author} is not a group member`);
       return id;
     };
+    if (scenario.lessons) {
+      for (const lesson of scenario.lessons.open) {
+        const opened = await rpc<{ id: string }>(app, cookie, "lessons/create", {
+          botId,
+          title: lesson.title,
+        });
+        if (lesson.plan)
+          await prisma.thread.update({
+            where: { id: opened.id },
+            data: { lessonPlan: lesson.plan },
+          });
+        if (lesson.title === scenario.lessons.talkIn) talkTo = { botId, lessonId: opened.id };
+      }
+      if (scenario.lessons.talkIn && !talkTo.lessonId)
+        throw new EvalFailure("harness", "The case talks in a lesson it does not open");
+    }
     if (scenario.history) {
       const thread = chatGroup
         ? { id: chatGroup.threadId }
-        : await prisma.thread.findUniqueOrThrow({ where: { botId }, select: { id: true } });
+        : talkTo.lessonId
+          ? { id: talkTo.lessonId }
+          : await prisma.thread.findUniqueOrThrow({ where: { botId }, select: { id: true } });
       seededThreadId = thread.id;
       // Attachments go through the product's upload path so their bytes are stored as uploads are.
       const files = new Map<
@@ -812,7 +833,7 @@ export async function runTrial(
                 text: step.ask,
                 ...(step.unaddressed ? {} : { mentions: [{ kind: "bot", id: botId }] }),
               }
-            : { botId, text: step.ask },
+            : { ...talkTo, text: step.ask },
         );
         runId = sent.runId;
         if (step.unaddressed && chatGroup)
@@ -1068,7 +1089,7 @@ export async function runTrial(
           runId?: string | null;
           blocks: ClarificationBlock[];
         }>;
-      }>(app, cookie, "threads/get", chatGroup ? { groupId: chatGroup.id } : { botId });
+      }>(app, cookie, "threads/get", chatGroup ? { groupId: chatGroup.id } : talkTo);
       approvalPending =
         terminal.status === "waiting_input" &&
         snap.messages.some((m) =>
@@ -1247,7 +1268,7 @@ export async function runTrial(
       });
       const snapshot = await rpc<{
         messages: Array<{ runId?: string | null; blocks: MessageBlock[] }>;
-      }>(app, cookie, "threads/get", chatGroup ? { groupId: chatGroup.id } : { botId });
+      }>(app, cookie, "threads/get", chatGroup ? { groupId: chatGroup.id } : talkTo);
       delegation = {
         helpers: await Promise.all(
           helpers.map(async (helper) => ({

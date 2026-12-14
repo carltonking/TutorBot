@@ -73,6 +73,12 @@ import {
   INITIATIVE_JUDGE_VERSION,
 } from "../evals/suites/initiative.js";
 import {
+  LESSONS_EVAL_CASES,
+  LESSONS_FIXTURE_VERSION,
+  LESSONS_JUDGE_CALIBRATION,
+  LESSONS_JUDGE_VERSION,
+} from "../evals/suites/lessons.js";
+import {
   MEMORY_EVAL_CASES,
   MEMORY_FIXTURE_VERSION,
   MEMORY_JUDGE_CALIBRATION,
@@ -262,6 +268,11 @@ async function main() {
       cases: TUTORING_EVAL_CASES,
       fixtureVersion: TUTORING_FIXTURE_VERSION,
       judge: { version: TUTORING_JUDGE_VERSION, calibration: TUTORING_JUDGE_CALIBRATION },
+    },
+    lessons: {
+      cases: LESSONS_EVAL_CASES,
+      fixtureVersion: LESSONS_FIXTURE_VERSION,
+      judge: { version: LESSONS_JUDGE_VERSION, calibration: LESSONS_JUDGE_CALIBRATION },
     },
     "bot-files": { cases: BOT_FILES_EVAL_CASES, fixtureVersion: BOT_FILES_FIXTURE_VERSION },
     pages: { cases: PAGES_EVAL_CASES, fixtureVersion: PAGES_FIXTURE_VERSION },
