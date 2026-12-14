@@ -1,5 +1,5 @@
 import type { AdapterContext, JobPublisher } from "@rakazo/adapter-kit";
-import type { Actor, Group } from "@rakazo/contracts";
+import type { Actor, Group, LessonState } from "@rakazo/contracts";
 import {
   BOT_INSTRUCTIONS_MAX_LENGTH,
   BotSectionName,
@@ -11,6 +11,7 @@ import {
   GROUP_MEMBER_MAX,
   GROUP_MEMBER_MIN,
   isAttachmentImageMimeType,
+  MAX_OPEN_LESSONS,
   ThinkingLevelSchema,
   TimeZoneSchema,
   UpdateGroupInput,
@@ -29,8 +30,11 @@ import {
   InstructionConflictError,
   IsolationError,
   isRecordNotFound,
+  LESSON_THREAD_KIND,
+  lessonStateOf,
   SpaceDeletionInProgressError,
   storedMessageBlocks,
+  workingRun,
 } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
 import type { FleetCardSummary } from "../approvals/approval-ask.js";
@@ -516,6 +520,8 @@ type FleetBot = {
   model: string;
   /** "default" when the bot follows the space's default thinking level. */
   thinkingLevel: string;
+  /** A course tutor's open lessons, oldest first; left out when it has none. */
+  openLessons?: { title: string; state: LessonState }[];
 };
 type FleetGroup = {
   id: string;
@@ -574,6 +580,12 @@ export async function listFleet(
         modelProvider: true,
         modelId: true,
         thinkingLevel: true,
+        helperThreads: {
+          where: { kind: LESSON_THREAD_KIND, resolvedAt: null },
+          orderBy: { createdAt: "asc" },
+          take: MAX_OPEN_LESSONS,
+          select: { title: true, resolvedAt: true, ...workingRun },
+        },
       },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       take: FLEET_BOT_LIMIT + 1,
@@ -609,6 +621,14 @@ export async function listFleet(
       // Everyone's model in one read, so nobody has to ask each bot to inspect itself.
       model: botModelLabel(bot, fallback),
       thinkingLevel: bot.thinkingLevel ?? "default",
+      ...(bot.helperThreads.length
+        ? {
+            openLessons: bot.helperThreads.map((lesson) => ({
+              title: singleLine(lesson.title ?? ""),
+              state: lessonStateOf(lesson),
+            })),
+          }
+        : {}),
     })),
     groups: groups.slice(0, FLEET_GROUP_LIMIT),
     sections: sections.slice(0, FLEET_SECTION_LIMIT).map((section) => singleLine(section.name)),

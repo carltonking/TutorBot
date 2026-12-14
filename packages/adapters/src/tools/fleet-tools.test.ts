@@ -32,6 +32,7 @@ type FakeBot = {
   section?: { name: string } | null;
   instructions?: string;
   instructionHistory?: Array<{ id: string }>;
+  helperThreads?: Array<{ title: string; resolvedAt: null; runs: Array<{ id: string }> }>;
 };
 type FakeGroup = {
   id: string;
@@ -82,6 +83,7 @@ function fakeFleet(input: {
     section: null,
     instructions: "",
     instructionHistory: [],
+    helperThreads: [],
     ...bot,
     thread: { id: `thread-${bot.id}` },
   }));
@@ -1116,6 +1118,31 @@ describe("listFleet", () => {
       sections: ["Research", "Ops"],
       truncated: false,
     });
+  });
+
+  it("lists a course tutor's open lessons and how each stands", async () => {
+    const { deps } = fakeFleet({
+      bots: [
+        { id: "bot-self", name: "Counselor" },
+        {
+          id: "bot-tutor",
+          name: "Calculus",
+          helperThreads: [
+            { title: "Chain rule", resolvedAt: null, runs: [{ id: "run-1" }] },
+            { title: "Limits", resolvedAt: null, runs: [] },
+          ],
+        },
+      ],
+    });
+    const listed = await listFleet(deps, run, {});
+
+    expect("bots" in listed && listed.bots.map((bot) => bot.openLessons)).toEqual([
+      undefined,
+      [
+        { title: "Chain rule", state: "working" },
+        { title: "Limits", state: "waiting_on_learner" },
+      ],
+    ]);
   });
 
   it("returns instructions and versions for created bots and peers", async () => {
