@@ -18,6 +18,7 @@ import type { UserBubble } from "../../lib/messages/user-bubble";
 import { withUserBubble } from "../../lib/messages/user-bubble";
 import { useResolvedAppearance } from "../../lib/native/native";
 import { useSave } from "../../lib/query/query";
+import { inLesson, useThreadLessonId } from "../../lib/thread/thread-target";
 import { BotMention } from "../messages/bot-mention";
 import { NativeActionButton } from "../native/native-action-button";
 import { NativeSymbol } from "../native/native-symbol";
@@ -64,6 +65,7 @@ function HelperMessageCard({
   const helperHeader = useRef<ViewInstance>(null);
   const helperCard = useRef<ViewInstance>(null);
   const helperReducedMotion = useReducedMotion();
+  const lessonId = useThreadLessonId();
   const [subagentOpen, setSubagentOpen] = useState(() => openHelpers.has(special.agentId));
   const helperRotation = useSharedValue(subagentOpen ? 180 : 0);
   useEffect(() => {
@@ -79,7 +81,8 @@ function HelperMessageCard({
   // The card settles from the chat's events once the helper stops, so a stop that went through
   // stays busy until then.
   const stop = useSave({
-    save: (input: NonNullable<typeof stopHelper>, send) => send("threads/stopHelper", input),
+    save: (input: NonNullable<typeof stopHelper>, send) =>
+      send("threads/stopHelper", inLesson(input, lessonId)),
     closesScreen: true,
   });
   const running = special.status === "running";

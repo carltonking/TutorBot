@@ -13,6 +13,7 @@ import type { MobileArtifactTarget } from "../../lib/artifacts/artifact-open";
 import { native, useMobileTokens } from "../../lib/native/native";
 import { useSave } from "../../lib/query/query";
 import { useThreadReadOnly } from "../../lib/thread/thread-read-only";
+import { inLesson, useThreadLessonId } from "../../lib/thread/thread-target";
 import { NativeActionButton } from "../native/native-action-button";
 import { NativeSymbol } from "../native/native-symbol";
 
@@ -33,10 +34,11 @@ export function OutgoingDraftCard({
   const { t } = useLingui();
   const tokens = useMobileTokens();
   const readOnly = useThreadReadOnly();
+  const lessonId = useThreadLessonId();
   const [values, setValues] = useState(draft.values);
   const answer = useSave({
     save: (input: { runId: string; answer: string }, send) =>
-      send("threads/answer", { ...target, messageId, ...input }),
+      send("threads/answer", { ...inLesson(target, lessonId), messageId, ...input }),
   });
   const { status, shown, isEmail } = outgoingDraftPresentation(
     block,

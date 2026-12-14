@@ -13,6 +13,7 @@ import { bestEffort } from "@rakazo/logging/best-effort";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { RpcOptions, rpc } from "../../api/api";
 import type { PickedAttachment } from "../../composer/pick-attachments";
+import { chatRpcTarget } from "../thread-target";
 
 export type ComposerSnapshot = {
   promptText: string;
@@ -36,6 +37,8 @@ export type SendPayload = {
   initialBotTarget?: string;
   botTarget?: string;
   groupTarget?: string;
+  /** The bot's lesson the message goes to, instead of its own chat. */
+  lessonTarget?: string;
   reroutedToGroup: boolean;
   plan: ReturnType<typeof resolveComposerSendPlan>;
   attachments: PickedAttachment[];
@@ -72,8 +75,8 @@ export async function deliverSend(
   request: typeof rpc,
   foregroundCalendarDeviceKey?: () => string | undefined,
 ): Promise<number | undefined> {
-  const { plan, groupTarget, botTarget, reroutedToGroup, attachments } = payload;
-  const target = groupTarget ? { groupId: groupTarget } : { botId: botTarget! };
+  const { plan, groupTarget, botTarget, lessonTarget, reroutedToGroup, attachments } = payload;
+  const target = chatRpcTarget({ botId: botTarget, groupId: groupTarget, lessonId: lessonTarget });
   if (!plan.shouldSend) {
     if (plan.shouldRunRoutines)
       await request("threads/sendWithRoutines", {

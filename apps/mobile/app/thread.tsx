@@ -81,7 +81,10 @@ export default function ThreadRoute() {
   const { t } = useLingui();
   const router = useRouter();
   const focused = useIsFocused();
-  const { spaceId } = useLocalSearchParams<{ spaceId?: string | string[] }>();
+  const { spaceId, lessonId } = useLocalSearchParams<{
+    spaceId?: string | string[];
+    lessonId?: string;
+  }>();
   const [activeSpaceId, setActiveSpaceId] = useState<string | null>(() => selectedSpaceId());
   const [switchFailed, setSwitchFailed] = useState(false);
   const [appliedFocus, setAppliedFocus] = useState(focused);
@@ -132,7 +135,14 @@ export default function ThreadRoute() {
       <>
         {owner?.generation !== generation ? <ActivityIndicator color={tokens.foreground} /> : null}
         <View style={{ flex: 1, display: owner?.generation === generation ? "flex" : "none" }}>
-          {owner ? <Thread key={owner.key} sessionEpoch={ready} userId={owner.userId} /> : null}
+          {owner ? (
+            // A lesson is its own chat: one opened in place of another starts afresh.
+            <Thread
+              key={JSON.stringify([owner.key, lessonId ?? null])}
+              sessionEpoch={ready}
+              userId={owner.userId}
+            />
+          ) : null}
         </View>
       </>
     );

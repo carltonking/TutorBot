@@ -9,6 +9,7 @@ import { errorText } from "../../lib/api/user-error";
 import { computerHoursOutCopy, runErrorActionLabel } from "../../lib/cards/run-error-presentation";
 import { openModelSettings } from "../../lib/models/model-settings";
 import { queryClient, rpcQuery, useSave } from "../../lib/query/query";
+import { chatRpcTarget } from "../../lib/thread/thread-target";
 import { useRunError } from "../cards/run-error-sheet";
 
 /** The chat's failed run: its error, the recovery action, retry, and whether its details are open. */
@@ -17,6 +18,7 @@ export function useThreadRunError(
   thread: {
     botId?: string;
     groupId?: string;
+    lessonId?: string;
     userId: string;
     isCurrentTarget: (botId?: string, groupId?: string) => boolean;
   },
@@ -71,7 +73,7 @@ export function useThreadRunError(
   const retrySave = useSave({
     save: (input: { botId?: string; groupId?: string; runId: string }, send) =>
       send("threads/retry", {
-        ...(input.groupId ? { groupId: input.groupId } : { botId: input.botId! }),
+        ...chatRpcTarget({ ...input, lessonId: thread.lessonId }),
         runId: input.runId,
       }),
     onSaved: (_, input) => setRetriedRunId(input.runId),

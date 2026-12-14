@@ -5,6 +5,7 @@ import {
   buildComposerMentionOptions,
   channelMessageSender,
   chatUserBubbleColors,
+  hasCourseTutorInstructions,
   isRunWaitingOnUser,
   isRunWorking,
   liveActivityLine,
@@ -34,6 +35,7 @@ import { useUiLocale } from "../../lib/i18n/i18n";
 import { readableGutters } from "../../lib/layout/adaptive-layout";
 import { useContentBottomInset } from "../../lib/layout/content-bottom-inset";
 import { useSplitView } from "../../lib/layout/split-view";
+import { useLessonDetail, useOpenLessons } from "../../lib/lessons/lessons";
 import { useThemedStyles } from "../../lib/native/native";
 import { NewestPageCards } from "../../lib/pages/page-card";
 import { useChatOnScreen } from "../../lib/pages/page-card-detail";
@@ -72,6 +74,7 @@ import { useThreadRead } from "../../lib/thread/thread-read";
 import { useThreadSelection } from "../../lib/thread/thread-selection";
 import { threadGroupMembers } from "../../lib/thread/thread-snapshot";
 import { useThreadSync } from "../../lib/thread/thread-sync";
+import { ThreadLessonContext } from "../../lib/thread/thread-target";
 import { useThreadTranscript } from "../../lib/thread/thread-transcript";
 import {
   useAutoSpeakReply,
@@ -81,6 +84,7 @@ import {
 import { liveEndRunError } from "../../lib/thread/thread-window";
 import { RunErrorSheet } from "../cards/run-error-sheet";
 import { ThreadComposer } from "../composer/thread-composer";
+import { LessonPlanCard } from "../lessons/lesson-plan-card";
 import { SelectTextSheet } from "../messages/select-text-sheet";
 import { FailedSendBubble } from "./failed-send-bubble";
 import { createThreadHeaderStyles } from "./header/thread-header-styles";
@@ -137,6 +141,8 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
     messageId,
     threadId,
     readOnly: readOnlyParam,
+    lessonId: lessonParam,
+    lessonTitle,
   } = useLocalSearchParams<{
     botId?: string;
     groupId?: string;
@@ -144,7 +150,11 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
     messageId?: string;
     threadId?: string;
     readOnly?: string;
+    /** One of the bot's lessons instead of its own chat; the route remounts the chat for each. */
+    lessonId?: string;
+    lessonTitle?: string;
   }>();
+  const lessonId = !groupId && lessonParam ? lessonParam : undefined;
   const readOnly = readOnlyParam === "1";
   const requestedThreadId = typeof threadId === "string" && threadId ? threadId : undefined;
   const inGroup = Boolean(groupId);
@@ -152,7 +162,8 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
   const call = useCallSession();
   const rootAvoidsKeyboard = useContext(CallKeyboardContext);
   const contentBottomInset = useContentBottomInset();
-  const onCall = Boolean(botId) && call?.botId === botId;
+  // A call talks in the bot's own chat, not in one of its lessons.
+  const onCall = Boolean(botId) && !lessonId && call?.botId === botId;
   useDeviceCalendar(botId, focused && !readOnly && !inGroup && !onCall);
   // The composer floats over the list, which scrolls underneath; this keeps the newest message
   // clear of it. A read-only chat has no composer.
@@ -183,7 +194,7 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
     markedUnreadMessageId,
     markUnreadFrom,
     markReadIfVisible,
-  } = useThreadRead({ botId, groupId, focused, readOnly });
+  } = useThreadRead({ botId, groupId, lessonId, focused, readOnly });
   const markCaughtUp = () => setReadBoundary({ visit: readVisit.current.visit, seq: null });
   const artifactTarget: MobileArtifactTarget | undefined = groupId
     ? { groupId }
@@ -218,20 +229,28 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
     mentionBots,
   );
   const draftScope = useMemo(
-    () => composerDraftScope(userId, botId, groupId),
-    [userId, botId, groupId],
+    () => composerDraftScope(userId, botId, groupId, lessonId),
+    [userId, botId, groupId, lessonId],
   );
-  const attachments = useThreadAttachments({ botId, groupId, readOnly, uploadConfig, draftScope });
+  const attachments = useThreadAttachments({
+    botId,
+    groupId,
+    lessonId,
+    readOnly,
+    uploadConfig,
+    draftScope,
+  });
   const echoed = useMemo(
     () =>
-      snap && (snap.groupId ?? snap.botId) === threadKey
+      // A lesson's id is its thread's.
+      snap && (lessonId ? snap.threadId : (snap.groupId ?? snap.botId)) === threadKey
         ? new Set(
             snap.messages.flatMap((message) =>
               message.role === "user" && message.seq !== undefined ? [message.seq] : [],
             ),
           )
         : undefined,
-    [snap, threadKey],
+    [snap, threadKey, lessonId],
   );
   const feedback = useThreadFeedback(threadKey, newClientId, echoed);
   const { error, setError } = feedback;
@@ -292,10 +311,19 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
   const composerPrompt = displayName ? t`Message ${ph({ name: displayName })}` : t`Message…`;
   const notificationThreadId = snap?.threadId ?? requestedThreadId ?? currentBot?.threadId;
   activeThreadId.current = notificationThreadId;
+  // The inbox's status is the bot's own chat's; a lesson has only its own snapshot's.
   const currentBotStatus =
-    snap && (!showingSaved || error)
-      ? snap.run?.status
+    lessonId || (snap && (!showingSaved || error))
+      ? snap?.run?.status
       : (titleBot?.threadStatus ?? snap?.run?.status);
+  const lesson = useLessonDetail(botId, lessonId);
+  const lessonName = lessonId ? (lesson.data?.title ?? lessonTitle) : undefined;
+  const courseTutor =
+    !inGroup &&
+    !readOnly &&
+    !lessonId &&
+    hasCourseTutorInstructions(mentionBots.find((bot) => bot.id === botId)?.instructions);
+  const openLessons = useOpenLessons(botId, courseTutor && focused);
   // Only reply text being written replaces the footer; earlier sentences above a tool call don't.
   const hasLiveProgress = visibleMessages.some(
     (message) => message.id.startsWith("progress:") && liveMessageComposing(message.blocks),
@@ -350,11 +378,13 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
   useThreadHeader({
     botId,
     groupId,
+    lessonId,
+    openLessons: courseTutor ? openLessons : undefined,
     inGroup,
     readOnly,
-    displayName,
+    displayName: lessonId ? lessonName : displayName,
     titleBot,
-    titleName,
+    titleName: lessonId ? lessonName : titleName,
     groupMembers,
     currentBotStatus,
     composingBots,
@@ -375,6 +405,7 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
     scroll,
     botId,
     groupId,
+    lessonId,
     messageId,
     readOnly,
     foreground,
@@ -389,6 +420,7 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
     onRefreshed: feedback.refreshed,
     refreshMentionBots,
     markReadIfVisible,
+    onLessonUpdated: lessonId ? () => void lesson.refetch() : undefined,
   });
 
   const paging = useThreadPaging({
@@ -396,6 +428,7 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
     scroll,
     botId,
     groupId,
+    lessonId,
     visibleMessages,
     anchor: headerClearance.anchor,
     setError,
@@ -405,6 +438,7 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
   const composer = useThreadSend({
     botId,
     groupId,
+    lessonId,
     readOnly,
     threadKey,
     history,
@@ -464,7 +498,7 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
   });
 
   const { runError, normalizedRunError, runErrorAction, retry, detailsOpen, setDetailsOpen } =
-    useThreadRunError(snap?.run, { botId, groupId, userId, isCurrentTarget });
+    useThreadRunError(snap?.run, { botId, groupId, lessonId, userId, isCurrentTarget });
 
   // Event actions read the latest committed screen state without invalidating settled rows.
   const rowActions = useLatestRowActions({
@@ -584,13 +618,22 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
     />
   );
 
-  const loadEarlierControl =
+  const loadEarlierButton =
     snap?.olderCursor != null ? (
       <LoadEarlierButton
         loading={paging.loadingOlder}
         onPress={() => void paging.loadOlderMessages()}
       />
     ) : null;
+  // A lesson's plan sits above its first message.
+  const loadEarlierControl = lesson.data?.plan.steps.length ? (
+    <View>
+      <LessonPlanCard plan={lesson.data.plan} />
+      {loadEarlierButton}
+    </View>
+  ) : (
+    loadEarlierButton
+  );
 
   const failedSendBubbles = feedback.unsentSends.map((attempt) => (
     <FailedSendBubble
@@ -632,26 +675,29 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
       >
         {/* The keyboard's padding shrinks this, so the floating composer rides above it. */}
         <View style={{ flex: 1 }}>
-          <NewestPageCards.Provider value={newestPages}>
-            <ThreadMessageList
-              scroll={scroll}
-              pinnedListHandlers={paging.pinnedListHandlers}
-              threadKey={threadKey}
-              headerClearance={headerClearance}
-              bottomInset={bottomInset}
-              columnPadding={columnPadding}
-              visibleMessages={visibleMessages}
-              liveItems={liveItems}
-              renderItem={renderItem}
-              renderMessageRow={renderMessageRow}
-              loadEarlierControl={loadEarlierControl}
-              failedSendBubbles={failedSendBubbles}
-              errorNotice={errorNotice}
-              workingFooter={workingFooter}
-              loadingNewer={paging.loadingNewer}
-              showLatest={showLatest}
-            />
-          </NewestPageCards.Provider>
+          {/* Cards in the messages answer in the lesson on screen, if any. */}
+          <ThreadLessonContext.Provider value={lessonId}>
+            <NewestPageCards.Provider value={newestPages}>
+              <ThreadMessageList
+                scroll={scroll}
+                pinnedListHandlers={paging.pinnedListHandlers}
+                threadKey={threadKey}
+                headerClearance={headerClearance}
+                bottomInset={bottomInset}
+                columnPadding={columnPadding}
+                visibleMessages={visibleMessages}
+                liveItems={liveItems}
+                renderItem={renderItem}
+                renderMessageRow={renderMessageRow}
+                loadEarlierControl={loadEarlierControl}
+                failedSendBubbles={failedSendBubbles}
+                errorNotice={errorNotice}
+                workingFooter={workingFooter}
+                loadingNewer={paging.loadingNewer}
+                showLatest={showLatest}
+              />
+            </NewestPageCards.Provider>
+          </ThreadLessonContext.Provider>
           {headerHeight > 0 ? (
             // Ends halfway down the floating header's 44pt pills.
             <ThreadEdgeFade

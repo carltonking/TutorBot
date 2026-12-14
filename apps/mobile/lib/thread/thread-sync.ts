@@ -22,6 +22,7 @@ import { threadRefreshDelayMs } from "./refresh";
 import type { ThreadListScroll } from "./scroll/thread-list-scroll";
 import type { ThreadHistory } from "./thread-history";
 import { useThreadLiveSubscription } from "./thread-live";
+import { chatRpcTarget } from "./thread-target";
 import type { ThreadJump } from "./thread-window";
 import { applyThreadMessageJump, showLatestThread } from "./thread-window";
 
@@ -38,6 +39,7 @@ export function useThreadSync({
   scroll,
   botId,
   groupId,
+  lessonId,
   messageId,
   readOnly,
   foreground,
@@ -52,11 +54,17 @@ export function useThreadSync({
   onRefreshed,
   refreshMentionBots,
   markReadIfVisible,
+  onLessonUpdated,
 }: {
   history: ThreadHistory;
   scroll: ThreadListScroll;
   botId?: string;
   groupId?: string;
+  /**
+   * One of the bot's lessons instead of its own chat. Saved copies are kept per bot and group,
+   * so a lesson shows only what it reads.
+   */
+  lessonId?: string;
   /** A search hit to open the chat around. */
   messageId?: string;
   readOnly: boolean;
@@ -74,6 +82,7 @@ export function useThreadSync({
   onRefreshed: (threadKey: string | undefined) => void;
   refreshMentionBots: () => Promise<unknown>;
   markReadIfVisible: () => void;
+  onLessonUpdated?: () => void;
 }) {
   const { t } = useLingui();
   const {
@@ -104,6 +113,7 @@ export function useThreadSync({
       commitSnap(null);
       setShowingSaved(false);
     }
+    if (lessonId) return;
     const show = (scope: SavedChatsScope) => {
       const onScreen = snapRef.current;
       if (messageId || (onScreen && savedChatTarget(onScreen) === target)) return;
@@ -137,7 +147,7 @@ export function useThreadSync({
     const generation = ++refreshGeneration.current;
     const next = await rpc(
       "threads/get",
-      targetGroupId ? { groupId: targetGroupId } : { botId: targetBotId! },
+      chatRpcTarget({ botId: targetBotId, groupId: targetGroupId, lessonId }),
     );
     if (
       origin.sessionGeneration !== currentSessionGeneration() ||
@@ -171,7 +181,7 @@ export function useThreadSync({
     if (result.commit) {
       snapshotOrigin.current = scope;
       pendingSave.current = null;
-      writeSavedThread(scope, savedChatTarget(next), next);
+      if (!lessonId) writeSavedThread(scope, savedChatTarget(next), next);
       // A refresh at the cursor already applied keeps a waiting_takeover its events set. The
       // computer screen loads its own status, so the thread's copy is not reconciled here.
       const preserveHistory = expandedHistoryThread.current === next.threadId;
@@ -179,7 +189,7 @@ export function useThreadSync({
       setShowingSaved(false);
     }
     if (isCurrentTarget(targetBotId, targetGroupId)) {
-      onRefreshed(targetGroupId ?? targetBotId);
+      onRefreshed(lessonId ?? targetGroupId ?? targetBotId);
     }
     return result.snapshot ?? undefined;
   }
@@ -194,7 +204,7 @@ export function useThreadSync({
   };
 
   function applyMessageJump(target: { botId?: string; groupId?: string; messageId: string }) {
-    return applyThreadMessageJump(threadJump, target);
+    return applyThreadMessageJump(threadJump, { ...target, lessonId });
   }
 
   function showLatest() {
@@ -204,6 +214,7 @@ export function useThreadSync({
   const liveSubscribed = useThreadLiveSubscription({
     botId,
     groupId,
+    lessonId,
     foreground,
     focused,
     readOnly,
@@ -224,6 +235,7 @@ export function useThreadSync({
     setError,
     refreshMentionBots,
     markReadIfVisible,
+    onLessonUpdated,
   });
 
   useEffect(() => () => pendingSave.current?.(), [botId, groupId]);
@@ -239,6 +251,7 @@ export function useThreadSync({
   // Save the latest messages of the live chat (not a jump or loaded history) once updates settle.
   useEffect(() => {
     if (
+      lessonId ||
       !snap ||
       showingSaved ||
       jumpScrollTarget.current ||

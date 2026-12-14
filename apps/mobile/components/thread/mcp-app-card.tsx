@@ -12,6 +12,7 @@ import { offerComposerText } from "../../lib/composer/composer-offer";
 import { useUiLocale } from "../../lib/i18n/i18n";
 import { useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
 import { pageActionAllowed, pageMessage, pageTapStart } from "../../lib/pages/pages";
+import { useThreadLessonId } from "../../lib/thread/thread-target";
 import { SandboxedHtmlPreview } from "../media/sandboxed-html-preview";
 
 type AppBlock = Extract<MessageBlock, { kind: "app" }>;
@@ -47,7 +48,8 @@ export function McpAppCard({ block, target }: { block: AppBlock; target: MobileA
   const tapStart = useRef<ReturnType<typeof pageTapStart>>(null);
   const tappedAt = useRef<number | null>(null);
   const answer = useRef<((message: object) => void) | null>(null);
-  const threadKey = "botId" in target ? target.botId : target.groupId;
+  // The open composer's key: a lesson's own, not its tutor's chat.
+  const threadKey = useThreadLessonId() ?? ("botId" in target ? target.botId : target.groupId);
 
   useEffect(() => {
     let active = true;

@@ -31,7 +31,7 @@ export function chatRouteHeader(
   canInvite = false,
 ): NativeStackNavigationOptions {
   const params = (route.params ?? {}) as ChatTitleParams;
-  const { groupId, botId } = params;
+  const { groupId, botId, lessonId } = params;
   const readOnly = params.readOnly === "1";
   const color = mobileTokens().foreground;
   return {
@@ -44,7 +44,7 @@ export function chatRouteHeader(
       color,
       onGroupSettings: () =>
         router.push({ pathname: "/group-settings", params: { groupId: groupId ?? "" } }),
-      onInvite: canInvite && botId ? () => openInvite(router) : undefined,
+      onInvite: canInvite && botId && !lessonId ? () => openInvite(router) : undefined,
     }),
     ...threadHeaderLeft({ split, inboxHidden, foldActive, color }),
     // An archived chat offers Restore; the open chat gives it its action.

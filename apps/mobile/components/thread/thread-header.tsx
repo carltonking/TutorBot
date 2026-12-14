@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import type { LessonSummary } from "@rakazo/contracts";
 import { useNavigation, useRoute, useRouter } from "expo-router";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Alert } from "react-native";
@@ -8,10 +9,12 @@ import { mobileTokens } from "../../lib/appearance/appearance";
 import { useReferral } from "../../lib/billing/referral";
 import { restoreArchivedBot } from "../../lib/bots/bot-lifecycle";
 import { notifyArchivedChatsChanged } from "../../lib/inbox/archived/archived-chats";
+import { lessonRoute } from "../../lib/lessons/lesson-display";
 import { useResolvedAppearance } from "../../lib/native/native";
 import { chatTitleRoute } from "../../lib/navigation/chat-settings-route";
 import { onConversationCleared } from "../../lib/thread/conversation-cleared";
 import { threadEdgeOptions } from "../../lib/thread/scroll/thread-edges";
+import { lessonsHeaderOptions } from "../lessons/lessons-menu";
 import { trailingHeaderOptions } from "../native/sheet-header";
 import type { ChatTitle } from "./header/chat-header-title";
 import { publishChatTitle } from "./header/chat-header-title";
@@ -19,11 +22,14 @@ import { openInvite, threadHeaderRight } from "./header/thread-header-right";
 
 /**
  * The chat's navigation header: its title (which opens the bot's profile), the invite gift (or
- * group settings), the split-view inbox toggle, and Restore for an archived bot.
+ * group settings, or a course tutor's open lessons), the split-view inbox toggle, and Restore for
+ * an archived bot. A lesson's header names the lesson and carries no trailing button.
  */
 export function useThreadHeader({
   botId,
   groupId,
+  lessonId,
+  openLessons,
   inGroup,
   readOnly,
   displayName,
@@ -36,6 +42,10 @@ export function useThreadHeader({
 }: {
   botId?: string;
   groupId?: string;
+  /** One of the bot's lessons instead of its own chat. */
+  lessonId?: string;
+  /** A course tutor's open lessons, listed in its chat's header when there are any. */
+  openLessons?: readonly LessonSummary[];
   inGroup: boolean;
   readOnly: boolean;
   displayName?: string;
@@ -64,9 +74,10 @@ export function useThreadHeader({
   useEffect(
     () =>
       onConversationCleared((clearedBotId) => {
-        if (clearedBotId === botId) cleared.current();
+        // Clearing the tutor's chat leaves its lessons as they are.
+        if (clearedBotId === botId && !lessonId) cleared.current();
       }),
-    [botId],
+    [botId, lessonId],
   );
 
   // The route draws the title from the screen's first frame; the chat feeds it its own data.
@@ -95,19 +106,27 @@ export function useThreadHeader({
     ],
   );
 
+  // The read keeps one array while its answer is unchanged, so the header is set again only then.
+  const lessons = botId && !readOnly && openLessons?.length ? openLessons : undefined;
   useLayoutEffect(() => {
     navigation.setOptions({
       title: displayName || t`Thread`,
       headerTitleAlign: "center",
       ...threadEdgeOptions(),
-      ...threadHeaderRight({
-        inGroup,
-        readOnly,
-        color: tokens.foreground,
-        onGroupSettings: () =>
-          router.push({ pathname: "/group-settings", params: { groupId: groupId ?? "" } }),
-        onInvite: canInvite && botId ? () => openInvite(router) : undefined,
-      }),
+      ...(lessons && botId
+        ? lessonsHeaderOptions({
+            lessons,
+            onOpen: (lesson) => router.push(lessonRoute(botId, lesson)),
+            color: tokens.foreground,
+          })
+        : threadHeaderRight({
+            inGroup,
+            readOnly,
+            color: tokens.foreground,
+            onGroupSettings: () =>
+              router.push({ pathname: "/group-settings", params: { groupId: groupId ?? "" } }),
+            onInvite: canInvite && botId && !lessonId ? () => openInvite(router) : undefined,
+          })),
       ...(readOnly
         ? trailingHeaderOptions(t`Restore`, () => void restoreConversation(), restoring)
         : {}),
@@ -116,6 +135,8 @@ export function useThreadHeader({
     readOnly,
     restoring,
     botId,
+    lessonId,
+    lessons,
     canInvite,
     displayName,
     groupId,

@@ -22,6 +22,7 @@ import { errorText } from "../api/user-error";
 import { getHapticsEnabled, hapticSuccess } from "../native/haptics";
 import { noteRunCompleted } from "../platform/store-review";
 import type { ThreadJumpAnchor } from "./thread-jump";
+import { chatRpcTarget } from "./thread-target";
 import type { PinnedThreadWindow } from "./thread-window";
 
 type FeedbackBoundary = {
@@ -40,6 +41,7 @@ const FEEDBACK_HEAD_BUDGET_MS = 250;
 export function useThreadLiveSubscription({
   botId,
   groupId,
+  lessonId,
   foreground,
   focused = false,
   readOnly,
@@ -60,9 +62,12 @@ export function useThreadLiveSubscription({
   setError,
   refreshMentionBots,
   markReadIfVisible,
+  onLessonUpdated,
 }: {
   botId?: string;
   groupId?: string;
+  /** One of the bot's lessons instead of its own chat. */
+  lessonId?: string;
   foreground: boolean;
   focused?: boolean;
   readOnly: boolean;
@@ -85,6 +90,8 @@ export function useThreadLiveSubscription({
   setError: (error: string | null) => void;
   refreshMentionBots: () => Promise<unknown>;
   markReadIfVisible: () => void;
+  /** The lesson's plan or state may have changed: on its signal and on each reconnect. */
+  onLessonUpdated?: () => void;
 }): RefObject<boolean> {
   const liveSubscribed = useRef(false);
   const liveCursor = useRef<number | null>(null);
@@ -94,12 +101,14 @@ export function useThreadLiveSubscription({
   const feedbackBoundary = useRef<FeedbackBoundary | null>(null);
   const visible = useRef(false);
   visible.current = foreground && focused;
+  const lessonUpdated = useRef(onLessonUpdated);
+  lessonUpdated.current = onLessonUpdated;
 
   useEffect(() => {
     liveCursor.current = null;
     liveProjectionFloor.current = -1;
     completedRuns.current.clear();
-  }, [botId, groupId, sessionEpoch]);
+  }, [botId, groupId, lessonId, sessionEpoch]);
 
   useEffect(() => {
     feedbackBoundary.current = null;
@@ -126,7 +135,7 @@ export function useThreadLiveSubscription({
       while (current() && getHapticsEnabled()) {
         let failure: unknown;
         try {
-          const head = await rpc("threads/head", groupId ? { groupId } : { botId: botId! }, {
+          const head = await rpc("threads/head", chatRpcTarget({ botId, groupId, lessonId }), {
             signal: abort.signal,
             ...(firstAttempt ? { timeoutMs: FEEDBACK_HEAD_BUDGET_MS } : {}),
           });
@@ -157,7 +166,7 @@ export function useThreadLiveSubscription({
       boundary.pending.clear();
       if (feedbackBoundary.current === boundary) feedbackBoundary.current = null;
     };
-  }, [botId, groupId, foreground, focused, readOnly, sessionEpoch]);
+  }, [botId, groupId, lessonId, foreground, focused, readOnly, sessionEpoch]);
 
   useEffect(() => {
     // Resume the same chat from its applied cursor so pinned and expanded windows catch up.
@@ -185,7 +194,7 @@ export function useThreadLiveSubscription({
       const next = resuming
         ? null
         : messageId
-          ? await rpc("threads/get", groupId ? { groupId } : { botId: botId! }).catch(
+          ? await rpc("threads/get", chatRpcTarget({ botId, groupId, lessonId })).catch(
               (err: unknown) => {
                 setError(errorText(err));
                 return null;
@@ -220,7 +229,7 @@ export function useThreadLiveSubscription({
         try {
           liveSubscribed.current = true;
           await subscribeThread(
-            groupId ? { groupId } : { botId: botId! },
+            chatRpcTarget({ botId, groupId, lessonId }),
             cursor,
             (event) => {
               if (abort.signal.aborted || sessionGeneration !== currentSessionGeneration()) return;
@@ -264,6 +273,7 @@ export function useThreadLiveSubscription({
               if (event.type === "bot.updated") {
                 void refreshMentionBots();
               }
+              if (event.type === "lesson.updated") lessonUpdated.current?.();
               if (
                 event.type === "thread.message.created" &&
                 messageUnreadFor(event.payload ?? {}, userId)
@@ -297,6 +307,7 @@ export function useThreadLiveSubscription({
           await abortableDelay(reconnectDelayMs(failure), abort.signal);
           if (abort.signal.aborted || sessionGeneration !== currentSessionGeneration()) break;
         }
+        lessonUpdated.current?.();
         let refreshFailure: unknown;
         if (!jumpScrollTarget.current && !expandedHistoryThread.current) {
           refreshFailure = await refresh().then(
@@ -321,6 +332,7 @@ export function useThreadLiveSubscription({
   }, [
     botId,
     groupId,
+    lessonId,
     foreground,
     readOnly,
     markReadIfVisible,

@@ -32,6 +32,7 @@ import type { ThreadListScroll } from "../scroll/thread-list-scroll";
 import { answerThreadMessage } from "../thread-answer";
 import type { ThreadHistory } from "../thread-history";
 import { previewMessageText } from "../thread-message-text";
+import { chatRpcTarget } from "../thread-target";
 import type { useThreadAttachments } from "./thread-attachments";
 import type { SendAttempt, useThreadFeedback } from "./thread-feedback";
 import { subscribeDelivered } from "./thread-feedback";
@@ -44,6 +45,7 @@ import { prepareUnsentSends } from "./unsent-sends";
 export function useThreadSend({
   botId,
   groupId,
+  lessonId,
   readOnly,
   threadKey,
   history,
@@ -61,6 +63,8 @@ export function useThreadSend({
 }: {
   botId?: string;
   groupId?: string;
+  /** One of the bot's lessons instead of its own chat. */
+  lessonId?: string;
   readOnly: boolean;
   threadKey: string | undefined;
   history: ThreadHistory;
@@ -147,7 +151,7 @@ export function useThreadSend({
     const initialBotTarget = botId;
     const initialGroupTarget = groupId;
     if ((!initialBotTarget && !initialGroupTarget) || preparingSend.current) return;
-    const originThreadKey = initialGroupTarget ?? initialBotTarget;
+    const originThreadKey = threadKey;
     const submitted = composerRef.current?.snapshot();
     if (!submitted) return;
     const attachments = attachmentsForThread(pendingAttachments, originThreadKey);
@@ -208,6 +212,8 @@ export function useThreadSend({
         initialBotTarget,
         botTarget,
         groupTarget,
+        // A message that names a group goes to the group, out of the lesson.
+        ...(lessonId && !reroutedToGroup ? { lessonTarget: lessonId } : {}),
         reroutedToGroup,
         plan: { ...plan, trimmed: fromPage.text },
         attachments,
@@ -265,7 +271,8 @@ export function useThreadSend({
       })
       .catch(() => undefined);
     if (
-      attempt.payload.originThreadKey !== (activeGroupId.current ?? activeBotId.current) ||
+      attempt.payload.originThreadKey !==
+        (lessonId ?? activeGroupId.current ?? activeBotId.current) ||
       !navigation.isFocused()
     )
       return;
@@ -307,6 +314,7 @@ export function useThreadSend({
         {
           botId,
           groupId,
+          lessonId,
           readOnly,
           rpc,
           isCurrentTarget,
@@ -320,7 +328,7 @@ export function useThreadSend({
         dismiss,
         remember,
       ),
-    [botId, groupId, readOnly, navigation],
+    [botId, groupId, lessonId, readOnly, navigation],
   );
 
   async function react(message: MobileMessage, reaction: MessageReaction) {
@@ -330,7 +338,7 @@ export function useThreadSend({
     if (!targetBotId && !targetGroupId) return false;
     try {
       const result = await rpc("threads/react", {
-        ...(targetGroupId ? { groupId: targetGroupId } : { botId: targetBotId! }),
+        ...chatRpcTarget({ botId: targetBotId, groupId: targetGroupId, lessonId }),
         messageId: message.id,
         reaction,
         clientNonce: newClientId(),
@@ -358,7 +366,7 @@ export function useThreadSend({
     const targetGroupId = groupId;
     if (!targetBotId && !targetGroupId) return;
     await rpc("threads/send", {
-      ...(targetGroupId ? { groupId: targetGroupId } : { botId: targetBotId! }),
+      ...chatRpcTarget({ botId: targetBotId, groupId: targetGroupId, lessonId }),
       clientNonce: newClientId(),
       text,
       replyToMessageId: message.id,

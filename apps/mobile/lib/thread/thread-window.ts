@@ -14,6 +14,7 @@ import type { SavedChatsScope } from "../inbox/saved-chats";
 import { liveSavedChatsScope } from "../inbox/saved-chats";
 import type { ThreadScrollBehavior } from "./scroll/thread-scroll";
 import type { ThreadJumpAnchor } from "./thread-jump";
+import { chatRpcTarget } from "./thread-target";
 
 /** The page a search jump pinned the chat to, until it rejoins the live thread. */
 export type PinnedThreadWindow = {
@@ -69,9 +70,9 @@ export function showLatestThread(thread: ThreadWindow) {
 /** Opens the page around a message and pins the chat to it. */
 export async function applyThreadMessageJump(
   jump: ThreadJump,
-  target: { botId?: string; groupId?: string; messageId: string },
+  target: { botId?: string; groupId?: string; lessonId?: string; messageId: string },
 ) {
-  const threadTarget = target.groupId ? { groupId: target.groupId } : { botId: target.botId! };
+  const threadTarget = chatRpcTarget(target);
   const epoch = jump.historyEpoch.current;
   jump.jumpGeneration.current += 1;
   const jumpId = jump.jumpGeneration.current;

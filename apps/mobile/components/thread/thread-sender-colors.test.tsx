@@ -46,6 +46,7 @@ vi.mock("../messages/message-caption", () => ({
   MessageCaption: ({ text }: { text: string }) => <span>{text}</span>,
 }));
 vi.mock("../../lib/pages/page-card", () => ({ PageCard: () => null }));
+vi.mock("../lessons/lesson-link-card", () => ({ LessonLinkCard: () => null }));
 vi.mock("./mcp-app-card", () => ({ McpAppCard: () => null }));
 vi.mock("../cards/ComputerCard", () => ({
   ComputerCard: ({ onOpen }: { onOpen: () => void }) => {

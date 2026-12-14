@@ -13,6 +13,7 @@ import type { MobileArtifactTarget } from "../../lib/artifacts/artifact-open";
 import { native, useMobileTokens } from "../../lib/native/native";
 import { useSave } from "../../lib/query/query";
 import { useThreadReadOnly } from "../../lib/thread/thread-read-only";
+import { inLesson, useThreadLessonId } from "../../lib/thread/thread-target";
 import { NativeActionButton } from "../native/native-action-button";
 import { NativeSwitch } from "../native/native-switch";
 import { MenuPicker } from "../ui/menu-picker";
@@ -140,6 +141,7 @@ export function ToolQuestionCard({
   const { t } = useLingui();
   const tokens = useMobileTokens();
   const readOnly = useThreadReadOnly();
+  const lessonId = useThreadLessonId();
   const { question } = block;
   const [values, setValues] = useState<ToolQuestionDraft>(() =>
     toolQuestionInitialDraft(question.fields),
@@ -147,7 +149,7 @@ export function ToolQuestionCard({
   const answer = useSave({
     save: (input: { action: "accept" | "decline"; values?: ToolQuestionDraft }, send) =>
       send("threads/answerToolQuestion", {
-        ...target,
+        ...inLesson(target, lessonId),
         messageId,
         action: input.action,
         ...(input.values ? { values: toolQuestionSentValues(question.fields, input.values) } : {}),

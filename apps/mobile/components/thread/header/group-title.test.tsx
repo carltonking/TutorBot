@@ -24,6 +24,7 @@ vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
 vi.mock("./chat-header-title", () => ({ publishChatTitle: vi.fn(() => () => {}) }));
 vi.mock("../../native/sheet-header", () => ({ trailingHeaderOptions: () => ({}) }));
 vi.mock("./thread-header-right", () => ({ threadHeaderRight: () => ({}) }));
+vi.mock("../../lessons/lessons-menu", () => ({ lessonsHeaderOptions: () => ({}) }));
 vi.mock("../../../lib/appearance/appearance", () => ({ mobileTokens: () => ({}) }));
 vi.mock("../../../lib/inbox/archived/archived-chats", () => ({
   notifyArchivedChatsChanged: vi.fn(),

@@ -890,8 +890,10 @@ async function request(
         selectionId: requestSpaceId ?? null,
       });
     }
+    // A lesson's snapshot carries its tutor's id, so it would stand in for the tutor's own chat.
     if (
       proc === "threads/get" &&
+      !(body as { lessonId?: string }).lessonId &&
       requestSessionGeneration === currentSessionGeneration() &&
       requestApiBase === currentApiBase()
     ) {

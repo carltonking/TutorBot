@@ -1,7 +1,13 @@
 export type NotificationRoute =
   | {
       pathname: "/thread";
-      params: { botId: string; threadId?: string; spaceId?: string; name?: string };
+      params: {
+        botId: string;
+        lessonId?: string;
+        threadId?: string;
+        spaceId?: string;
+        name?: string;
+      };
     }
   | {
       pathname: "/group-thread";
@@ -13,8 +19,9 @@ export type ThreadSpaceRequest =
   | { action: "switch"; spaceId: string }
   | { action: "unavailable" };
 
+/** A lesson is a chat of its own, so it never takes over its tutor's open chat screen. */
 export function threadRouteId(name: string, params: Record<string, unknown>): string | undefined {
-  const ownerId = params.groupId ?? params.botId;
+  const ownerId = params.groupId ?? params.lessonId ?? params.botId;
   return typeof ownerId === "string" && ownerId ? JSON.stringify([name, ownerId]) : undefined;
 }
 
@@ -35,8 +42,8 @@ function notificationField(data: Record<string, unknown>, key: string): string |
 }
 
 /**
- * A bot and a group each have one thread. groupId wins when both are present
- * so a group run does not open that bot's direct chat.
+ * A bot and a group each have one thread, and a course tutor's lesson is one of its own. groupId
+ * wins when both are present so a group run does not open that bot's direct chat.
  */
 export function notificationOpenTarget(data: unknown): NotificationRoute | null {
   if (!data || typeof data !== "object" || Array.isArray(data)) return null;
@@ -52,7 +59,9 @@ export function notificationOpenTarget(data: unknown): NotificationRoute | null 
   const groupId = notificationField(record, "groupId");
   if (groupId) return { pathname: "/group-thread", params: { groupId, ...shared } };
   const botId = notificationField(record, "botId");
-  if (botId) return { pathname: "/thread", params: { botId, ...shared } };
+  const lessonId = notificationField(record, "lessonId");
+  if (botId)
+    return { pathname: "/thread", params: { botId, ...(lessonId ? { lessonId } : {}), ...shared } };
   return null;
 }
 

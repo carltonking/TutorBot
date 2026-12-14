@@ -27,6 +27,12 @@ describe("thread route identity", () => {
     expect(bot).not.toBe(threadRouteId("group-thread", { botId: "bot-1", groupId: "group-1" }));
   });
 
+  it("gives a lesson its own screen beside its tutor's chat", () => {
+    expect(threadRouteId("thread", { botId: "bot-1", lessonId: "lesson-1" })).not.toBe(
+      threadRouteId("thread", { botId: "bot-1" }),
+    );
+  });
+
   it("does not assign an identity without a bot or group", () => {
     expect(threadRouteId("thread", {})).toBeUndefined();
     expect(threadRouteId("thread", { botId: "" })).toBeUndefined();
@@ -59,6 +65,20 @@ describe("notification tap routing", () => {
     ).toEqual({
       pathname: "/thread",
       params: { botId: "bot-1", threadId: "thread-9", spaceId: "space-2" },
+    });
+  });
+
+  it("opens the lesson a course tutor's push names", () => {
+    expect(
+      notificationOpenTarget({
+        kind: "completion",
+        botId: "bot-1",
+        threadId: "lesson-1",
+        lessonId: "lesson-1",
+      }),
+    ).toEqual({
+      pathname: "/thread",
+      params: { botId: "bot-1", lessonId: "lesson-1", threadId: "lesson-1" },
     });
   });
 

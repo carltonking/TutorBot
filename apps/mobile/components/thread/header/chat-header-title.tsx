@@ -34,6 +34,9 @@ export type ChatTitleParams = {
   groupId?: string;
   name?: string;
   readOnly?: string;
+  /** One of the bot's lessons, named by its title, instead of the bot's own chat. */
+  lessonId?: string;
+  lessonTitle?: string;
 };
 
 // The open chat screens' titles, by screen (route key): two screens of the same chat, as during
@@ -83,7 +86,7 @@ export function ChatHeaderTitle({
     bot: inboxBot,
     status: inboxBot?.status,
     composing: false,
-    name: params.name || inboxBot?.name,
+    name: params.lessonId ? params.lessonTitle : params.name || inboxBot?.name,
     opens: chatTitleRoute({
       groupId: params.groupId,
       botId: params.botId,
