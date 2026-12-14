@@ -47,6 +47,8 @@ export const ProductEventType = z.enum([
   "group.created",
   "group.updated",
   "group.handoff",
+  /** A lesson's plan or state changed: re-read it. Carries nothing. */
+  "lesson.updated",
   /** Liveness only: never persisted, never applied to a snapshot, always seq 0. */
   "heartbeat",
 ]);

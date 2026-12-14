@@ -37,6 +37,7 @@ import { feedbackTools } from "./run-tools-feedback.js";
 import { fileTools } from "./run-tools-files.js";
 import { fleetTools } from "./run-tools-fleet.js";
 import { cloudAgentTool, connectorTool, integrationTools } from "./run-tools-integrations.js";
+import { lessonTools } from "./run-tools-lessons.js";
 import { memoryTools } from "./run-tools-memory.js";
 import { messagingTools } from "./run-tools-messaging.js";
 import { pageTools } from "./run-tools-pages.js";
@@ -86,6 +87,7 @@ const TOOL_HANDLERS = new Map<string, ToolHandler>([
   ...Object.entries(secretTools),
   ...Object.entries(sourcesTools),
   ...Object.entries(teachingTools),
+  ...Object.entries(lessonTools),
   ...Object.entries(codeEditorTools),
   ...Object.entries(fleetTools),
   ...Object.entries(assignmentTools),

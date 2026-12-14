@@ -4,7 +4,12 @@ import type {
   RpcOutput,
   ActionApprovalRule as StoredActionApprovalRule,
 } from "@rakazo/contracts";
-import { BUILTIN_TOOL_NAMES, LEARNER_TOOL_NAMES, TEACHING_TOOL_NAMES } from "@rakazo/contracts";
+import {
+  BUILTIN_TOOL_NAMES,
+  LEARNER_TOOL_NAMES,
+  LESSON_TOOL_NAMES,
+  TEACHING_TOOL_NAMES,
+} from "@rakazo/contracts";
 
 export { isSecretAskBlock } from "../asks/ask-kind.js";
 
@@ -302,6 +307,7 @@ export function approvalCardExpires(trigger: string): boolean {
 const OWN_STATE_RESULT_TOOLS = new Set([
   "ask_user",
   ...TEACHING_TOOL_NAMES,
+  ...LESSON_TOOL_NAMES,
   // Only confirms what the bot itself sent.
   "send_email",
   "connect_app",

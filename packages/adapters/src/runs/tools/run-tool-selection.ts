@@ -1,7 +1,9 @@
 import {
+  COURSE_CHAT_LESSON_TOOL_NAMES,
   disabledBuiltinToolSet,
   FLEET_TOOL_NAMES,
   FLEET_WRITE_TOOL_NAMES,
+  LESSON_THREAD_TOOL_NAMES,
 } from "@rakazo/contracts";
 import {
   approvalCardExpires,
@@ -36,6 +38,8 @@ import {
 import { USER_COMPUTER_SCREEN_TOOLS, USER_COMPUTER_TOOLS } from "./run-tools-user-computer.js";
 
 const SOURCES_TOOL_NAMES = ["sources_list", "sources_search", "sources_read"] as const;
+const COURSE_CHAT_LESSON_TOOL_SET: ReadonlySet<string> = new Set(COURSE_CHAT_LESSON_TOOL_NAMES);
+const LESSON_THREAD_TOOL_SET: ReadonlySet<string> = new Set(LESSON_THREAD_TOOL_NAMES);
 
 export const READ_ONLY_AGENT_TOOLS = new Set([
   "computer_observe",
@@ -196,6 +200,8 @@ export function selectBuiltinToolsForRun(options: {
   sources?: boolean;
   /** The bot is a course tutor and this run's reader may be taught. */
   teaching?: boolean;
+  /** For a course tutor's own run: in its course chat, or in one of its lessons. */
+  lessonChat?: "course" | "lesson";
   /** The bot is the Counselor and this run is its owner's, so it may sync their assignments. */
   assignments?: boolean;
   /** The bot has an email address and this run is its owner's own, outside any group or channel. */
@@ -266,6 +272,10 @@ export function selectBuiltinToolsForRun(options: {
       (options.voiceCall || tool.name !== "end_call") &&
       (options.sources || !(SOURCES_TOOL_NAMES as readonly string[]).includes(tool.name)) &&
       (options.teaching || !TEACHING_TOOL_NAME_SET.has(tool.name)) &&
+      (!COURSE_CHAT_LESSON_TOOL_SET.has(tool.name) ||
+        (options.teaching && ownerStartedRun && options.lessonChat === "course")) &&
+      (!LESSON_THREAD_TOOL_SET.has(tool.name) ||
+        (options.teaching && ownerStartedRun && options.lessonChat === "lesson")) &&
       (options.assignments || !ASSIGNMENT_TOOL_NAME_SET.has(tool.name)) &&
       // Chat apps and other people's chats could not show the editor card or run its code.
       (!options.messagingChannelRun || tool.name !== CODE_EDITOR_TOOL) &&

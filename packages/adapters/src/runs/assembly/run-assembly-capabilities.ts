@@ -13,7 +13,12 @@ import {
   messagingDmSurfaceNote,
   nonOwnerChatPrivacyBlock,
 } from "@rakazo/core";
-import { hasReadyBotSource, mayBeChannelMessage, parseComputerMode } from "@rakazo/db";
+import {
+  hasReadyBotSource,
+  isLessonThread,
+  mayBeChannelMessage,
+  parseComputerMode,
+} from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
 import { createApprovedEffectReplayQueue } from "../../approvals/approval-effect.js";
 import { appendOutsideText, taskPromptIsOutside } from "../../approvals/review-target-sources.js";
@@ -779,6 +784,11 @@ export async function selectRunTools(
       emailInbox,
       sources,
       teaching: !nonOwnerChatRun && hasCourseTutorInstructions(bot.instructions),
+      lessonChat: isLessonThread(conversationThread)
+        ? "lesson"
+        : conversationThread.botId === bot.id
+          ? "course"
+          : undefined,
       assignments:
         !nonOwnerChatRun &&
         run.userId === bot.userId &&

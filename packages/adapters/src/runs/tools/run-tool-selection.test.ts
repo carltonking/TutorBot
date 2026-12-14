@@ -1,4 +1,4 @@
-import { TEACHING_TOOL_NAMES } from "@rakazo/contracts";
+import { LESSON_TOOL_NAMES, TEACHING_TOOL_NAMES } from "@rakazo/contracts";
 import { describe, expect, it } from "vitest";
 import { agentConnectionTools } from "../../tools/builtin.tool-definition.js";
 import { isDeferredTool } from "../../tools/builtin-tool-bridge.js";
@@ -189,5 +189,35 @@ describe("teaching tools", () => {
     expect(offered(false)).toEqual([]);
     expect(offered(true)).toEqual(["quiz", "mark_taught", "record_answer", "explain_first", "correct_verdict", "teach_first"]);
     for (const name of TEACHING_TOOL_NAMES) expect(isDeferredTool(name)).toBe(false);
+  });
+});
+
+describe("lesson tools", () => {
+  const offered = (
+    lessonChat: "course" | "lesson" | undefined,
+    options: { teaching?: boolean; trigger?: string } = {},
+  ) =>
+    selectBuiltinToolsForRun({
+      graphicalToolsAllowed: false,
+      groupId: null,
+      trigger: options.trigger ?? "user",
+      semanticMemoryEnabled: false,
+      messagingChannelRun: false,
+      teaching: options.teaching ?? true,
+      lessonChat,
+    })
+      .map((tool) => tool.name)
+      .filter((name) => LESSON_TOOL_NAMES.some((lessonTool) => lessonTool === name));
+
+  it("offers a course tutor's course chat the tools that open lessons, and a lesson its own", () => {
+    expect(offered("course")).toEqual(["open_lesson", "lesson_status"]);
+    expect(offered("lesson")).toEqual(["update_lesson_plan", "finish_lesson"]);
+    for (const name of LESSON_TOOL_NAMES) expect(isDeferredTool(name)).toBe(false);
+  });
+
+  it("offers none to another bot, another chat, or a run its learner did not start", () => {
+    expect(offered("course", { teaching: false })).toEqual([]);
+    expect(offered(undefined)).toEqual([]);
+    expect(offered("lesson", { trigger: "bot_message" })).toEqual([]);
   });
 });

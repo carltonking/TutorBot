@@ -30,8 +30,24 @@ export const TEACHING_TOOL_NAMES = [
   "teach_first",
 ] as const;
 
-/** A learner's own tools: teaching, and the assignment sync that writes only their dashboard. */
-export const LEARNER_TOOL_NAMES = [...TEACHING_TOOL_NAMES, ...ASSIGNMENT_TOOL_NAMES] as const;
+/** A course tutor's tools for its lessons, offered in its course chat. */
+export const COURSE_CHAT_LESSON_TOOL_NAMES = ["open_lesson", "lesson_status"] as const;
+/** A course tutor's tools for its lessons, offered in one of them. */
+export const LESSON_THREAD_TOOL_NAMES = ["update_lesson_plan", "finish_lesson"] as const;
+export const LESSON_TOOL_NAMES = [
+  ...COURSE_CHAT_LESSON_TOOL_NAMES,
+  ...LESSON_THREAD_TOOL_NAMES,
+] as const;
+
+/**
+ * A learner's own tools: teaching and lessons, and the assignment sync that writes only their
+ * dashboard.
+ */
+export const LEARNER_TOOL_NAMES = [
+  ...TEACHING_TOOL_NAMES,
+  ...LESSON_TOOL_NAMES,
+  ...ASSIGNMENT_TOOL_NAMES,
+] as const;
 
 /** Built-in tool names a bot may disable. Kept aligned with the adapter tool list. */
 export const BUILTIN_TOOL_NAMES = [
@@ -54,6 +70,7 @@ export const BUILTIN_TOOL_NAMES = [
   "request_takeover",
   "ask_user",
   ...TEACHING_TOOL_NAMES,
+  ...LESSON_TOOL_NAMES,
   ...ASSIGNMENT_TOOL_NAMES,
   "connect_app",
   "message_user",
