@@ -29,11 +29,17 @@ jobs:
         with:
           ref: main
           persist-credentials: false
-      - name: Skip when an update PR is already open
+      # Every later step waits on count == '0', so a repository without the two secrets does nothing.
+      - name: Skip when an update PR is already open or the secrets are missing
         id: existing
         env:
           GH_TOKEN: ${{ github.token }}
+          CONFIGURED: ${{ secrets.CODEX_SUBSCRIPTION_AUTH != '' && secrets.GH_DEPENDENCY_UPDATES_PAT != '' }}
         run: |
+          if [ "$CONFIGURED" != "true" ]; then
+            echo "::notice::Weekly updates are off: set the secrets in .github/DEPENDENCY_UPDATES.md to turn them on."
+            exit 0
+          fi
           count=$(gh pr list --base main --state open --limit 1000 --json headRefName,isCrossRepository \
             --jq '[.[] | select(.isCrossRepository == false and (.headRefName | startswith("deps/weekly-dependencies-")))] | length')
           echo "count=$count" >> "$GITHUB_OUTPUT"

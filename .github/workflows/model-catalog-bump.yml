@@ -121,6 +121,10 @@ jobs:
           NEW_CORE: ${{ needs.update.outputs.core_version }}
         run: |
           set -euo pipefail
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::notice::pi-ai ${NEW_AI} passes the tests. Set GH_DEPENDENCY_UPDATES_PAT to have this job open the PR."
+            exit 0
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           branch="deps/pi-catalog-ai-${NEW_AI}-core-${NEW_CORE}"

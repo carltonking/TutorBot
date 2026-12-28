@@ -5,7 +5,7 @@ every Tuesday and supports manual dispatch from `main`. The prompt in
 `prompts/weekly-dependencies.md` owns the investigation, updates, and validation.
 An existing weekly update PR pauses new batches. PRs require review and merge.
 
-Configure two repository Actions secrets before the first run:
+The job skips itself until both repository Actions secrets exist:
 
 - `CODEX_SUBSCRIPTION_AUTH`: refreshable Codex ChatGPT login (`auth.json`).
 - `GH_DEPENDENCY_UPDATES_PAT`: a fine-grained GitHub personal access token limited
