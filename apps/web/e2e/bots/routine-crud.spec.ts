@@ -237,7 +237,7 @@ test("routine editing updates in place, preserves timezone, deletion persists, a
     expect(renamePatch).not.toHaveProperty(column);
 
   await page.reload();
-  await expect(page.getByPlaceholder("Message Chief")).toBeVisible();
+  await expect(page.getByPlaceholder("Message Counselor")).toBeVisible();
   expect((await rpc<Routine[]>(page, "routines/list", { botId })).map((r) => r.name)).toEqual([
     "Renamed model check",
   ]);
@@ -459,7 +459,7 @@ test("switching bots while a routine save is pending does not reopen stale state
   );
 
   const botList = page.locator("aside").first();
-  await botList.getByRole("button", { name: /^Chief/ }).click();
+  await botList.getByRole("button", { name: /^Counselor/ }).click();
   await staleListIntercepted;
   await botList.getByRole("button", { name: /^Second/ }).click();
   await page.waitForURL(new RegExp(`/app/${secondBot.id}$`));
@@ -527,7 +527,7 @@ test("change-trigger screenshot walkthrough", { tag: "@nightly" }, async ({ page
   await expect(card.getByRole("textbox", { name: "Files or folders, one per line" })).toBeEmpty();
   await captureScreenshot(page, testInfo, "routine-watch-04-empty-card");
   await kind.click();
-  await expect(page.getByRole("option")).toHaveCount(4);
+  await expect(page.getByRole("option")).toHaveCount(5);
   await captureScreenshot(page, testInfo, "routine-watch-05-kind-menu");
   await page.keyboard.press("Escape");
   await card

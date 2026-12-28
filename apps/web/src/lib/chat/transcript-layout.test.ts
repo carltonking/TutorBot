@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import {
   bubbleFrameWidth,
-  CARD_FRAME_WIDTH,
   COMPOSER_PADDING,
+  cardFrameWidth,
   TRANSCRIPT_CONTENT_PADDING,
 } from "./transcript-layout";
 
@@ -52,9 +52,15 @@ it("widens the column smoothly with the pane up to its maximum", () => {
 it("lets bot replies use the column while user bubbles and cards keep a cap", () => {
   expect(bubbleFrameWidth("bot").replaceAll(/8rem|64rem/g, "")).not.toContain("rem");
   expect(bubbleFrameWidth("user")).toContain("42rem");
-  expect(CARD_FRAME_WIDTH).toContain("46rem");
+  const question = cardFrameWidth([{ kind: "ask", text: "Which city?", status: "pending" }]);
+  const approval = cardFrameWidth([
+    { kind: "ask", text: "Allow it?", status: "pending", approvalEffectId: "effect" },
+  ]);
+  expect(question).toContain("46rem");
+  // As wide as the card itself, so the actions at the frame's edge sit beside it.
+  expect(approval).toContain("36rem");
   // The hover reserve applies only on a hovering pointer at 1024px and wider.
-  for (const frame of [bubbleFrameWidth("bot"), bubbleFrameWidth("user"), CARD_FRAME_WIDTH]) {
+  for (const frame of [bubbleFrameWidth("bot"), bubbleFrameWidth("user"), question, approval]) {
     const [base, wide] = frame.split(" ");
     expect(base).not.toContain("8rem");
     expect(wide).toMatch(

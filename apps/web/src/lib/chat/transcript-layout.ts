@@ -1,4 +1,5 @@
 import type { ThreadMessage } from "@rakazo/contracts";
+import { isQuestionAskBlock } from "@rakazo/core";
 
 /*
  * The chat column. `--chat-gutter` (styles.css) is the one width rule: the transcript, the
@@ -19,9 +20,21 @@ const BOT_BUBBLE_WIDTH =
   "max-w-[88%] [@media(hover:hover)_and_(min-width:64rem)]:max-w-[min(88%,calc(100%_-_8rem))]";
 const USER_BUBBLE_WIDTH =
   "max-w-[min(84%,42rem)] [@media(hover:hover)_and_(min-width:64rem)]:max-w-[min(84%,calc(100%_-_8rem),42rem)]";
-export const CARD_FRAME_WIDTH =
+const CARD_FRAME_WIDTH =
   "max-w-[46rem] [@media(hover:hover)_and_(min-width:64rem)]:max-w-[min(calc(100%_-_8rem),46rem)]";
+const COMPACT_CARD_FRAME_WIDTH =
+  "max-w-xl [@media(hover:hover)_and_(min-width:64rem)]:max-w-[min(calc(100%_-_8rem),36rem)]";
 
 export function bubbleFrameWidth(role: ThreadMessage["role"]) {
   return role === "user" ? USER_BUBBLE_WIDTH : BOT_BUBBLE_WIDTH;
+}
+
+/**
+ * The frame around a message that asks for something. Approvals and secret requests are compact
+ * cards, so on their own they get a frame of their width: hover actions sit at the frame's edge.
+ */
+export function cardFrameWidth(blocks: ThreadMessage["blocks"]) {
+  return blocks.some((block) => block.kind === "text" || isQuestionAskBlock(block))
+    ? CARD_FRAME_WIDTH
+    : COMPACT_CARD_FRAME_WIDTH;
 }

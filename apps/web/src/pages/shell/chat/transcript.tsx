@@ -49,7 +49,7 @@ import {
 import { messageHasVisibleBlocks } from "../../../lib/chat/tool-activity-view";
 import {
   bubbleFrameWidth,
-  CARD_FRAME_WIDTH,
+  cardFrameWidth,
   TRANSCRIPT_CONTENT_PADDING,
 } from "../../../lib/chat/transcript-layout";
 import {
@@ -767,7 +767,7 @@ export const Transcript = memo(function Transcript({
                                   block.kind === "mcp_approval" ||
                                   block.kind === "tool_question",
                               )
-                            ? `relative w-full min-w-0 ${CARD_FRAME_WIDTH}`
+                            ? `relative w-full min-w-0 ${cardFrameWidth(message.blocks)}`
                             : `relative ${
                                 message.blocks.some(
                                   (block) =>

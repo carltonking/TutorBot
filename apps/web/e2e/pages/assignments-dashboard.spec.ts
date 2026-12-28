@@ -13,7 +13,7 @@ for (const scenario of scenarios) {
         await page.setViewportSize({ width, height: widthName === "phone" ? 3200 : 2000 });
         const started = Date.now();
         await page.goto(`/e2e/fixtures/assignments.html?scenario=${scenario}&theme=${theme}`);
-        await expect(page.getByRole("heading", { name: "Assignments", exact: true })).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
         if (
           scenario === "full" ||
           scenario === "many" ||

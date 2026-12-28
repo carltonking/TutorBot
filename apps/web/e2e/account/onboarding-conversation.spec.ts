@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import { captureScreenshot, completeOnboarding, rpc, signup } from "../helpers/helpers";
+import { captureScreenshot, openFocusCard, rpc, signup } from "../helpers/helpers";
 
 function slackCard(page: Page) {
   return page.getByRole("group", { name: "Slack connection" });
@@ -11,9 +11,8 @@ test("focus choice suggests apps and preserves a completed connection", async ({
 }, testInfo) => {
   const stamp = Date.now();
   await signup(page, `onboarding-${stamp}@rakazo.test`, "password12", "Robin");
-  await completeOnboarding(page);
+  const bot = await openFocusCard(page);
 
-  await expect(page.getByText("What do you want me on first?", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /Day-to-day work/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Research & writing/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /A bit of everything/ })).toBeVisible();
@@ -22,10 +21,9 @@ test("focus choice suggests apps and preserves a completed connection", async ({
   await captureScreenshot(page, testInfo, "choice-card-onboarding");
 
   await page.getByRole("button", { name: /Day-to-day work/ }).click();
-  // The focus step suggests apps but must not rename the bot: the name the
-  // user chose during creation ("Chief") is preserved.
-  await expect(page.locator("main").getByText("Chief", { exact: true })).toBeVisible();
-  await expect(page.getByPlaceholder("Message Chief")).toBeVisible();
+  // The focus step suggests apps but must not rename the bot.
+  await expect(page.locator("main").getByText(bot.name, { exact: true })).toBeVisible();
+  await expect(page.getByPlaceholder(`Message ${bot.name}`)).toBeVisible();
   await expect(page.getByText("Slack", { exact: true })).toBeVisible();
   await expect(page.getByText("Gmail", { exact: true })).toBeVisible();
   const connectionCards = page.getByRole("group", { name: / connection$/ });
@@ -82,7 +80,7 @@ test("choice refresh failures leave options available for retry", { tag: "@night
   page,
 }) => {
   await signup(page, `choice-refresh-${Date.now()}@rakazo.test`, "password12", "Choice Retry");
-  await completeOnboarding(page);
+  await openFocusCard(page);
   const choice = page.getByRole("button", { name: /Day-to-day work/ });
   await expect(choice).toBeEnabled();
   // Keep the existing choice rendered while its save succeeds and navigation refresh fails.

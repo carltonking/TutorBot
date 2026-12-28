@@ -3,13 +3,14 @@ import {
   activeBotId,
   captureScreenshot,
   completeOnboarding,
+  openFocusCard,
   rpc,
   signup,
 } from "../helpers/helpers";
 
 test("onboarding choices show borderless rows in both themes", async ({ page }, testInfo) => {
   await signup(page, `onboarding-rows-${Date.now()}@rakazo.test`, "password12", "Sample");
-  await completeOnboarding(page);
+  await openFocusCard(page);
   const question = page.getByText("What do you want me on first?", { exact: true });
   await expect(question).toBeVisible();
   const card = question.locator("xpath=ancestor::div[contains(@class,'bg-card')][1]");

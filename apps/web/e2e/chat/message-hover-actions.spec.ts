@@ -5,6 +5,7 @@ import {
   captureScreenshot,
   completeOnboarding,
   expectStoredSend,
+  openFocusCard,
   signup,
 } from "../helpers/helpers";
 
@@ -142,16 +143,12 @@ test("message hover shows beside-bubble actions; reply links to parent", async (
 }, testInfo) => {
   const stamp = Date.now();
   await signup(page, `hover-actions-${stamp}@rakazo.test`, "password12", "Hover Actions");
-  await completeOnboarding(page);
+  await openFocusCard(page);
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
 
   const transcript = page.getByTestId("transcript");
 
-  // Empty start: no Fresh-start greeting. Answer the focus card so a plain
-  // bot text bubble exists for hover layout checks.
-  await expect(page.getByText("What do you want me on first?", { exact: true })).toBeVisible({
-    timeout: 20_000,
-  });
+  // Answer the focus card so a plain bot text bubble exists for hover layout checks.
   await page.getByRole("button", { name: /Day-to-day work/ }).click();
   const botText = page.getByText(/Got it\./);
   await expect(botText).toBeVisible({ timeout: 20_000 });
@@ -198,17 +195,12 @@ test("message hover shows beside-bubble actions; reply links to parent", async (
   const toolbar = parentRow.getByTestId("message-hover-actions");
   await expect(toolbar.getByRole("button", { name: "Reply" })).toBeVisible();
   await expect(toolbar.getByRole("button", { name: "More" })).toBeVisible();
-  const react = toolbar.getByRole("button", { name: "React" });
-  await expect(react).toBeVisible();
-  await expect
-    .poll(async () => {
-      const mutedColor = await toolbar
-        .getByRole("button", { name: "More" })
-        .evaluate((el) => getComputedStyle(el).color);
-      const reactionColor = await react.evaluate((el) => getComputedStyle(el).color);
-      return reactionColor === mutedColor;
-    })
-    .toBe(true);
+  await expect(toolbar.getByRole("button", { name: "Copy" })).toBeVisible();
+  const react = async (emoji: string) => {
+    await parentRow.hover();
+    await toolbar.getByRole("button", { name: "More" }).click();
+    await page.getByRole("menuitem", { name: emoji, exact: true }).click();
+  };
 
   const frame = parentRow.getByTestId("message-bubble-frame");
   await expect
@@ -288,20 +280,16 @@ test("message hover shows beside-bubble actions; reply links to parent", async (
   });
   await testInfo.attach("message-hover-toolbar", { contentType: "image/png", path: hoverPath });
 
-  await react.click();
+  await toolbar.getByRole("button", { name: "More" }).click();
   for (const emoji of ["👍", "👎", "❤️", "😂", "🎉", "😮"]) {
-    await expect(page.getByRole("button", { name: emoji, exact: true })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: emoji, exact: true })).toBeVisible();
   }
   await captureScreenshot(page, testInfo, "message-reaction-picker");
-  await page.getByRole("button", { name: "❤️", exact: true }).click();
+  await page.getByRole("menuitem", { name: "❤️", exact: true }).click();
   await expect(parentRow.getByTestId("message-reactions")).toHaveText("❤️");
-  await parentRow.hover();
-  await react.click();
-  await page.getByRole("button", { name: "👍", exact: true }).click();
+  await react("👍");
   await expect(parentRow.getByTestId("message-reactions")).toContainText("👍");
-  await parentRow.hover();
-  await react.click();
-  await page.getByRole("button", { name: "❤️", exact: true }).click();
+  await react("❤️");
   await expect(parentRow.getByTestId("message-reactions")).toContainText("❤️ 2");
   await captureScreenshot(page, testInfo, "message-multiple-reactions");
   await page.reload({ waitUntil: "domcontentloaded" });
@@ -309,16 +297,11 @@ test("message hover shows beside-bubble actions; reply links to parent", async (
   await expect(parentRow.getByTestId("message-reactions")).toContainText("👍");
 
   await parentRow.hover();
-  await toolbar.getByRole("button", { name: "More" }).click();
-  await page.getByRole("menuitem", { name: "Copy" }).click();
+  await toolbar.getByRole("button", { name: "Copy" }).click();
   await expect
     .poll(async () => page.evaluate(() => navigator.clipboard.readText()))
     .toBe(parentText);
   await expect(toolbar.getByRole("status")).toHaveText("Copied");
-  const more = toolbar.getByRole("button", { name: "More", exact: true });
-  await expect(more).toBeVisible();
-  await expect(more).toBeFocused();
-  await expect(more).toHaveAttribute("aria-expanded", "false");
   await captureScreenshot(page, testInfo, "message-copy-confirmation");
 
   await parentRow.hover();
@@ -418,13 +401,10 @@ test.describe("touch message actions", () => {
 
   test("More exposes actions without simulated hover", async ({ page }, testInfo) => {
     await signup(page, `touch-actions-${Date.now()}@rakazo.test`, "password12", "Touch Actions");
-    await completeOnboarding(page);
+    await openFocusCard(page);
     expect(
       await page.evaluate(() => matchMedia("(hover: hover) and (pointer: fine)").matches),
     ).toBe(false);
-    await expect(page.getByText("What do you want me on first?", { exact: true })).toBeVisible({
-      timeout: 20_000,
-    });
     await page.getByRole("button", { name: /Day-to-day work/ }).click();
     const botText = page.getByText(/Got it\./);
     await expect(botText).toBeVisible({ timeout: 20_000 });
@@ -445,16 +425,16 @@ test.describe("touch message actions", () => {
     expect(railBox!.x - bubbleBox!.x).toBeLessThan(8);
     await expectNoTouchSideGutter(row.getByTestId("message-bubble-frame"));
     await captureScreenshot(page, testInfo, "message-actions-touch-row");
-    await rail.getByRole("button", { name: "React", exact: true }).tap();
-    await expect(page.getByRole("button", { name: "🎉", exact: true })).toBeVisible();
+    await expect(rail.getByRole("button", { name: "Copy", exact: true })).toBeVisible();
+    await rail.getByRole("button", { name: "More" }).tap();
+    await expect(page.getByRole("menuitem", { name: "🎉", exact: true })).toBeVisible();
     await captureScreenshot(page, testInfo, "message-reaction-picker-touch");
-    await page.getByRole("button", { name: "🎉", exact: true }).tap();
+    await page.getByRole("menuitem", { name: "🎉", exact: true }).tap();
     await expect(row.getByTestId("message-reactions")).toHaveText("🎉");
-    await rail.getByRole("button", { name: "React", exact: true }).tap();
-    await page.getByRole("button", { name: "🎉", exact: true }).tap();
+    await rail.getByRole("button", { name: "More" }).tap();
+    await page.getByRole("menuitem", { name: "🎉", exact: true }).tap();
     await expect(row.getByTestId("message-reactions")).toHaveText("🎉 2");
     await rail.getByRole("button", { name: "More" }).tap();
-    await expect(page.getByRole("menuitem", { name: "Copy" })).toBeVisible();
     await expect(page.getByRole("menu")).toBeVisible();
     await expect(page.getByRole("menu").locator("time")).toHaveCount(0);
     await captureScreenshot(page, testInfo, "message-actions-touch-menu");
@@ -479,10 +459,7 @@ test.describe("touch message actions", () => {
 
 test("a reaction receipt refreshes live work and exposes Stop", async ({ page }, testInfo) => {
   await signup(page, `reaction-work-${Date.now()}@rakazo.test`, "password12", "Reaction Work");
-  await completeOnboarding(page);
-  await expect(page.getByText("What do you want me on first?", { exact: true })).toBeVisible({
-    timeout: 20_000,
-  });
+  await openFocusCard(page);
   await page.getByRole("button", { name: /Day-to-day work/ }).click();
   const botText = page.getByText(/Got it\./);
   await expect(botText).toBeVisible({ timeout: 20_000 });
@@ -523,8 +500,8 @@ test("a reaction receipt refreshes live work and exposes Stop", async ({ page },
     await route.fulfill({ response, json: body });
   });
   const rail = await revealHoverRail(row);
-  await rail.getByRole("button", { name: "React" }).click();
-  await page.getByRole("button", { name: "🎉", exact: true }).click();
+  await rail.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "🎉", exact: true }).click();
   await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
   await captureScreenshot(page, testInfo, "reaction-run-working");
 });

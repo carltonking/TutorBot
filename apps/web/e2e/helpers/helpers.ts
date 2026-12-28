@@ -38,7 +38,7 @@ export async function completeOnboarding(page: Page, testInfo?: TestInfo) {
   // Optional Server integrations step (needsSetup). Skip when shown, then the
   // first chat opens automatically when the account is ready.
   const integrations = page.getByRole("heading", { name: "Server integrations", exact: true });
-  const firstBot = page.getByText(/^(Counselor|Chief|Course Tutor)$/).first();
+  const firstBot = page.getByText(/^(Counselor|Course Tutor)$/).first();
   await integrations.or(firstBot).waitFor({ timeout: 20_000 });
   if ((await firstBot.isVisible().catch(() => false)) && page.url().includes("/app")) {
     if (testInfo) {
@@ -57,6 +57,25 @@ export async function completeOnboarding(page: Page, testInfo?: TestInfo) {
     await captureScreenshot(page, testInfo, "03-create-first-bot");
     await captureScreenshot(page, testInfo, "06-onboarding-complete");
   }
+}
+
+/**
+ * Opens a new bot's chat on the focus card. The Counselor introduces itself instead, so this asks
+ * for the card the way the phone app does, in a copy that has no introduction of its own.
+ */
+export async function openFocusCard(page: Page) {
+  await completeOnboarding(page);
+  const [counselor] = await rpc<Array<{ id: string }>>(page, "bots/list", {});
+  if (!counselor) throw new Error("missing the first bot");
+  const copy = await rpc<{ id: string; name: string }>(page, "bots/duplicate", {
+    botId: counselor.id,
+  });
+  await rpc(page, "onboarding/promptFocus", { botId: copy.id });
+  await page.goto(`/app/${copy.id}`);
+  await expect(page.getByText("What do you want me on first?", { exact: true })).toBeVisible({
+    timeout: 20_000,
+  });
+  return copy;
 }
 
 /**
