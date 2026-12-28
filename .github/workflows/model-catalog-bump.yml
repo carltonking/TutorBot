@@ -47,7 +47,7 @@ jobs:
           echo "core_version=$(node -p "require('./$pkg').dependencies['@earendil-works/pi-agent-core']")" >> "$GITHUB_OUTPUT"
       - name: Update pi packages to latest
         run: |
-          pnpm --filter @rakazo/adapters update "@earendil-works/pi-ai" "@earendil-works/pi-agent-core" --latest
+          pnpm --filter @rakazo/adapters update "@earendil-works/pi-ai" "@earendil-works/pi-agent-core" "@earendil-works/pi-telemetry" --latest
           pnpm install
       - name: Check for changes
         id: changed

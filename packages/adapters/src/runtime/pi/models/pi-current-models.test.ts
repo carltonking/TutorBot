@@ -95,16 +95,17 @@ describe("current model compatibility", () => {
     ).toEqual(levels);
   });
   it.each([
-    ["us.anthropic.claude-sonnet-5-5", "us.anthropic.claude-sonnet-5"],
-    ["global.anthropic.claude-sonnet-5-5", "global.anthropic.claude-sonnet-5"],
-    ["us.openai.gpt-6.1-sol", "us.openai.gpt-6-astra"],
-  ])("lists Bedrock %s with the endpoint and efforts of %s", (id, baseId) => {
+    ["us.anthropic.claude-sonnet-5-5", "us.anthropic.claude-sonnet-5", ["off"]],
+    ["global.anthropic.claude-sonnet-5-5", "global.anthropic.claude-sonnet-5", ["off"]],
+    ["us.openai.gpt-6.1-sol", "us.openai.gpt-6-astra", []],
+  ])("lists Bedrock %s with the endpoint and efforts of %s, less %j", (id, baseId, dropped) => {
     const catalog = listPiCatalog();
     const levels = (modelId: string) =>
       catalog.find((entry) => entry.provider === "amazon-bedrock" && entry.id === modelId)
         ?.thinkingLevels;
     expect(levels(id)).toBeDefined();
-    expect(levels(id)).toEqual(levels(baseId));
+    // Sonnet 5.5 always thinks, so it has no off.
+    expect([...dropped, ...levels(id)!]).toEqual(levels(baseId));
     const models = builtinModels();
     const model = models.getModel("amazon-bedrock", id);
     expect(model?.baseUrl).toBe(models.getModel("amazon-bedrock", baseId)?.baseUrl);

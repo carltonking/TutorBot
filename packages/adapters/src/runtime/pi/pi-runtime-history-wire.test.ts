@@ -109,7 +109,7 @@ const compatible = {
 } as const;
 const anthropic = {
   provider: "anthropic",
-  id: "claude-sonnet-4-5",
+  id: "claude-sonnet-4-6",
   apiKey: "fixture-key",
   contextWindow: 200_000,
   maxTokens: 1024,

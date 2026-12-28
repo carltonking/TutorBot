@@ -116,7 +116,7 @@ async function conversation(turns: Array<{ ask: string; steps: Step[] }>) {
         },
         model: {
           provider: "anthropic",
-          id: "claude-sonnet-4-5",
+          id: "claude-sonnet-4-6",
           apiKey: "fixture-key",
           contextWindow: 200_000,
           maxTokens: 1024,

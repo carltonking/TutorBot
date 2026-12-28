@@ -68,12 +68,8 @@ describe("openai-codex catalog availability", () => {
     ).toBe(false);
   });
 
-  it("lists Spark only on the OpenAI API key provider", () => {
-    const catalog = listPiCatalog();
-    expect(catalog.some((entry) => entry.provider === "openai" && entry.id === spark)).toBe(true);
-    expect(
-      catalog.some((entry) => entry.provider === CHATGPT_OAUTH_PROVIDER && entry.id === spark),
-    ).toBe(false);
+  it("no longer lists Spark on any provider, since OpenAI retired it", () => {
+    expect(listPiCatalog().some((entry) => entry.id === spark)).toBe(false);
   });
 
   it("detects oauth credentials from stored JSON", () => {
