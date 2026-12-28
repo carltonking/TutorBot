@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { captureScreenshot, completeOnboarding, signup } from "../helpers/helpers";
+import { captureScreenshot, completeOnboarding, rpc, signup } from "../helpers/helpers";
 
 test("sidebar search opens from its icon and closes without moving chats mid-click", async ({
   page,
@@ -93,12 +93,15 @@ test("a failed space search says so instead of No results", async ({ page }, tes
 test("a bot found by search can be pinned from its result", async ({ page }, testInfo) => {
   await signup(page, `sidebar-search-pin-${Date.now()}@rakazo.test`, "password12", "Search Pin");
   await completeOnboarding(page);
+  // The Counselor is always pinned, so another bot is pinned here.
+  await rpc(page, "bots/create", { name: "Scout", computerMode: "team" });
+  await page.reload();
   const sidebar = page.locator("aside").first();
   await sidebar.getByTestId("sidebar-search-trigger").click();
   const search = sidebar.getByRole("textbox", { name: "Search", exact: true });
-  await search.fill("Counselor");
+  await search.fill("Scout");
 
-  const result = sidebar.getByRole("button", { name: /^Counselor.*Bot/ }).first();
+  const result = sidebar.getByRole("button", { name: /^Scout.*Bot/ }).first();
   await result.click({ button: "right" });
   const pin = page.getByRole("menuitem", { name: "Pin", exact: true });
   await expect(pin).toBeVisible();
@@ -106,5 +109,5 @@ test("a bot found by search can be pinned from its result", async ({ page }, tes
   await pin.click();
 
   await search.press("Escape");
-  await expect(sidebar.locator('[data-sidebar-group="pinned"]')).toContainText("Counselor");
+  await expect(sidebar.locator('[data-sidebar-group="pinned"]')).toContainText("Scout");
 });

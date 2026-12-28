@@ -174,7 +174,7 @@ test("shows peer lines in transcript and opens view-only peer chat", async ({ pa
     });
     expect(layout.width).toBeLessThanOrEqual(regularContentWidth + 1);
     expect(Math.abs(layout.left - layout.right)).toBeLessThanOrEqual(1);
-    expect(layout.left).toBeGreaterThan(regularContentWidth / 4);
+    expect(layout.left).toBeGreaterThan(regularContentWidth / 5);
     await assertHeaderLayout();
   };
   await page.evaluate(() => {

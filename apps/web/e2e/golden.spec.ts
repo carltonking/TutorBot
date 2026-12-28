@@ -391,18 +391,21 @@ test("takeover, routine, plugins, and export are reachable", async ({ page }, te
   await page.getByRole("button", { name: "More actions" }).click();
   await page.getByRole("menuitem", { name: "Export" }).click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toMatch(/chief-export\.json/i);
+  expect(download.suggestedFilename()).toMatch(/counselor-export\.json/i);
   await page.getByRole("button", { name: "Close panel" }).click();
 
+  // The Counselor can be neither archived nor deleted, so another bot shows those actions.
+  await rpc(page, "bots/create", { name: "Scout", computerMode: "team" });
+  await page.reload();
   await page
     .locator("aside")
     .first()
-    .getByRole("button", { name: /Counselor/ })
+    .getByRole("button", { name: /^Scout/ })
     .first()
     .click({
       button: "right",
     });
-  const botMenu = page.getByRole("menu", { name: "Actions for Counselor" });
+  const botMenu = page.getByRole("menu", { name: "Actions for Scout" });
   await expect(botMenu.getByRole("menuitem", { name: "Archive" })).toBeVisible();
   await botMenu.getByRole("menuitem", { name: "Delete" }).click();
   await expect(page.getByRole("radio", { name: /Keep memories/ })).toBeChecked();
@@ -521,7 +524,12 @@ test("sign-in, spawn, and stop work in the shell", async ({ page }, testInfo) =>
   await page.getByPlaceholder("Password").fill("password12");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.waitForURL(/\/app/, { timeout: 20_000 });
-  await expect(sidebarBotButton(page, /^Counselor/)).toBeVisible();
+  await expect(
+    page
+      .locator("aside")
+      .first()
+      .getByRole("button", { name: /^Counselor/ }),
+  ).toBeVisible();
   await expect(sidebarBotButton(page, /Scout/)).toBeVisible();
   await captureScreenshot(page, testInfo, "15-restored-session");
 });

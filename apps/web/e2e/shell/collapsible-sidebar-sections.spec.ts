@@ -1,15 +1,17 @@
 import { expect, test } from "@playwright/test";
-import { captureScreenshot, completeOnboarding, signup } from "../helpers/helpers";
+import { captureScreenshot, completeOnboarding, rpc, signup } from "../helpers/helpers";
 
 test("titled sidebar section expands and collapses", async ({ page }, testInfo) => {
   const stamp = Date.now();
   await signup(page, `sidebar-collapse-${stamp}@rakazo.test`, "password12", "Test User");
   await completeOnboarding(page);
+  // The Counselor always stays pinned, so another bot fills the section.
+  await rpc(page, "bots/create", { name: "Scout", computerMode: "team" });
   await page.goto("/app");
   await page.waitForURL(/\/app\/[^/]+$/);
 
   const sidebar = page.locator("aside").first();
-  const bot = sidebar.getByRole("button", { name: /^Counselor/ });
+  const bot = sidebar.getByRole("button", { name: /^Scout/ });
 
   await bot.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Move to", exact: true }).hover();
@@ -20,7 +22,7 @@ test("titled sidebar section expands and collapses", async ({ page }, testInfo) 
 
   const projects = sidebar.locator('[data-sidebar-group^="section:"]');
   await expect(projects).toContainText("Projects");
-  await expect(projects).toContainText("Counselor");
+  await expect(projects).toContainText("Scout");
 
   const toggle = projects.getByRole("button", { name: /Collapse Projects|Expand Projects/ });
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
@@ -28,7 +30,7 @@ test("titled sidebar section expands and collapses", async ({ page }, testInfo) 
   await page.mouse.move(1, 1);
   await captureScreenshot(page, testInfo, "sidebar-section-expanded");
 
-  // Hover header with Counselor selected underneath — outer edges must match.
+  // Hover header with Scout selected underneath — outer edges must match.
   await bot.click();
   await toggle.hover();
   const headerBox = await toggle.boundingBox();
@@ -64,7 +66,7 @@ test("titled sidebar section expands and collapses", async ({ page }, testInfo) 
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect.poll(() => fold.evaluate(({ shrinks }) => shrinks)).toBe(true);
-  await expect(projects.getByRole("button", { name: /^Counselor/ })).toHaveCount(0);
+  await expect(projects.getByRole("button", { name: /^Scout/ })).toHaveCount(0);
   await page.mouse.move(1, 1);
   await expect(toggle).toHaveAccessibleDescription("1 chat");
   await expect(toggle.getByText("1", { exact: true })).toBeVisible();
@@ -72,5 +74,5 @@ test("titled sidebar section expands and collapses", async ({ page }, testInfo) 
 
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  await expect(projects.getByRole("button", { name: /^Counselor/ })).toHaveCount(1);
+  await expect(projects.getByRole("button", { name: /^Scout/ })).toHaveCount(1);
 });
