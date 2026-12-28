@@ -52,7 +52,7 @@ jobs:
       - name: Check for changes
         id: changed
         run: |
-          if git diff --quiet packages/adapters/package.json pnpm-lock.yaml; then
+          if git diff --quiet packages/adapters/package.json; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
