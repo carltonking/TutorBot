@@ -1531,18 +1531,23 @@ describeWithDatabase("API authorization and resource isolation", () => {
     await expectDenied(app, cookie, "bots/get", { botId: supportBot.id });
     await expectDenied(app, cookie, "bots/get", { botId: originalBot.id }, support.id);
 
+    // Reading the spaces gives the learner's own space its Counselor, pinned first.
+    const ownSpaceBots = (id: string, fields: object = {}) => [
+      expect.objectContaining({ name: "Counselor", pinned: true }),
+      expect.objectContaining({ id, ...fields }),
+    ];
     const navigation = await rpc<SpaceNavigation>(app, cookie, "spaces/list");
     expect(navigation.current).toEqual(
       expect.objectContaining({
         id: original.spaceId,
-        bots: [expect.objectContaining({ id: originalBot.id })],
+        bots: ownSpaceBots(originalBot.id),
       }),
     );
     expect(navigation.spaces).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           id: original.spaceId,
-          bots: [expect.objectContaining({ id: originalBot.id, notifyOnFinish: false })],
+          bots: ownSpaceBots(originalBot.id, { notifyOnFinish: false }),
         }),
         expect.objectContaining({
           id: support.id,

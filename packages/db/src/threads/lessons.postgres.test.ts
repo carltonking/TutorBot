@@ -1,7 +1,7 @@
 import { MAX_OPEN_LESSONS } from "@rakazo/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PrismaClient } from "../database/client.js";
-import { createDb } from "../database/client.js";
+import { createDb, createPool } from "../database/client.js";
 import { asSystem } from "../database/row-security.js";
 import {
   getLesson,
@@ -89,9 +89,12 @@ describePostgres("a course tutor's lessons (PostgreSQL)", () => {
     const lesson = await t.open("Derivatives");
     const plan = { steps: [{ text: "Power rule", status: "doing" as const }] };
     await saveLessonPlan(prisma, lesson.id, plan);
-    const [stored] = await db.pool
+    // The app's own login sees no rows outside a request, so the stored row is read as the owner.
+    const owner = createPool(process.env.DATABASE_MIGRATION_URL ?? databaseUrl!);
+    const [stored] = await owner
       .query(`SELECT title, "lessonPlan"::text AS plan FROM threads WHERE id = $1`, [lesson.id])
-      .then((result) => result.rows as Array<{ title: string; plan: string }>);
+      .then((result) => result.rows as Array<{ title: string; plan: string }>)
+      .finally(() => owner.end());
     expect(stored!.title).not.toContain("Derivatives");
     expect(stored!.plan).not.toContain("Power rule");
     expect(

@@ -3,7 +3,7 @@ import { QUIZ_EXPLAIN_FIRST_ACTION_ID } from "@rakazo/contracts";
 import { COURSE_TUTOR_INSTRUCTIONS, openQuestionSince } from "@rakazo/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PrismaClient } from "../database/client.js";
-import { createDb } from "../database/client.js";
+import { createDb, createPool } from "../database/client.js";
 import { RUNTIME_ROLE } from "../database/database-access.js";
 import { asSystem } from "../database/row-security.js";
 import { storedMessageBlocks } from "../threads/message-blocks.js";
@@ -199,7 +199,9 @@ describePostgres("course tutor teaching records (PostgreSQL)", () => {
 
   it("lets the previous release's concept upsert on the bot and key pass the learner's policy", async () => {
     const t = await tutor();
-    const client = await pool.connect();
+    // Only the tables' owner may rebuild the index; the app's own login cannot.
+    const owner = createPool(process.env.DATABASE_MIGRATION_URL ?? databaseUrl!);
+    const client = await owner.connect();
     try {
       await client.query("BEGIN");
       // The deferred migration drops this index a deploy later; until then it is there.
@@ -231,6 +233,7 @@ describePostgres("course tutor teaching records (PostgreSQL)", () => {
     } finally {
       await client.query("ROLLBACK");
       client.release();
+      await owner.end();
     }
   });
 
