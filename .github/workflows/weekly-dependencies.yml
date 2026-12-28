@@ -29,7 +29,8 @@ jobs:
         with:
           ref: main
           persist-credentials: false
-      # Every later step waits on count == '0', so a repository without the two secrets does nothing.
+      # Every later step waits on ready == 'true', so a repository without the two secrets does
+      # nothing. A number would not do: GitHub treats an output that was never set as equal to '0'.
       - name: Skip when an update PR is already open or the secrets are missing
         id: existing
         env:
@@ -42,20 +43,20 @@ jobs:
           fi
           count=$(gh pr list --base main --state open --limit 1000 --json headRefName,isCrossRepository \
             --jq '[.[] | select(.isCrossRepository == false and (.headRefName | startswith("deps/weekly-dependencies-")))] | length')
-          echo "count=$count" >> "$GITHUB_OUTPUT"
+          if [ "$count" = 0 ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; fi
       - name: Record base revision
         id: base
-        if: steps.existing.outputs.count == '0'
+        if: steps.existing.outputs.ready == 'true'
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        if: steps.existing.outputs.count == '0'
+        if: steps.existing.outputs.ready == 'true'
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        if: steps.existing.outputs.count == '0'
+        if: steps.existing.outputs.ready == 'true'
         with:
           node-version: 24
       - name: Prepare isolated Codex user
         id: prepare
-        if: steps.existing.outputs.count == '0'
+        if: steps.existing.outputs.ready == 'true'
         run: |
           set -euo pipefail
           npm install --global @openai/codex@0.164.0
@@ -90,7 +91,7 @@ jobs:
           sudo chown -R codex-updater:codex-updater "$GITHUB_WORKSPACE"
       - name: Restore subscription login
         id: auth
-        if: steps.existing.outputs.count == '0'
+        if: steps.existing.outputs.ready == 'true'
         env:
           CODEX_SUBSCRIPTION_AUTH: ${{ secrets.CODEX_SUBSCRIPTION_AUTH }}
           GH_TOKEN: ${{ secrets.GH_DEPENDENCY_UPDATES_PAT }}
