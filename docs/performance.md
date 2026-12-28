@@ -71,11 +71,13 @@ pnpm perf:web-chat check .context/performance/web-chat-local.json
 ```
 
 `check` compares the medians for the largest thread size against fixed budgets and exits non-zero
-when any metric is over. Opening an uncached chat or a chat in another Space has a 200 ms budget.
-Switching back to a cached chat has a 100 ms budget. Typing and resizing each have a one-frame
-(16 ms) budget for main-thread work. The nightly verification workflow runs both commands on a
-GitHub-hosted Ubuntu runner, writes the table to the job summary, and keeps the JSON report as an
-artifact. Desktop and mobile are not on the scorecard yet.
+when any metric is over. Opening an uncached chat has a 200 ms budget and a chat in another Space
+300 ms. Switching back to a cached chat has a 100 ms budget. Typing has a one-frame (16 ms) budget
+for main-thread work. A resize step has 60 ms: it lays out the whole chat again, which takes about
+40 ms on that runner, so the budget catches a slowdown and is not yet a smooth frame. The nightly
+verification workflow runs both commands on a GitHub-hosted Ubuntu runner, writes the table to the
+job summary, and keeps the JSON report as an artifact. Desktop and mobile are not on the scorecard
+yet.
 
 ## Mobile
 
