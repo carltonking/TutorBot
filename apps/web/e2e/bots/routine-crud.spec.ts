@@ -37,8 +37,11 @@ test("closing an edited new routine asks before discarding changes", async ({ pa
 
 async function addScheduleTrigger(page: Page, freq: string) {
   await page.getByRole("button", { name: "Add trigger" }).click();
-  await page.getByRole("menuitem", { name: "On a schedule" }).hover();
-  await page.getByRole("menuitem", { name: freq, exact: true }).click();
+  // The submenu can close while the panel is still sliding in, so it is opened again if needed.
+  await expect(async () => {
+    await page.getByRole("menuitem", { name: "On a schedule" }).hover({ timeout: 2_000 });
+    await page.getByRole("menuitem", { name: freq, exact: true }).click({ timeout: 2_000 });
+  }).toPass();
 }
 
 test("a routine row spells out several daily run times", async ({ page }, testInfo) => {

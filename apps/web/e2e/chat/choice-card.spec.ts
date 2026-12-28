@@ -136,7 +136,7 @@ test("renders tappable choice buttons and submits the offered action id", async 
 
   await captureScreenshot(page, testInfo, "choice-card-answered");
 
-  // A custom composer reply closes the options without repeating its answer in the card.
+  // A custom composer reply replaces the options, so the card keeps only the answer.
   await composer.fill("pick from these cities with tappable choices");
   await page.keyboard.press("Enter");
   const customQuestion = page.getByTestId("question-card").last();
@@ -148,9 +148,9 @@ test("renders tappable choice buttons and submits the offered action id", async 
   await expect(
     page.getByTestId("message-user-bubble").filter({ hasText: /^Somewhere else$/ }),
   ).toBeVisible();
-  await expect(customQuestion).not.toContainText("Somewhere else");
+  await expect(customQuestion).toContainText("Somewhere else");
   for (const name of ["Berlin", "Seoul", "Toronto", "Lisbon"]) {
-    await expect(customQuestion.getByRole("button", { name, exact: true })).toBeDisabled();
+    await expect(customQuestion.getByRole("button", { name, exact: true })).toHaveCount(0);
   }
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
