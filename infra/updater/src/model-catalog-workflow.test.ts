@@ -116,6 +116,7 @@ describe("model catalog bump PR lookup", () => {
     }).trim();
   function publish(
     openPrs: Array<{ number: number; headRefName: string; isCrossRepository: boolean }>,
+    token = "fixture-token",
   ) {
     writeFileSync(path.join(root, "prs.json"), JSON.stringify(openPrs));
     const result = spawnSync("bash", ["-c", publishScript("Push branch and open PR")], {
@@ -123,6 +124,7 @@ describe("model catalog bump PR lookup", () => {
       env: {
         ...process.env,
         PATH: `${path.join(root, "bin")}:${process.env.PATH}`,
+        GH_TOKEN: token,
         GH_LOG: path.join(root, "gh.log"),
         GH_PRS: path.join(root, "prs.json"),
         OLD_AI: "1.3.0",
@@ -132,7 +134,7 @@ describe("model catalog bump PR lookup", () => {
       },
       encoding: "utf8",
     });
-    const calls = readFileSync(path.join(root, "gh.log"), "utf8").trim().split("\n");
+    const calls = readFileSync(path.join(root, "gh.log"), "utf8").split("\n").filter(Boolean);
     return { status: result.status, calls: calls.filter((call) => !call.startsWith("pr list")) };
   }
   beforeEach(() => {
@@ -182,6 +184,13 @@ jq --arg head "$head" --arg fields "$fields" '[.[] | select($head == "" or .head
 
   it("leaves its own open PR for the same versions in place", () => {
     const result = publish([{ number: 7, headRefName: branch, isCrossRepository: false }]);
+    expect(result.status).toBe(0);
+    expect(remoteBranches()).toBe("");
+    expect(result.calls).toEqual([]);
+  });
+
+  it("succeeds without publishing when no token is configured", () => {
+    const result = publish([], "");
     expect(result.status).toBe(0);
     expect(remoteBranches()).toBe("");
     expect(result.calls).toEqual([]);
